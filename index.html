@@ -1,0 +1,1958 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>diff.plate</title><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2264%22%20height%3D%2264%22%20viewBox%3D%220%2C0%2C64%2C64%22%20role%3D%22img%22%20aria-label%3D%22diff.plate%22%3E%0A%20%20%3Ctitle%3Ediff.plate%3C%2Ftitle%3E%0A%20%20%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23002F8D%22%2F%3E%0A%20%20%3Cpath%20fill%3D%22%23FDFEFE%22%20fill-rule%3D%22evenodd%22%20transform%3D%22translate(7%2C9)%20scale(.65)%20skewX(-8)%22%20d%3D%22M39%2C3H52V65H39V60.7C35.7%2C64.2%2C30.7%2C66.2%2C25.2%2C66.2%2C13.6%2C66.2%2C7%2C57.8%2C7%2C45.4%2C7%2C33.1%2C14.6%2C24.3%2C25.7%2C24.3%2C31.1%2C24.3%2C35.6%2C26.2%2C39%2C29.6ZM29.5%2C35.7C23.7%2C35.7%2C19.9%2C39.7%2C19.9%2C45.4%2C19.9%2C51%2C23.7%2C55%2C29.5%2C55%2C35.2%2C55%2C39%2C51%2C39%2C45.4%2C39%2C39.7%2C35.2%2C35.7%2C29.5%2C35.7Z%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%2249%22%20cy%3D%2246.5%22%20r%3D%225.5%22%20fill%3D%22%23FDFEFE%22%2F%3E%0A%3C%2Fsvg%3E%0A"><style>:root{--studio-ink:var(--foreground,#172334);--studio-muted:var(--muted-foreground,#627184);--studio-line:var(--border,#dce3ea);--studio-card:var(--card,#fff);--studio-bg:var(--background,#f5f7fa);--studio-accent:#002F8D;--studio-pale:#edf2fc;--studio-warn:#944b24;font-family:var(--font-sans,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif);color:var(--studio-ink);background:var(--studio-bg)}
+*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit;color:inherit}button,select{cursor:pointer}button{border:1px solid var(--studio-line);border-radius:7px;background:var(--studio-card);padding:7px 10px;white-space:nowrap}button:hover{border-color:#8da8b9;background:var(--studio-pale)}button:disabled{opacity:.45;cursor:default}button.primary{background:var(--studio-accent);color:#fff;border-color:var(--studio-accent)}button[aria-pressed=true]{background:var(--studio-pale);color:#002F8D;border-color:#a7badb}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #79b6d5;outline-offset:2px}input,select,textarea{width:100%;border:1px solid var(--studio-line);background:var(--studio-card);border-radius:6px;padding:7px}input[type=checkbox]{width:auto;accent-color:var(--studio-accent)}textarea{resize:vertical}label{font-size:12px;color:var(--studio-muted);display:block;margin:9px 0 4px}.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 18px;background:var(--studio-card);border-bottom:1px solid var(--studio-line)}.brand{display:flex;align-items:center;gap:10px}.brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#002F8D;color:white;font-weight:800}.brand strong{font-size:17px;letter-spacing:-.04em}.brand small,.muted{color:var(--studio-muted);font-size:12px}.actions,.row,.tabs,.canvas-toolbar,.bottom,.tab-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.actions button,.tabs button,.canvas-toolbar button,.bottom button{font-size:12px}.tabs{padding:7px 14px;background:var(--studio-card);border-bottom:1px solid var(--studio-line);overflow:auto;flex-wrap:nowrap}.tabs button[aria-selected=true]{background:var(--studio-pale);border-color:#aec9d9;color:#002F8D;font-weight:700}.tabs .spacer{flex:1}.workspace{display:grid;grid-template-columns:260px minmax(0,1fr) 245px;min-height:620px;height:calc(100dvh - 108px)}.side{background:var(--studio-card);overflow:auto;padding:16px;border-right:1px solid var(--studio-line)}.side.right{border-right:0;border-left:1px solid var(--studio-line)}h2{font-size:15px;margin:0 0 8px;letter-spacing:-.03em}h3{font-size:13px;margin:14px 0 5px}p{margin:6px 0}.section{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--studio-line)}.row>*{min-width:0}.side .row>*{flex:1}.side button{font-size:12px;padding:6px}.field-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}.field-grid label{min-width:0}.item{margin:9px 0;padding:9px;border:1px solid var(--studio-line);border-radius:8px;background:var(--studio-bg)}.item.selected{outline:2px solid #78a9c3}.item-head{display:flex;justify-content:space-between;gap:4px;align-items:center;font-size:12px;font-weight:700}.item-head button{padding:3px 6px}.item textarea{min-height:55px}.canvas-panel{min-width:0;min-height:0;display:flex;flex-direction:column}.canvas-toolbar{background:var(--studio-card);padding:8px 12px;border-bottom:1px solid var(--studio-line)}.canvas-toolbar .spacer{flex:1}.canvas-area{flex:1;min-height:240px;overflow:auto;padding:22px;background-color:#e9eef1;background-image:radial-gradient(#c8d2da 1px,transparent 1px);background-size:16px 16px}.canvas-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}.canvas-grid.compare{grid-template-columns:repeat(2,minmax(0,1fr))}.canvas-col{min-width:0;text-align:center}.canvas-label{font-size:12px;font-weight:700;color:#526879;margin-bottom:8px}.paper-wrap{display:inline-block;max-width:none;background:white;box-shadow:0 4px 20px #253d4a20;vertical-align:top}.paper-wrap svg{display:block;width:100%;height:auto}.paper-wrap [data-hit]{cursor:text}.paper-wrap [data-draggable]{cursor:grab;touch-action:none}.paper-wrap [data-draggable]:active{cursor:grabbing}.grayscale{filter:grayscale(1)}.metrics{background:var(--studio-card);border-top:1px solid var(--studio-line);padding:8px 12px;color:var(--studio-muted);font-size:12px;line-height:1.5}.metrics .warning,.error{color:var(--studio-warn)}.bottom{justify-content:space-between;background:var(--studio-card);border-top:1px solid var(--studio-line);padding:7px 12px;font-size:12px}.inline-editor-wrap{position:fixed;z-index:40;min-width:120px;min-height:48px;box-shadow:0 5px 24px #1a384e44}.inline-editor-wrap textarea{display:block;width:100%;height:100%;min-height:48px;border:2px solid #367ca2;border-radius:4px;background:white;color:#172334;resize:both;padding:5px}.dialog{width:min(680px,94vw);max-height:90dvh;overflow:auto;border:1px solid var(--studio-line);border-radius:14px;background:var(--studio-card);color:var(--studio-ink);box-shadow:0 20px 70px #1c344f44;padding:22px}.dialog::backdrop{background:#1c2e3f88}.dialog h2{font-size:19px}.dialog textarea{min-height:160px}.dialog .actions{justify-content:flex-end;margin-top:16px}.dialog .row>*{flex:1}.dialog p{line-height:1.6}.status{min-height:1em}.hidden,[hidden]{display:none!important}#print-sheet{display:none}
+@media(max-width:1050px){.workspace{grid-template-columns:215px minmax(0,1fr) 215px}.side{padding:12px}.brand small{display:none}}
+.paper-wrap .hit-selected{outline:2px solid #3582aa;outline-offset:2px}
+@media(max-width:780px){.workspace{height:auto;min-height:620px;display:flex;flex-wrap:wrap}.canvas-panel{order:0;width:100%;height:540px}.side{order:1;width:50%;max-height:550px}.side.right{order:2}.canvas-area{padding:12px}.topbar{padding:8px 10px}.canvas-grid.compare{grid-template-columns:1fr}.tabs{padding:6px}}
+@media print{@page{margin:12mm}body>*{display:none!important}#print-sheet{display:block!important;background:white}#print-sheet svg{display:block;max-width:100%;height:auto;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+
+.brand-wordmark{display:flex;align-items:center;width:142px;max-width:35vw}.brand-wordmark svg{display:block;width:100%;height:auto}.brand-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.drop-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;background:#002F8Dcc;color:#fff;pointer-events:none}.drop-overlay div{max-width:90%;padding:32px 50px;border:3px dashed #fff;border-radius:16px;font-size:20px;font-weight:700;text-align:center}
+.a4-sheet{position:relative;isolation:isolate;display:inline-flex;justify-content:center;align-items:flex-start;vertical-align:top;max-width:794px;min-height:1px;aspect-ratio:210 / 297;padding-top:6%;background:#fff;box-shadow:0 4px 20px #253d4a30}.a4-sheet:before,.a4-sheet:after{content:"";position:absolute;top:0;bottom:0;border-left:1px dashed #a8b5ca;z-index:-1}.a4-sheet:before{left:11.9%}.a4-sheet:after{right:11.9%}.a4-sheet .paper-wrap{flex:none;position:relative;box-shadow:0 1px 5px #253d4a30}
+</style></head><body><div id="studio"></div><script>(function (root) {
+  'use strict';
+  const Core = (root.DiffStudioCore = root.DiffStudioCore || {});
+
+  const fallback = '"Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+  const pretendard = '"Pretendard Variable", Pretendard, Freesentation, ' + fallback;
+  const freesentation = 'Freesentation, "Freesentation 7 Bold", "Freesentation 6 SemiBold", "Pretendard Variable", Pretendard, ' + fallback;
+  const face = (label, titleStack, bodyStack = titleStack) => ({ label, titleStack, bodyStack });
+  const FACES = {
+    reportPair: face('프리젠테이션 제목 · 프리텐다드 본문', freesentation, pretendard),
+    pretendard: face('프리텐다드', pretendard),
+    freesentation: face('프리젠테이션', freesentation),
+    noto: face('Noto Sans CJK KR', '"Noto Sans CJK KR", "Noto Sans KR", ' + fallback),
+    serif: face('바탕·명조', 'AppleMyungjo, Batang, "Noto Serif CJK KR", serif')
+  };
+  const checkColors = { checkBg: '#fff6e6', checkBorder: '#a66a21', checkInk: '#7a4514' };
+  const PALETTES = {
+    cobalt: {
+      label: 'diff. 코발트', primary: '#002F8D', secondary: '#2452b3', accent: '#0f766e',
+      tint: '#edf2fc', paper: '#ffffff', ink: '#121c2d', muted: '#52627a', border: '#c4d2e8',
+      checkBg: '#fff8ea', checkBorder: '#b76a25', checkInk: '#7f4412'
+    },
+    navy: { label: '네이비', primary: '#264565', secondary: '#183956', accent: '#246b64', tint: '#e7f1fc', paper: '#ffffff', ink: '#172b3f', muted: '#435871', border: '#738da8', ...checkColors },
+    forest: { label: '포리스트', primary: '#173f38', secondary: '#204d43', accent: '#327168', tint: '#e3f4ef', paper: '#ffffff', ink: '#203a32', muted: '#435e54', border: '#6b978a', ...checkColors },
+    editorial: { label: '에디토리얼', primary: '#263849', secondary: '#38495b', accent: '#795735', tint: '#f1f3f5', paper: '#ffffff', ink: '#22313f', muted: '#495968', border: '#7d8994', ...checkColors },
+    mono: { label: '흑백 대비', primary: '#222222', secondary: '#353535', accent: '#444444', tint: '#eeeeee', paper: '#ffffff', ink: '#191919', muted: '#444444', border: '#666666', checkBg: '#f4f4f4', checkBorder: '#555555', checkInk: '#252525' }
+  };
+  const BOARD_KINDS = {
+    process: '절차도(1줄/2줄)', bento: '벤토 그리드', hybrid: '도식+표 결합',
+    hierarchy: '위계·피라미드', kpi: '고도화·성과판'
+  };
+
+  const statuses = ['normal', 'highlight', 'check'];
+  const tones = ['auto', 'navy', 'blue', 'mint', 'white', 'check'];
+  const ports = ['n', 'e', 's', 'w'];
+  const patterns = ['solid', 'dash', 'dot'];
+  const routes = ['elbow', 'straight', 'curve'];
+  const arrows = ['none', 'start', 'end', 'both'];
+  const legacyFaces = [...Object.keys(FACES), 'system', 'apple', 'malgun', 'nanum'];
+  const reservedKeys = new Set(['__proto__', 'constructor', 'prototype']);
+  const own = (obj, key) => obj != null && Object.hasOwn(obj, key);
+  const object = value => value != null && typeof value === 'object' && !Array.isArray(value);
+  const string = value => typeof value === 'string';
+  const named = value => string(value) && value.trim().length > 0;
+  const oneOf = values => value => values.includes(value);
+  const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+  const listOf = (value, check) => Array.isArray(value) && Array.from(value).every(check);
+  const fields = (obj, checks) => object(obj) &&
+    Object.entries(checks).every(([key, check]) => own(obj, key) && check(obj[key]));
+  const strings = value => listOf(value, string);
+  const status = oneOf(statuses);
+  const id = value => named(value) && !reservedKeys.has(value);
+  const byId = (items, key = 'id') => new Map(items.map(item => [item[key], item]));
+  const items = (check, key = 'id') => value => listOf(value, item => fields(item, { [key]: id, ...check })) &&
+    byId(value, key).size === value.length;
+  const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const evenFont = value => clamp(Math.ceil(value / 2) * 2, 12, 34);
+  const nextId = () => 'b-' + (root.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)).replace(/\d/g, digit => 'abcdefghij'[digit]);
+  const sequence = index => String(index + 1).padStart(2, '0');
+  const checkMark = '[확인필요]';
+  const textStatus = (...texts) => texts.some(value => value.includes(checkMark)) ? 'check' : 'normal';
+
+  function hasPrivate(text) {
+    if (!string(text)) return false;
+    const normalized = text.normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g, '');
+    return /\x40|[A-Z]\s*[\d][A-Z\d][\d\s-]{6,}|(?:\d[\s().\/+·_-]*){7,}|(?:주민등록번호|외국인등록번호|여권번호|계좌번호|보험번호|면허번호|카드번호|전화번호|연락처)\s*[:：]?\s*[A-Z\d]/i.test(normalized);
+  }
+
+  function screenProject(project) {
+    const hits = [];
+    function scan(value, boardId, field, ancestors) {
+      if (string(value) || typeof value === 'number') {
+        if (hasPrivate(String(value))) hits.push({ boardId, field });
+        return;
+      }
+      if (!value || typeof value !== 'object' || ancestors.has(value)) return;
+      ancestors.add(value);
+      for (const [key, child] of Object.entries(value)) {
+        const safeKey = hasPrivate(key) ? '[필드명]' : key;
+        const path = field ? field + '.' + safeKey : safeKey;
+        if (safeKey !== key) hits.push({ boardId, field: path });
+        scan(child, boardId, path, ancestors);
+      }
+      ancestors.delete(value);
+    }
+    scan(project?.name, '', 'name', new Set());
+    scan(project?.version, '', 'version', new Set());
+    scan(project?.activeBoardId, '', 'activeBoardId', new Set());
+    if (Array.isArray(project?.boards)) project.boards.forEach((board, index) => {
+      const boardId = string(board?.id) && !hasPrivate(board.id) ? board.id : 'boards.' + index;
+      scan(board, boardId, '', new Set());
+    });
+    return { ok: hits.length === 0, hits };
+  }
+
+  function createEmptyBoard(kind = 'bento', title = '새 도식') {
+    return {
+      id: nextId(), kicker: '도식', title: named(title) ? title : '새 도식',
+      revision: 1, brief: '', kind: own(BOARD_KINDS, kind) ? kind : 'bento',
+      mm: 160, dpi: 300, face: 'reportPair', palette: 'cobalt', scaleMode: 'normal', showChecks: true,
+      process: { cols: 3, steps: [], feedback: { enabled: false, fromIndex: 3, toIndex: 0, label: '' }, pillarsTitle: '', pillars: [] },
+      bento: { skin: 'cards', cols: 2, groups: [] },
+      hybrid: { arrangement: 'stack', diagramTitle: '', diagramNodes: [], tableTitle: '', columns: [], rows: [] },
+      hierarchy: { direction: 'right', nodes: [], edges: [] },
+      kpi: { pillarsTitle: '', pillars: [], leftTitle: '', leftSteps: [], leftNotes: [], rightTitle: '', rightBlocks: [], kpiTitle: '', kpis: [] },
+      mailBase: null, mailDraft: null
+    };
+  }
+
+  const offsetPair = value => Array.isArray(value) && value.length === 2 && listOf(value, Number.isFinite);
+  const offsets = value => fields(value, { right: offsetPair, down: offsetPair });
+  const nonnegative = value => Number.isSafeInteger(value) && value >= 0;
+  const positive = value => Number.isFinite(value) && value > 0;
+  const boolean = value => typeof value === 'boolean';
+  const caption = { title: string, sub: string, status };
+  const hierarchyNode = { parent: value => value === null || id(value), label: string, desc: string, w: positive, font: positive, tone: oneOf(tones), offset: offsets };
+  const hierarchyEdge = { from: id, to: id, label: string, fromPort: oneOf(ports), toPort: oneOf(ports), dash: oneOf(patterns), arrow: oneOf(['end', 'both', 'none']) };
+  const processFields = {
+    cols: oneOf([2, 3, 4, 6]), steps: items({ code: string, title: string, items: strings, badge: string, status }),
+    feedback: value => fields(value, { enabled: boolean, fromIndex: nonnegative, toIndex: nonnegative, label: string }),
+    pillarsTitle: string, pillars: items({ title: string, metric: string, desc: string, status })
+  };
+  const bentoFields = {
+    skin: oneOf(['cards', 'editorial']), cols: oneOf([2, 3]),
+    groups: items({ title: string, mono: string, span: oneOf([1, 2]), tone: oneOf(tones.slice(1)), items: items({ text: string, sub: string, status }) })
+  };
+  const hybridFields = {
+    arrangement: oneOf(['stack', 'side']), diagramTitle: string, diagramNodes: items(caption), tableTitle: string,
+    columns: items({ label: string, align: oneOf(['left', 'center', 'right']), widthWeight: positive }, 'key'),
+    rows: items({ group: string, cells: strings, status })
+  };
+  const kpiFields = {
+    pillarsTitle: string, pillars: items(caption), leftTitle: string, leftSteps: items(caption),
+    leftNotes: items({ text: string, status: oneOf(['check']) }), rightTitle: string,
+    rightBlocks: items({ title: string, lines: strings, status }), kpiTitle: string,
+    kpis: items({ label: string, value: string, status })
+  };
+
+  function validParents(nodes) {
+    const indexed = byId(nodes);
+    const resolved = new Set();
+    for (const node of nodes) {
+      let current = node.id;
+      const pending = new Set();
+      while (current !== null && !resolved.has(current)) {
+        if (pending.has(current) || !indexed.has(current)) return false;
+        pending.add(current);
+        current = indexed.get(current).parent;
+      }
+      for (const key of pending) resolved.add(key);
+    }
+    return true;
+  }
+
+  function validLinks(nodes, edges) {
+    const indexed = byId(nodes);
+    return edges.every(edge => indexed.has(edge.from) && indexed.has(edge.to) && edge.from !== edge.to);
+  }
+
+  function validBoard(board, snapshot = false) {
+    if (!fields(board, {
+      id, kicker: string, title: named, revision: value => integer(value, 1, 9999),
+      brief: value => (snapshot && value === undefined) || string(value),
+      kind: value => string(value) && own(BOARD_KINDS, value), mm: value => integer(value, 60, 350),
+      dpi: oneOf([150, 300, 600]), face: value => string(value) && own(FACES, value),
+      palette: value => string(value) && own(PALETTES, value), showChecks: boolean,
+      process: value => fields(value, processFields), bento: value => fields(value, bentoFields),
+      hybrid: value => fields(value, hybridFields), kpi: value => fields(value, kpiFields),
+      hierarchy: value => fields(value, {
+        direction: oneOf(['right', 'down', 'pyramid']),
+        nodes: items(hierarchyNode), edges: items(hierarchyEdge)
+      })
+    })) return false;
+    if (own(board, 'scaleMode') && !['normal', 'compact'].includes(board.scaleMode)) return false;
+    if (!validParents(board.hierarchy.nodes) || !validLinks(board.hierarchy.nodes, board.hierarchy.edges)) return false;
+    if (board.legacyV4 !== undefined && !readLegacy(board.legacyV4)) return false;
+    if (snapshot) return true;
+    if (!own(board, 'mailBase') || !own(board, 'mailDraft')) return false;
+    if (board.mailBase != null && (!validBoard({ brief: '', ...board.mailBase }, true) || board.mailBase.revision > board.revision)) return false;
+    return board.mailDraft === null || fields(board.mailDraft, { subject: string, body: string });
+  }
+
+  function withoutMail(board) {
+    const { brief, mailBase, mailDraft, ...snapshot } = board;
+    if (snapshot.legacyV4) snapshot.legacyV4 = { ...snapshot.legacyV4, brief: '' };
+    return clone({ ...snapshot, scaleMode: snapshot.scaleMode ?? 'normal' });
+  }
+
+  function validateProject(raw) {
+    if (!fields(raw, { version: value => value === 5, name: named, activeBoardId: id, boards: value => listOf(value, board => validBoard(board)) }) ||
+        !raw.boards.length || byId(raw.boards).size !== raw.boards.length || !raw.boards.some(board => board.id === raw.activeBoardId)) return null;
+    try {
+      const boards = raw.boards.map(board => ({
+        ...clone(board),
+        scaleMode: board.scaleMode ?? 'normal',
+        mailBase: board.mailBase == null ? null : withoutMail(board.mailBase)
+      }));
+      return { version: 5, name: raw.name.trim(), activeBoardId: raw.activeBoardId, boards };
+    } catch {
+      return null;
+    }
+  }
+
+  const lineDefaults = extra => ({ width: extra ? 2 : 2.25, dash: extra ? 'dash' : 'solid', route: 'elbow', arrow: extra ? 'end' : 'none' });
+  const nodeDefaults = () => ({
+    monoMode: 'auto', monoText: '', tileSpan: 1, face: 'inherit', minH: 0, fill: null,
+    border: null, borderWidth: 1.5, borderDash: 'solid', wire: lineDefaults(false)
+  });
+  const legacyId = value => string(value) && /^n[1-9]\d{0,3}$/.test(value);
+  const validMono = value => string(value) && /^[가-힣A-Za-z0-9]{0,3}$/.test(value);
+  const hex = value => value === null || (string(value) && /^#[0-9a-f]{6}$/i.test(value));
+  const legacyString = (value, limit, optional = false) => string(value) && value.length <= limit &&
+    (optional || named(value)) && !hasPrivate(value);
+  const legacyPair = value => offsetPair(value) && value.every(number => integer(number, -6000, 6000));
+
+  function readLine(raw) {
+    if (!fields(raw, {
+      width: value => Number.isFinite(value) && value >= .5 && value <= 10,
+      dash: oneOf(patterns), route: oneOf(routes), arrow: oneOf(arrows)
+    })) return null;
+    return { width: raw.width, dash: raw.dash, route: raw.route, arrow: raw.arrow };
+  }
+
+  function readLegacy(raw) {
+    if (!object(raw) || ![1, 2, 3, 4].includes(raw.version)) return null;
+    const { version, title, brief, revision, layout, mm, dpi } = raw;
+    if (!fields(raw, {
+      title: value => legacyString(value, 100), brief: value => legacyString(value, 3000, true),
+      revision: value => integer(value, 1, 9999), mm: value => integer(value, 40, 350), dpi: oneOf([150, 300, 600]),
+      layout: oneOf(version >= 3 ? ['right', 'down', 'bento'] : ['right', 'down']),
+      nodes: value => Array.isArray(value) && value.length > 0 && value.length <= 160,
+      edges: value => Array.isArray(value) && value.length <= 200
+    })) return null;
+    if ((version >= 2 && !legacyFaces.includes(raw.face)) ||
+        (version >= 3 && !['cards', 'editorial'].includes(raw.bentoSkin))) return null;
+
+    const nodes = [];
+    for (const node of raw.nodes) {
+      if (!fields(node, {
+        id: legacyId, parent: value => value === null || legacyId(value),
+        label: value => legacyString(value, 320), w: value => integer(value, 100, 1200),
+        font: value => integer(value, 11, 34), tone: oneOf(tones.slice(0, -1)),
+        offset: value => fields(value, { right: legacyPair, down: legacyPair })
+      })) return null;
+      const style = nodeDefaults();
+      if (version >= 3) {
+        const { monoMode, monoText, tileSpan } = node;
+        if (!['auto', 'off', 'custom'].includes(monoMode) || !validMono(monoText) || !integer(tileSpan, 1, 2)) return null;
+        Object.assign(style, { monoMode, monoText, tileSpan });
+      }
+      if (version >= 2) {
+        const { face, minH, fill, border, borderWidth, borderDash } = node;
+        const wire = readLine(node.wire);
+        if (!wire || !['inherit', ...legacyFaces.slice(1)].includes(face) || !integer(minH, 0, 3000) ||
+            !hex(fill) || !hex(border) || !Number.isFinite(borderWidth) || borderWidth < 0 ||
+            borderWidth > 10 || !patterns.includes(borderDash)) return null;
+        Object.assign(style, { face, minH, fill, border, borderWidth, borderDash, wire });
+      } else {
+        style.borderWidth = 1.4;
+        style.wire.width = 1.8;
+      }
+      const { id, parent, label, w, font, tone, offset } = node;
+      nodes.push({ id, parent, label, w, font: evenFont(font), tone, ...style, offset: { right: [...offset.right], down: [...offset.down] } });
+    }
+    if (byId(nodes).size !== nodes.length || nodes.filter(node => node.parent === null).length !== 1 || !validParents(nodes)) return null;
+
+    const edges = [];
+    for (const edge of raw.edges) {
+      if (!object(edge) || !legacyString(edge.label, 25, true)) return null;
+      const legacy = version === 1;
+      const id = legacy ? 'e' + (edges.length + 1) : edge.id;
+      const fromPort = legacy ? 's' : edge.fromPort;
+      const toPort = legacy ? 's' : edge.toPort;
+      const style = legacy ? { ...lineDefaults(true), width: 1.5 } : readLine(edge.style);
+      if (!style || !string(id) || !/^e[1-9]\d{0,3}$/.test(id) || !ports.includes(fromPort) || !ports.includes(toPort)) return null;
+      edges.push({ id, from: edge.from, to: edge.to, label: edge.label, fromPort, toPort, style });
+    }
+    if (byId(edges).size !== edges.length || !validLinks(nodes, edges)) return null;
+    return { version: 4, bentoSkin: version >= 3 ? raw.bentoSkin : 'cards', face: version === 1 ? 'system' : raw.face, title, revision, brief, layout, mm, dpi, nodes, edges };
+  }
+
+  function readV4(raw) {
+    const drawing = readLegacy(raw);
+    if (!drawing || !screenProject({ boards: [raw] }).ok) return null;
+    let mailBase = null;
+    let mailDraft = null;
+    if (raw.version === 4 && raw.mailBase != null) {
+      mailBase = readLegacy(raw.mailBase);
+      if (!mailBase || mailBase.revision > drawing.revision) return null;
+      mailBase.brief = '';
+    }
+    if (raw.version === 4 && raw.mailDraft != null) {
+      const { subject, body } = raw.mailDraft;
+      if (!legacyString(subject, 240, true) || /[\r\n]/.test(subject) || !legacyString(body, 12000, true)) return null;
+      mailDraft = { subject, body };
+    }
+    return { ...drawing, mailBase, mailDraft };
+  }
+
+  function toHierarchyNode(node) {
+    const [label, ...description] = node.label.split('\n');
+    return { id: node.id, parent: node.parent, label, desc: description.join('\n'),
+      w: node.w, font: node.font, tone: textStatus(node.label) === 'check' ? 'check' : node.tone, offset: clone(node.offset) };
+  }
+
+  function toHierarchyEdge(edge) {
+    const { style, ...base } = edge;
+    return { ...base, dash: style.dash, arrow: style.arrow === 'start' ? 'end' : style.arrow };
+  }
+
+  function groupNodes(nodes) {
+    const groups = new Map();
+    for (const node of nodes) {
+      if (!groups.has(node.parent)) groups.set(node.parent, []);
+      groups.get(node.parent).push(node);
+    }
+    return groups;
+  }
+
+  function legacyGroups(nodes) {
+    const children = groupNodes(nodes);
+    const descendants = parent => (children.get(parent) || []).flatMap(node => [node, ...descendants(node.id)]);
+    const root = children.get(null)[0];
+    return (children.get(root.id) || []).map((group, index) => ({
+      id: group.id, title: group.label, mono: group.monoMode === 'custom' ? group.monoText : group.monoMode === 'off' ? '' : sequence(index),
+      span: group.tileSpan, tone: textStatus(group.label) === 'check' ? 'check' : group.tone === 'auto' ? 'blue' : group.tone,
+      items: descendants(group.id).map(node => {
+        const { label, desc } = toHierarchyNode(node);
+        return { id: node.id, text: label, sub: desc, status: textStatus(node.label) };
+      })
+    }));
+  }
+
+  function boardFromLegacy(drawing) {
+    const { mailBase, mailDraft, ...source } = drawing;
+    const board = createEmptyBoard(source.layout === 'bento' ? 'bento' : 'hierarchy', source.title);
+    Object.assign(board, {
+      brief: source.brief, mm: Math.max(60, source.mm), dpi: source.dpi, revision: source.revision,
+      face: own(FACES, source.face) ? source.face : 'reportPair',
+      legacyV4: source, mailDraft: mailDraft || null
+    });
+    board.hierarchy.direction = source.layout === 'down' ? 'down' : 'right';
+    board.hierarchy.nodes = source.nodes.map(toHierarchyNode);
+    board.hierarchy.edges = source.edges.map(toHierarchyEdge);
+    board.bento.skin = source.bentoSkin;
+    board.bento.groups = legacyGroups(source.nodes);
+    if (source.layout !== 'bento') {
+      const children = groupNodes(source.nodes);
+      board.process.steps = (children.get(children.get(null)[0].id) || []).map((node, index) => {
+        const [heading, ...lines] = node.label.split('\n');
+        const { code, text } = unnumber(heading);
+        return { id: node.id, code: code || sequence(index), title: text, items: lines, badge: '', status: textStatus(node.label) };
+      });
+    }
+    if (mailBase) {
+      const prior = boardFromLegacy(mailBase);
+      prior.id = board.id;
+      board.mailBase = withoutMail(prior);
+    }
+    return board;
+  }
+
+  function importV4Drawing(raw) {
+    const drawing = readV4(raw);
+    return drawing ? boardFromLegacy(drawing) : null;
+  }
+
+  function legacyNode(id, parent, label, style = {}) {
+    return { id, parent, label: named(label) ? label : checkMark, w: 184, font: 18, tone: 'auto',
+      ...nodeDefaults(), offset: { right: [0, 0], down: [0, 0] }, ...style };
+  }
+
+  function joinText(first, second, original) {
+    if (original !== undefined) {
+      const [heading, ...description] = original.split('\n');
+      if (heading === first && description.join('\n') === second) return original;
+    }
+    return second ? first + '\n' + second : first;
+  }
+
+  const exportTone = tone => tone === 'check' ? 'white' : tone;
+  const exportOffset = offset => offset.map(value => clamp(Math.round(value), -6000, 6000));
+
+  function hierarchyLegacy(board) {
+    const previous = byId(board.legacyV4?.nodes || []);
+    const oldEdges = byId(board.legacyV4?.edges || []);
+    const nodes = board.hierarchy.nodes.map(n => {
+      const old = previous.get(n.id);
+      const initial = old && toHierarchyNode(old);
+      const label = joinText(n.label, n.desc, old?.label);
+      return legacyNode(n.id, n.parent, label, {
+        ...(old || {}), id: n.id, parent: n.parent,
+        label: named(label) ? label : checkMark,
+        w: clamp(Math.round(n.w), 100, 1200), font: evenFont(n.font),
+        tone: initial?.tone === n.tone ? old.tone : exportTone(n.tone),
+        offset: { right: exportOffset(n.offset.right), down: exportOffset(n.offset.down) }
+      });
+    });
+    const edges = board.hierarchy.edges.map(edge => {
+      const { dash, arrow, ...base } = edge;
+      const old = oldEdges.get(edge.id);
+      const style = old?.style || lineDefaults(true);
+      return { ...base, style: { ...style, dash, arrow: old && toHierarchyEdge(old).arrow === arrow ? style.arrow : arrow } };
+    });
+    return { nodes, edges };
+  }
+
+  function bentoLegacy(board, rootId) {
+    const source = board.legacyV4?.layout === 'bento' ? board.legacyV4 : null;
+    const previous = byId(source?.nodes || []);
+    const initial = byId(source ? legacyGroups(source.nodes) : []);
+    const olderRoot = source?.nodes.find(node => node.parent === null);
+    const nodes = [olderRoot || legacyNode(rootId, null, board.title)];
+    const used = new Set([nodes[0].id]);
+    rootId = nodes[0].id;
+    for (const group of board.bento.groups) {
+      const prior = initial.get(group.id);
+      const olderGroup = previous.get(group.id);
+      const groupId = used.has(group.id) ? Symbol(group.id) : group.id;
+      used.add(groupId);
+      const mono = validMono(group.mono) ? group.mono : '';
+      nodes.push({
+        ...legacyNode(groupId, rootId, group.title), ...(olderGroup || {}),
+        id: groupId, parent: rootId, label: named(group.title) ? group.title : checkMark, tileSpan: group.span,
+        tone: prior?.tone === group.tone ? olderGroup.tone : exportTone(group.tone),
+        monoMode: prior?.mono === group.mono ? olderGroup.monoMode : mono ? 'custom' : 'off',
+        monoText: prior?.mono === group.mono ? olderGroup.monoText : mono
+      });
+      const groupItems = byId(group.items);
+      const oldItems = byId(prior?.items || []);
+      const itemIds = new Map(group.items.map(item => {
+        const id = used.has(item.id) ? Symbol(item.id) : item.id;
+        used.add(id);
+        return [item.id, id];
+      }));
+      for (const item of group.items) {
+        const olderItem = previous.get(item.id);
+        const parent = oldItems.has(item.id) && groupItems.has(olderItem?.parent) ? itemIds.get(olderItem.parent) : groupId;
+        const id = itemIds.get(item.id);
+        const label = joinText(item.text, item.sub, olderItem?.label);
+        nodes.push({ ...legacyNode(id, parent, label), ...(olderItem || {}), id, parent, label: named(label) ? label : checkMark });
+      }
+    }
+    const ids = new Set(nodes.map(node => node.id));
+    const edges = (source?.edges || []).filter(edge => ids.has(edge.from) && ids.has(edge.to));
+    if (source && JSON.stringify(board.bento.groups.map(group => [group.id, group.items.map(item => item.id)])) ===
+        JSON.stringify([...initial.values()].map(group => [group.id, group.items.map(item => item.id)]))) {
+      const order = new Map(source.nodes.map((node, index) => [node.id, index]));
+      nodes.sort((a, b) => order.get(a.id) - order.get(b.id));
+    }
+    return { nodes, edges };
+  }
+
+  function categoryLegacy(board, rootId) {
+    const nodes = [legacyNode(rootId, null, board.title)];
+    const edges = [];
+    let serial = 0;
+    const add = (parent, label, style) => {
+      const id = 'section-' + ++serial;
+      nodes.push(legacyNode(id, parent, label, style));
+      return id;
+    };
+    const section = (title, labels) => {
+      if (!title && !labels.length) return [];
+      const parent = add(rootId, title || '항목');
+      return labels.map(label => add(parent, label));
+    };
+    const connectSteps = steps => steps.slice(1).forEach((step, index) => edges.push({
+      from: steps[index], to: step, label: '', fromPort: 'e', toPort: 'w',
+      style: { ...lineDefaults(true), dash: 'solid' }
+    }));
+    const lines = (...values) => values.flat().filter(Boolean).join('\n');
+    if (board.kind === 'process') {
+      const process = board.process;
+      const steps = process.steps.map(step => add(rootId, lines([step.code, step.title].filter(Boolean).join(' '), step.items, step.badge)));
+      connectSteps(steps);
+      const feedback = process.feedback;
+      if (feedback.enabled && steps[feedback.fromIndex] && steps[feedback.toIndex] && feedback.fromIndex !== feedback.toIndex) {
+        edges.push({ from: steps[feedback.fromIndex], to: steps[feedback.toIndex], label: feedback.label, fromPort: 's', toPort: 's', style: lineDefaults(true) });
+      }
+      section(process.pillarsTitle, process.pillars.map(item => lines(item.title, item.metric, item.desc)));
+    } else if (board.kind === 'hybrid') {
+      const hybrid = board.hybrid;
+      connectSteps(section(hybrid.diagramTitle, hybrid.diagramNodes.map(item => lines(item.title, item.sub))));
+      section(hybrid.tableTitle, hybrid.rows.map(row => lines(row.group, row.cells.map((cell, index) =>
+        [hybrid.columns[index]?.label, cell].filter(Boolean).join(' · ')))));
+      if (!hybrid.rows.length && hybrid.columns.length) section('표 머리글', hybrid.columns.map(column => column.label));
+    } else {
+      const kpi = board.kpi;
+      section(kpi.pillarsTitle, kpi.pillars.map(item => lines(item.title, item.sub)));
+      section(kpi.leftTitle, [...kpi.leftSteps.map(item => lines(item.title, item.sub)), ...kpi.leftNotes.map(note => note.text)]);
+      section(kpi.rightTitle, kpi.rightBlocks.map(item => lines(item.title, item.lines)));
+      section(kpi.kpiTitle, kpi.kpis.map(item => lines(item.label, item.value)));
+    }
+    return { nodes, edges };
+  }
+
+  function exportBoardToV4(board) {
+    if (!validBoard(board) || !screenProject({ boards: [board] }).ok) {
+      throw new Error('도식 구조 또는 개인정보 형식 후보를 확인하세요.');
+    }
+    const original = board.legacyV4;
+    const rootId = Symbol('root');
+    const layout = board.kind === 'hierarchy' ? board.hierarchy.direction === 'right' ? 'right' : 'down' : 'bento';
+    const { nodes, edges } = board.kind === 'hierarchy' ? hierarchyLegacy(board) :
+      board.kind === 'bento' ? bentoLegacy(board, rootId) : categoryLegacy(board, rootId);
+    const roots = nodes.filter(node => node.parent === null);
+    if (roots.length !== 1) {
+      roots.forEach(node => { node.parent = rootId; });
+      nodes.unshift(legacyNode(rootId, null, board.title));
+    }
+    const mapped = new Map(nodes.map((node, index) => [node.id, 'n' + (index + 1)]));
+    if (mapped.size !== nodes.length) throw new Error('항목 식별자가 겹칩니다.');
+    const output = {
+      version: 4, bentoSkin: board.kind === 'process' ? 'editorial' : board.bento.skin, face: board.face,
+      title: board.title, revision: board.revision, brief: board.brief, layout,
+      mm: original && board.mm === Math.max(60, original.mm) ? original.mm : board.mm, dpi: board.dpi,
+      nodes: nodes.map(node => ({ ...node, id: mapped.get(node.id), parent: node.parent === null ? null : mapped.get(node.parent) })),
+      edges: edges.map((edge, index) => ({
+        ...edge, id: 'e' + (index + 1), from: mapped.get(edge.from), to: mapped.get(edge.to), label: edge.label.slice(0, 25)
+      })),
+      mailBase: null, mailDraft: null
+    };
+    if (!readV4(output)) throw new Error('도식공방 원본의 항목 수 또는 글자 수 제한을 확인하세요.');
+    return output;
+  }
+
+  function unnumber(text) {
+    const match = text.match(/^(?:[-*+]\s+)?(?:(\d{1,3})[.)]|(\d{2}))\s+(.+)$/);
+    if (match) return { code: (match[1] || match[2]).padStart(2, '0'), text: match[3] };
+    return { code: '', text: text.replace(/^(?:[-*+]\s+|#{1,6}\s+)/, '') };
+  }
+
+  function outlineTable(line) {
+    const text = line.trim();
+    if (!text.includes('|')) return null;
+    const cells = [''];
+    let code = '';
+    for (const token of text.matchAll(/\\.|`+|./gu)) {
+      const value = token[0];
+      if (value === code) code = '';
+      else if (!code && value.startsWith('\x60')) code = value;
+      else if (!code && value === '|') cells.push('');
+      else cells[cells.length - 1] += value === '\\|' ? '|' : value;
+    }
+    if (!cells[0] && text.startsWith('|')) cells.shift();
+    if (!cells.at(-1) && text.endsWith('|')) cells.pop();
+    return cells.length > 1 || (cells.length === 1 && text.startsWith('|') && text.endsWith('|')) ?
+      cells.map(cell => cell.trim()) : null;
+  }
+
+  function parseOutlineToBoard(text, options = {}) {
+    const base = options.baseBoard;
+    const kind = own(BOARD_KINDS, options.kind) ? options.kind : base?.kind || 'bento';
+    const board = base ? clone(base) : createEmptyBoard(kind, options.title);
+    board.kind = kind;
+    if (named(options.title)) board.title = options.title.trim();
+    if (own(PALETTES, options.palette)) board.palette = options.palette;
+    const entries = [];
+    const table = [];
+    const stack = [];
+    let columns = [];
+    let alignments = [];
+    for (const rawLine of String(text ?? '').split(/\r\n?|\n/)) {
+      if (!rawLine.trim()) continue;
+      const row = outlineTable(rawLine);
+      if (row) {
+        if (!columns.length) columns = row;
+        else if (row.every(cell => /^:?-{3,}:?$/.test(cell))) {
+          alignments = row.map(cell => cell.endsWith(':') ? cell.startsWith(':') ? 'center' : 'right' : 'left');
+        } else table.push(row);
+        continue;
+      }
+      const indent = rawLine.match(/^\s*/)[0].replace(/\t/g, '    ').length;
+      while (stack.length && stack.at(-1).indent >= indent) stack.pop();
+      const pieces = rawLine.trim().split(/\s*(?:->|→)\s*/).filter(Boolean);
+      const parent = stack.at(-1) || null;
+      let preceding = null;
+      for (const piece of pieces) {
+        const entry = { ...unnumber(piece), indent, parent, preceding, children: [], index: entries.length };
+        if (parent) parent.children.push(entry);
+        entries.push(entry);
+        preceding = entry;
+      }
+      if (preceding) stack.push(preceding);
+    }
+    const primary = kind === 'hybrid' ? entries : [...entries, ...table.map((cells, index) => ({
+      text: cells[0] || checkMark, children: cells.slice(1).map((cell, j) => ({
+        text: [columns[j + 1], cell].filter(Boolean).join(' · '), children: [], index: j
+      })), parent: null, index: entries.length + index
+    }))];
+    const top = primary.filter(entry => !entry.parent);
+    const descendants = entry => entry.children.flatMap(child => [child, ...descendants(child)]);
+    const summary = entry => descendants(entry).map(child => child.text);
+    const statusesFor = entry => textStatus(entry.text, ...summary(entry));
+    const label = (entry, prefix) => prefix + (entry.index + 1);
+
+    if (kind === 'process') {
+      board.process.steps = top.map((entry, index) => ({
+        id: label(entry, 's'), code: entry.code || sequence(index), title: entry.text,
+        items: summary(entry), badge: '', status: statusesFor(entry)
+      }));
+    } else if (kind === 'bento') {
+      board.bento.groups = top.map((entry, index) => ({
+        id: label(entry, 'g'), title: entry.text, mono: entry.code || sequence(index), span: 1,
+        tone: textStatus(entry.text) === 'check' ? 'check' : 'blue',
+        items: entry.children.map((child, i) => ({
+          id: 'i' + (i + 1), text: child.text, sub: summary(child).join('\n'), status: statusesFor(child)
+        }))
+      }));
+    } else if (kind === 'hybrid') {
+      const width = Math.max(columns.length, ...table.map(row => row.length));
+      board.hybrid.diagramNodes = top.map(entry => ({ id: label(entry, 'd'), title: entry.text, sub: summary(entry).join('\n'), status: statusesFor(entry) }));
+      board.hybrid.columns = Array.from({ length: width }, (_, index) => ({
+        key: 'c' + (index + 1), label: columns[index] ?? '', align: alignments[index] || 'left', widthWeight: 1
+      }));
+      board.hybrid.rows = table.map((cells, index) => ({
+        id: 'r' + (index + 1), group: '', cells: Array.from({ length: width }, (_, j) => cells[j] ?? ''), status: textStatus(...cells)
+      }));
+    } else if (kind === 'hierarchy') {
+      const tableItems = primary.slice(entries.length);
+      const all = [...entries, ...tableItems.flatMap((row, index) => [
+        row,
+        ...row.children.map((cell, col) => ({ ...cell, index: primary.length + index * columns.length + col, parent: row }))
+      ])];
+      board.hierarchy.nodes = all.map(entry => ({
+        id: label(entry, 'n'), parent: entry.parent ? label(entry.parent, 'n') : null, label: entry.text, desc: '',
+        w: 184, font: 16, tone: textStatus(entry.text) === 'check' ? 'check' : 'auto', offset: { right: [0, 0], down: [0, 0] }
+      }));
+      board.hierarchy.edges = entries.filter(entry => entry.preceding).map((entry, index) => ({
+        id: 'e' + (index + 1), from: label(entry.preceding, 'n'), to: label(entry, 'n'),
+        label: '', fromPort: board.hierarchy.direction === 'right' ? 's' : 'e',
+        toPort: board.hierarchy.direction === 'right' ? 'n' : 'w', dash: 'solid', arrow: 'end'
+      }));
+    } else {
+      board.kpi.pillars = top.map(entry => ({ id: label(entry, 'k'), title: entry.text, sub: summary(entry).join('\n'), status: statusesFor(entry) }));
+    }
+    return board;
+  }
+
+  function summarizeItems(before, after, label, changes, key = 'id') {
+    const previous = byId(before, key);
+    const current = byId(after, key);
+    const added = after.filter(item => !previous.has(item[key])).length;
+    const removed = before.filter(item => !current.has(item[key])).length;
+    const changed = after.filter(item => previous.has(item[key]) && JSON.stringify(previous.get(item[key])) !== JSON.stringify(item)).length;
+    const shared = array => array.filter(item => previous.has(item[key]) && current.has(item[key])).map(item => item[key]).join(',');
+    if (added) changes.push(label + ' ' + added + '개를 추가했습니다.');
+    if (removed) changes.push(label + ' ' + removed + '개를 삭제했습니다.');
+    if (changed) changes.push(label + ' ' + changed + '개의 내용 또는 표시를 수정했습니다.');
+    if (shared(before) !== shared(after)) changes.push(label + '의 순서를 조정했습니다.');
+  }
+
+  function diffBoards(oldBoard, newBoard) {
+    if (!oldBoard || !newBoard) return [];
+    const changes = [];
+    const short = value => hasPrivate(value) ? '[문구 확인 필요]' : value.replace(/\s+/g, ' ').trim().slice(0, 42);
+    if (oldBoard.title !== newBoard.title) changes.push('그림 제목을 ‘' + short(oldBoard.title) + '’에서 ‘' + short(newBoard.title) + '’으로 수정했습니다.');
+    if (oldBoard.kicker !== newBoard.kicker) changes.push('도식 표기를 수정했습니다.');
+    if (oldBoard.kind !== newBoard.kind) changes.push('도식 유형을 ' + BOARD_KINDS[newBoard.kind] + ' 형식으로 변경했습니다.');
+    if (oldBoard.face !== newBoard.face) changes.push('기본 글꼴을 변경했습니다.');
+    if (oldBoard.palette !== newBoard.palette) changes.push('색상 구성을 변경했습니다.');
+    if ((oldBoard.scaleMode ?? 'normal') !== (newBoard.scaleMode ?? 'normal')) {
+      changes.push('가독성 모드를 ' + (newBoard.scaleMode === 'compact' ? '축소 고가독성' : '기본') + '으로 변경했습니다.');
+    }
+    if (oldBoard.showChecks !== newBoard.showChecks) changes.push('확인필요 표시 설정을 변경했습니다.');
+    if (oldBoard.mm !== newBoard.mm) changes.push('삽입 폭을 ' + newBoard.mm + ' mm로 변경했습니다.');
+    if (oldBoard.dpi !== newBoard.dpi) changes.push('PNG 해상도를 ' + newBoard.dpi + ' ppi로 변경했습니다.');
+    const listings = {
+      process: { steps: '절차 단계', pillars: '업무 원칙' },
+      bento: { groups: '카드 묶음' },
+      hybrid: { diagramNodes: '관계도 항목', columns: '표 열', rows: '표 행' },
+      hierarchy: { nodes: '위계 항목', edges: '연결선' },
+      kpi: { pillars: '추진 영역', leftSteps: '점검 단계', leftNotes: '확인 항목', rightBlocks: '점검 항목', kpis: '성과 지표' }
+    };
+    for (const [kind, lists] of Object.entries(listings)) {
+      const before = oldBoard[kind];
+      const after = newBoard[kind];
+      for (const [key, description] of Object.entries(lists)) {
+        summarizeItems(before[key], after[key], description, changes, key === 'columns' ? 'key' : 'id');
+      }
+      const settings = Object.keys(after).filter(key => !own(lists, key));
+      if (settings.some(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))) {
+        changes.push(BOARD_KINDS[kind] + '의 배치, 구획 제목 또는 연결 설정을 수정했습니다.');
+      }
+    }
+    return changes;
+  }
+
+  function buildRevisionMail(board) {
+    const changes = diffBoards(board.mailBase, board);
+    if (board.mailDraft && (board.mailDraft.subject || board.mailDraft.body) &&
+        ![board.mailDraft.subject, board.mailDraft.body].some(hasPrivate)) {
+      return { subject: board.mailDraft.subject, body: board.mailDraft.body, changes };
+    }
+    const title = hasPrivate(board.title) ? '[그림 제목 확인 필요]' : board.title.replace(/\s+/g, ' ').trim();
+    const edition = board.revision + '차 ' + (changes.length ? '수정 시안' : '시안');
+    const paragraphs = ['안녕하세요.', '「' + title + '」 ' + edition + '을 보내드립니다.'];
+    if (changes.length) paragraphs.push('이전 시안에서 다음 내용을 반영했습니다.\n' + changes.map(change => '• ' + change).join('\n'));
+    paragraphs.push('확인 후 추가로 조정할 부분이 있으면 말씀해 주세요.', '감사합니다.');
+    return { subject: '[' + edition + '] ' + title, body: paragraphs.join('\n\n'), changes };
+  }
+
+  function getVariantComparison(board) {
+    const boardA = clone(board);
+    const boardB = clone(board);
+    const original = board[board.kind];
+    const variants = {
+      process: ['cols', 6, 3, '1줄 6칸', '2줄 3칸 인쇄 권장'],
+      bento: ['skin', 'cards', 'editorial', '카드형', '에디토리얼 라인'],
+      hybrid: ['arrangement', 'stack', 'side', '상하 병치', '좌우 병치'],
+      hierarchy: ['direction', original.direction === 'pyramid' ? 'pyramid' : 'right', 'down',
+        original.direction === 'pyramid' ? '피라미드' : '가로 위계', '세로 위계']
+    };
+    if (board.kind === 'kpi') {
+      boardA.palette = 'navy';
+      boardB.palette = 'mono';
+      return { labelA: '컬러 시안', labelB: '흑백 대비 시안', boardA, boardB };
+    }
+    const [property, a, b, labelA, labelB] = variants[board.kind];
+    boardA[board.kind][property] = a;
+    boardB[board.kind][property] = b;
+    return { labelA, labelB, boardA, boardB };
+  }
+
+  function pathParts(dotPath) {
+    if (!named(dotPath)) return null;
+    const parts = dotPath.split('.');
+    return parts.every(part => part && !reservedKeys.has(part)) ? parts : null;
+  }
+
+  function getValueAtPath(obj, dotPath) {
+    const parts = pathParts(dotPath);
+    return parts?.reduce((value, key) => value != null && typeof value === 'object' && own(value, key) ? value[key] : undefined, obj);
+  }
+
+  function setValueAtPath(obj, dotPath, value) {
+    const parts = pathParts(dotPath);
+    if (!parts) return false;
+    const key = parts.pop();
+    const target = parts.length ? getValueAtPath(obj, parts.join('.')) : obj;
+    if (!target || typeof target !== 'object' || !own(target, key) || (Array.isArray(target) && !/^(?:0|[1-9]\d*)$/.test(key))) return false;
+    target[key] = value;
+    return true;
+  }
+
+  function sampleBoard(id, kind, title) {
+    return { ...createEmptyBoard(kind, title), id, kicker: '도식 ' + id.slice(1) };
+  }
+
+  const workPlan = sampleBoard('b1', 'process', '연간 사업 추진 절차');
+  workPlan.process.steps = [
+    ['목표 설정', '범위 확정'],
+    ['계획 수립', '일정 배정'],
+    ['사업 실행', '진척 기록'],
+    ['중간 점검', '일정 조정'],
+    ['결과 정리', '실적 집계'],
+    ['후속 반영', '개선 과제']
+  ].map(([title, detail], index) => ({
+    id: 's' + (index + 1), code: sequence(index), title, items: [detail], badge: '',
+    status: index === 3 ? 'highlight' : 'normal'
+  }));
+  workPlan.process.pillarsTitle = '핵심 원칙';
+  workPlan.process.pillars = [
+    ['일정 관리', '마감 공유'], ['역할 분담', '담당 지정'], ['품질 점검', '기준 확인'], ['기록 유지', '변경 기록']
+  ].map(([title, metric], index) => ({
+    id: 'p' + (index + 1), title, metric, desc: '', status: 'normal'
+  }));
+
+  const performance = sampleBoard('b2', 'kpi', '핵심 성과 지표판');
+  const captions = (prefix, entries) => entries.map(([title, sub], index) => ({
+    id: prefix + (index + 1), title, sub, status: 'normal'
+  }));
+  Object.assign(performance.kpi, {
+    pillarsTitle: '추진 영역',
+    pillars: captions('p', [['운영', '일정 관리'], ['지원', '요청 처리'], ['개선', '의견 반영']]),
+    leftTitle: '전주기 점검',
+    leftSteps: captions('l', [['계획', '목표 설정'], ['실행', '진척 확인'], ['검토', '실적 집계'], ['반영', '과제 정리']]),
+    rightTitle: '점검 기준',
+    rightBlocks: [
+      { id: 'r1', title: '집계 주기', lines: ['월별 기록', '분기별 확인'], status: 'normal' },
+      { id: 'r2', title: '개선 관리', lines: ['의견 접수', '후속 공유'], status: 'normal' }
+    ],
+    kpiTitle: '대표 지표',
+    kpis: [
+      { id: 'm1', label: '완료율', value: '92%', status: 'highlight' },
+      { id: 'm2', label: '처리 건수', value: '48건', status: 'normal' },
+      { id: 'm3', label: '평균 기간', value: '3일', status: 'normal' },
+      { id: 'm4', label: '만족도', value: '4.5점', status: 'normal' }
+    ]
+  });
+
+  const results = sampleBoard('b3', 'hybrid', '도식·실적표 결합 예시');
+  results.palette = 'navy';
+  Object.assign(results.hybrid, {
+    diagramTitle: '업무 흐름',
+    diagramNodes: captions('d', [['접수', '요청 등록'], ['처리', '담당 배정'], ['완료', '결과 공유']]),
+    tableTitle: '부서별 실적',
+    columns: [
+      { key: 'category', label: '구분', align: 'left', widthWeight: 1 },
+      { key: 'team', label: '부서', align: 'left', widthWeight: 1 },
+      { key: 'result', label: '실적', align: 'right', widthWeight: 1 }
+    ],
+    rows: [
+      { id: 'r1', group: '', cells: ['업무 접수', '운영팀', '24건'], status: 'normal' },
+      { id: 'r2', group: '', cells: ['요청 처리', '지원팀', '21건'], status: 'normal' },
+      { id: 'r3', group: '', cells: ['개선 완료', '기획팀', '6건'], status: 'highlight' }
+    ]
+  });
+
+  const structure = sampleBoard('b4', 'hierarchy', '부서·업무 위계 체계');
+  structure.palette = 'forest';
+  structure.hierarchy.direction = 'down';
+  structure.hierarchy.nodes = [
+    [null, '사업 총괄', '방향·조정', 'navy'],
+    ['n1', '기획팀', '계획 수립', 'blue'],
+    ['n1', '운영팀', '현장 운영', 'blue'],
+    ['n1', '지원팀', '자원 배정', 'mint'],
+    ['n3', '실적 정리', '월별 집계', 'white']
+  ].map(([parent, label, desc, tone], index) => ({
+    id: 'n' + (index + 1), parent, label, desc, tone,
+    w: 184, font: 18, offset: { right: [0, 0], down: [0, 0] }
+  }));
+  structure.hierarchy.edges = [
+    { id: 'e1', from: 'n5', to: 'n2', label: '결과 환류', fromPort: 'w', toPort: 's', dash: 'dash', arrow: 'end' }
+  ];
+
+  const INITIAL_PROJECT = { version: 5, name: '보고서 도식 예시', activeBoardId: workPlan.id,
+    boards: [workPlan, performance, results, structure] };
+
+  Object.assign(Core, {
+    FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, hasPrivate, screenProject, clone, createEmptyBoard,
+    validateProject, isV4Drawing: raw => readV4(raw) !== null, importV4Drawing, exportBoardToV4,
+    parseOutlineToBoard, diffBoards, buildRevisionMail, getVariantComparison, getValueAtPath, setValueAtPath
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script><script>(function (root) {
+  'use strict';
+  const Core = (root.DiffStudioCore = root.DiffStudioCore || {});
+  const WIDTH = 600;
+  const BODY = 16;
+  const STROKE = 1.5;
+  const SMALL_FONT_PT = 7.5;
+  const MARK = '[확인필요]';
+  const NS = 'http://www.w3.org/2000/svg';
+  const PORTS = { n: [0, -1], e: [1, 0], s: [0, 1], w: [-1, 0] };
+  const asArray = value => Array.isArray(value) ? value : [value];
+  const bound = (value, min, max) => Math.max(min, Math.min(max, value));
+  const round = value => Math.round(value * 100) / 100;
+  const printPoint = (widthMm, viewWidth) => widthMm * 72 / (25.4 * viewWidth);
+  const geometry = (x, y, width, height) => ({ x: round(x), y: round(y), width: round(width), height: round(height) });
+  const rowsOf = (items, size) => Array.from({ length: Math.ceil(items.length / size) }, (_, row) => items.slice(row * size, (row + 1) * size));
+  const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' })[char])
+    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '\ufffd');
+  const tag = (name, attrs, content) => {
+    const attributes = Object.entries(attrs).filter(([, value]) => value != null)
+      .map(([key, value]) => ' ' + key + '="' + escape(value) + '"').join('');
+    return '<' + name + attributes + (content === undefined ? '/>' : '>' + content + '</' + name + '>');
+  };
+  const rect = (x, y, width, height, style) => tag('rect', { ...geometry(x, y, width, height), ...style });
+  const line = (x1, y1, x2, y2, color, width) => tag('line', {
+    x1: round(x1), y1: round(y1), x2: round(x2), y2: round(y2), stroke: color, 'stroke-width': width
+  });
+  const strokePath = (d, color, dash, width) => tag('path', {
+    d, stroke: color, fill: 'none', 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+    'stroke-dasharray': dash === 'dash' ? '6 4' : dash === 'dot' ? '1 4' : undefined
+  });
+  const polyline = (points, color, dash, width) => strokePath(points.map(([x, y], index) => (index ? 'L' : 'M') + round(x) + ',' + round(y)).join(' '), color, dash, width);
+
+  function arrowHead(start, end, color, size = 5.5) {
+    const distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
+    if (!distance) return '';
+    const dx = (end[0] - start[0]) / distance;
+    const dy = (end[1] - start[1]) / distance;
+    const [x, y] = end;
+    const points = [[x, y], [x - dx * size + dy * size * .55, y - dy * size - dx * size * .55],
+      [x - dx * size - dy * size * .55, y - dy * size + dx * size * .55]];
+    return tag('polygon', { points: points.flat().map(round).join(','), fill: color });
+  }
+
+  function connector(ctx, points, color, dash = 'solid', arrow = 'end') {
+    const path = points.filter((point, index) => index === 0 || point.some((value, axis) => value !== points[index - 1][axis]));
+    if (path.length < 2) return '';
+    let markup = polyline(path, color, dash, ctx.stroke);
+    if (arrow === 'end' || arrow === 'both') markup += arrowHead(path.at(-2), path.at(-1), color);
+    if (arrow === 'both' || arrow === 'start') markup += arrowHead(path[1], path[0], color);
+    return markup;
+  }
+
+  function curvedConnector(ctx, points, color) {
+    const coordinates = point => point.map(round).join(',');
+    const ends = points.slice(1, -1);
+    function approach(from, to) {
+      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const share = length ? Math.min(7 / length, .5) : 0;
+      return from.map((value, axis) => value + (to[axis] - value) * share);
+    }
+    let path = 'M' + coordinates(points[0]);
+    ends.forEach((point, index) => {
+      path += ' L' + coordinates(approach(point, points[index])) +
+        ' Q' + coordinates(point) + ',' + coordinates(approach(point, points[index + 2]));
+    });
+    const end = points.at(-1);
+    return strokePath(path + ' L' + coordinates(end), color, 'dash', ctx.stroke) + arrowHead(points.at(-2), end, color);
+  }
+
+  const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : null;
+  const graphemes = text => segmenter ? Array.from(segmenter.segment(text), entry => entry.segment) : Array.from(text);
+  function glyphWidth(grapheme) {
+    if (/^\s$/u.test(grapheme)) return .36;
+    if (/^[ilIjt.,:;!'|]$/.test(grapheme)) return .36;
+    if (/^[\[\](){}/\-]$/.test(grapheme)) return .49;
+    if (/^[mwMW&%#]$/.test(grapheme)) return .98;
+    if (/^[A-Z]$/.test(grapheme)) return .76;
+    if (/^[\x20-\x7e]$/.test(grapheme)) return .64;
+    return 1.07;
+  }
+  const widthOf = (text, size) => graphemes(text).reduce((width, glyph) => width + glyphWidth(glyph) * size, 0);
+
+  function wrap(text, width, size) {
+    const limit = width / size;
+    const output = [];
+    for (const paragraph of text.split(/\r\n?|\n/)) {
+      const units = paragraph.trim().split(/(\[확인필요\])/g).flatMap(part => part === MARK ? [part] : graphemes(part));
+      if (!units.length) {
+        output.push('');
+        continue;
+      }
+      let start = 0;
+      while (start < units.length) {
+        let end = start;
+        let space = -1;
+        let used = 0;
+        while (end < units.length) {
+          const cell = units[end];
+          const advance = cell === MARK ? widthOf(MARK, 1) : glyphWidth(cell);
+          if (cell === MARK && advance > limit) {
+            units.splice(end, 1, ...graphemes(cell));
+            continue;
+          }
+          if (end > start && used + advance > limit) break;
+          if (cell === ' ') space = end;
+          used += advance;
+          end++;
+        }
+        if (end < units.length && units[end] !== ' ' && space > start + (end - start) * .45) end = space;
+        output.push(units.slice(start, end).join('').trim());
+        start = end;
+        while (units[start] === ' ') start++;
+      }
+    }
+    return output;
+  }
+
+  function grayscale(color) {
+    if (!/^#[0-9a-f]{6}$/i.test(color)) return color;
+    const [r, g, b] = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
+    const value = Math.round(r * .213 + g * .715 + b * .072).toString(16).padStart(2, '0');
+    return '#' + value.repeat(3);
+  }
+
+  function context(board, options) {
+    const compact = board.scaleMode === 'compact';
+    const margin = compact ? 16 : 22;
+    // Keep the smallest labels readable down to the 75 mm preset.
+    const body = compact ? Math.max(20, Math.ceil(SMALL_FONT_PT / printPoint(Math.max(75, board.mm), WIDTH))) : BODY;
+    const selected = Core.PALETTES[board.palette] || Core.PALETTES.cobalt;
+    const original = compact ? { ...selected, border: selected.muted } : selected;
+    const palette = options.grayscale ? Object.fromEntries(Object.entries(original).map(([key, value]) => [key, grayscale(value)])) : original;
+    return {
+      board, palette, face: Core.FACES[board.face] || Core.FACES.reportPair,
+      compact, body, margin, inner: WIDTH - margin * 2, stroke: compact ? 2.2 : STROKE,
+      space: value => compact ? Math.round(value * .75) : value,
+      editing: Boolean(options.editing && !options.forExport),
+      selectedPath: options.forExport ? null : options.selectedPath,
+      checks: options.showChecks ?? board.showChecks, forExport: Boolean(options.forExport),
+      color: options.grayscale ? grayscale : color => color
+    };
+  }
+
+  function field(ctx, value, path, id, kind, width, style = {}) {
+    const size = (style.size ?? BODY) + ctx.body - BODY;
+    const heading = style.heading || false;
+    const lineHeight = Math.ceil(size * 1.32);
+    const isLines = Array.isArray(value);
+    const original = asArray(value).join('\n');
+    const hiddenMark = !ctx.checks && original.includes(MARK);
+    const clean = ctx.checks ? original : original.replaceAll(MARK, '').replace(/[ \t]+(?=\n|$)/g, '').replace(/\n{2,}/g, '\n');
+    if ((!clean.trim() && !ctx.editing && !style.reserve) || (!clean.trim() && !original.trim() && style.optional)) {
+      return { height: 0, draw: () => '' };
+    }
+    const color = style.color || ctx.palette.ink;
+    const align = style.align || 'left';
+    const alignOffset = align === 'center' ? width / 2 : align === 'right' ? width : 0;
+    const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
+    const lines = wrap(clean, width, size);
+    const height = lines.length * lineHeight;
+    const hit = ctx.editing && path ? {
+      'data-hit': '1', 'data-path': path, 'data-edit-mode': isLines ? 'lines' : 'text',
+      'data-item-id': id, 'data-item-kind': kind
+    } : {};
+    return {
+      height,
+      draw(x, y) {
+        const selected = path && path === ctx.selectedPath;
+        const target = Object.keys(hit).length ? rect(x - 2, y, width + 4, height, { fill: 'transparent', 'pointer-events': 'all' }) : '';
+        const highlight = selected ? rect(x - 3, y - 1, width + 6, height + 2, {
+          rx: 3, fill: 'none', stroke: ctx.palette.accent, 'stroke-width': Math.max(2, ctx.stroke), 'stroke-dasharray': '3 2'
+        }) : '';
+        const text = lines.map((value, index) => {
+          if (!value) return '';
+          const fragments = ctx.checks ? value.split(MARK) : [value];
+          const mark = tag('tspan', { class: 'check-overlay' }, escape(MARK));
+          return tag('text', {
+            x: round(x + alignOffset), y: round(y + index * lineHeight + size), 'text-anchor': anchor,
+            'font-size': size, 'font-family': heading ? ctx.face.titleStack : ctx.face.bodyStack,
+            'font-weight': style.weight || (heading ? 700 : 500), fill: color
+          }, fragments.map(escape).join(mark));
+        }).join('');
+        const hidden = hiddenMark && !ctx.forExport ? tag('g', { class: 'check-overlay', display: 'none' }, '') : '';
+        return tag('g', hit, highlight + target + text + hidden);
+      }
+    };
+  }
+
+  const headingStyle = { size: 19, heading: true };
+  const subStyle = (ctx, extra = {}) => ({ color: ctx.palette.muted, optional: true, ...extra });
+  const fieldGetter = (ctx, entry, path, kind, width) => (key, style) => field(ctx, entry[key], path + '.' + key, entry.id ?? entry.key, kind, width, style);
+
+  function compose(parts, gap = 4) {
+    const visible = parts.filter(part => part.height > 0);
+    return {
+      height: visible.reduce((height, part) => height + part.height, 0) + Math.max(0, visible.length - 1) * gap,
+      draw(x, y) {
+        let position = y;
+        return visible.map(part => {
+          const markup = part.draw(x, position);
+          position += part.height + gap;
+          return markup;
+        }).join('');
+      }
+    };
+  }
+
+  function surface(ctx, x, y, w, h, style = {}) {
+    const p = ctx.palette;
+    const check = style.check && ctx.checks;
+    const fill = check ? p.checkBg : style.fill || p.paper;
+    const stroke = check ? p.checkBorder : style.stroke || p.border;
+    const layout = rect(x, y, w, h, { rx: style.radius ?? 8, fill, stroke, 'stroke-width': ctx.stroke,
+      'stroke-dasharray': check ? '5 3' : undefined });
+    const marker = style.check && (ctx.checks || !ctx.forExport) ? tag('g', {
+      class: 'check-overlay', display: ctx.checks ? undefined : 'none', 'aria-hidden': 'true'
+    }, tag('path', { d: 'M' + round(x + w - 11) + ',' + round(y + 1) + 'h10v10Z', fill: p.checkBorder })) : '';
+    return layout + marker;
+  }
+
+  function isCheck(item) {
+    return item.tone !== undefined ? item.tone === 'check' : item.status === 'check';
+  }
+
+  function card(ctx, width, content, item, options = {}) {
+    const pad = options.pad ?? ctx.space(12);
+    const height = content.height + pad * 2;
+    return {
+      height,
+      draw(x, y, h = height) {
+        const fill = options.fill || (item.status === 'highlight' ? ctx.palette.tint : ctx.palette.paper);
+        return surface(ctx, x, y, width, h, { check: isCheck(item), fill, ...options }) + content.draw(x + pad, y + pad);
+      }
+    };
+  }
+
+  function section(ctx, name, path, x, y, width) {
+    const label = field(ctx, name, path, ctx.board.id, ctx.board.kind, width - 11, { ...headingStyle, color: ctx.palette.primary });
+    if (!label.height) return { y, markup: '' };
+    const baseline = y + label.height + ctx.space(4);
+    return {
+      y: baseline + ctx.space(13),
+      markup: label.draw(x, y) + line(x, baseline, x + width, baseline, ctx.palette.border, ctx.stroke)
+    };
+  }
+
+  function drawGrid(entries, columns, x, y, width, gap, create) {
+    const cell = (width - (columns - 1) * gap) / columns;
+    const boxes = [];
+    const markup = [];
+    for (const [row, items] of rowsOf(entries, columns).entries()) {
+      const cards = items.map((item, index) => create(item, row * columns + index, cell));
+      const height = Math.max(...cards.map(card => card.height));
+      cards.forEach((card, index) => {
+        const left = x + index * (cell + gap);
+        boxes.push(geometry(left, y, cell, height));
+        markup.push(card.draw(left, y, height));
+      });
+      y += height + gap;
+    }
+    return { markup: markup.join(''), boxes, y: entries.length ? y - gap : y };
+  }
+
+  function header(ctx) {
+    const { board, palette: p, margin, inner, space } = ctx;
+    const kicker = field(ctx, board.kicker, 'kicker', board.id, board.kind, inner, { weight: 750, color: p.accent });
+    const title = field(ctx, board.title, 'title', board.id, board.kind, inner, { heading: true, size: 26, color: p.primary });
+    const block = compose([kicker, title], space(4));
+    const end = margin + block.height + space(11);
+    return {
+      y: end + space(19),
+      markup: block.draw(margin, margin) + line(margin, end, WIDTH - margin, end, p.primary, Math.max(2, ctx.stroke))
+    };
+  }
+
+  function processEngine(ctx, y) {
+    const { process } = ctx.board;
+    const { palette: p, margin, inner, space } = ctx;
+    const gap = process.cols === 6 ? 12 : space(16);
+    const steps = drawGrid(process.steps, process.cols, margin, y, inner, gap, (item, index, width) => {
+      const pad = space(process.cols === 6 ? 7 : 11);
+      const text = fieldGetter(ctx, item, 'process.steps.' + index, 'process', width - pad * 2);
+      return card(ctx, width, compose([
+        text('code', { weight: 750, color: p.accent }),
+        text('title', process.cols === 6 ? { heading: true } : headingStyle),
+        text('items', subStyle(ctx)),
+        text('badge', subStyle(ctx, { weight: 650 }))
+      ], 3), item, { pad });
+    });
+    let markup = steps.markup;
+    for (const [index, b] of steps.boxes.slice(1).entries()) {
+      const a = steps.boxes[index];
+      if (b.y === a.y) {
+        const mid = a.y + a.height / 2;
+        markup += connector(ctx, [[a.x + a.width + 1, mid], [b.x - 2, mid]], p.accent);
+      } else {
+        const gutter = (a.y + a.height + b.y) / 2;
+        markup += connector(ctx, [[a.x + a.width + 1, a.y + a.height - 11], [WIDTH - 8, a.y + a.height - 11],
+          [WIDTH - 8, gutter], [8, gutter], [8, b.y + 11], [b.x - 2, b.y + 11]], p.accent);
+      }
+    }
+    y = steps.y;
+    const feedback = process.feedback;
+    const from = steps.boxes[feedback.fromIndex];
+    const to = steps.boxes[feedback.toIndex];
+    if (feedback.enabled && from && to && from !== to) {
+      const start = [from.x + from.width * .62, from.y + from.height];
+      const end = [to.x + to.width * .38, to.y + to.height + 2];
+      const lane = to.y === from.y ? from.y + from.height + (y === from.y + from.height ? 23 : 5) : y + 22;
+      const color = p.accent;
+      if (to.y === from.y) {
+        const d = 'M' + start.map(round).join(',') + ' C' + [start[0], lane, end[0], lane, ...end].map(round).join(',');
+        markup += strokePath(d, color, 'dash', ctx.stroke) + arrowHead([end[0], lane], end, color);
+      } else {
+        const side = margin - 7;
+        const fromY = Math.min(lane, from.y + from.height + 5);
+        const toY = Math.min(lane, to.y + to.height + 5);
+        const points = [start, [start[0], fromY], [side, fromY], [side, toY], [end[0], toY], end];
+        markup += curvedConnector(ctx, points, color);
+      }
+      const label = field(ctx, feedback.label, 'process.feedback.label', ctx.board.id, 'process', inner, { align: 'center', color });
+      y = Math.max(y + 10, lane + 4);
+      markup += label.draw(margin, y);
+      y += label.height;
+    }
+    if (process.pillars.length || process.pillarsTitle) {
+      const title = section(ctx, process.pillarsTitle, 'process.pillarsTitle', margin, y + (process.steps.length ? space(23) : 0), inner);
+      const columns = ctx.compact && process.pillars.length === 4 ? 4 : 3;
+      const grid = drawGrid(process.pillars, columns, margin, title.y, inner, space(12), (item, index, width) => {
+        const pad = space(10);
+        const text = fieldGetter(ctx, item, 'process.pillars.' + index, 'process', width - pad * 2);
+        return card(ctx, width, compose([
+          text('title', { heading: true, color: p.primary }),
+          text('metric', { weight: 750, color: p.accent }),
+          text('desc', subStyle(ctx))
+        ]), item, { pad });
+      });
+      markup += title.markup + grid.markup;
+      y = grid.y;
+    }
+    return { markup, y };
+  }
+
+  function bentoEngine(ctx, y) {
+    const { bento } = ctx.board;
+    const { palette: p, margin, inner, space } = ctx;
+    const editorial = bento.skin === 'editorial';
+    const gap = space(14);
+    const width = (inner - gap * (bento.cols - 1)) / bento.cols;
+    const rows = [];
+    let pending = [];
+    for (const [index, item] of bento.groups.entries()) {
+      if (item.span === 2 && pending.length) {
+        rows.push(pending);
+        pending = [];
+      }
+      pending.push({ item, index, width: item.span === 2 ? inner : width });
+      if (item.span === 2 || pending.length === bento.cols) {
+        rows.push(pending);
+        pending = [];
+      }
+    }
+    if (pending.length) rows.push(pending);
+    const markup = [];
+    for (const current of rows) {
+      const cards = current.map(({ item, index, width }) => {
+        const path = 'bento.groups.' + index;
+        const dark = !editorial && item.tone === 'navy';
+        const fill = dark ? p.primary : item.tone === 'mint' ? (ctx.board.palette === 'mono' ? p.tint : ctx.color('#e3f4ef')) :
+          item.tone === 'blue' ? p.tint : p.paper;
+        const xPad = space(13);
+        const itemPad = space(9);
+        const itemGap = space(5);
+        const contrast = dark ? p.paper : p.primary;
+        const monoWidth = Math.max(29, Math.min(width * .32, widthOf(item.mono, ctx.body) + 12));
+        const hasMono = Boolean(item.mono);
+        const indent = hasMono ? monoWidth + 9 : 0;
+        const title = field(ctx, item.title, path + '.title', item.id, 'bento', width - xPad * 2 - indent,
+          { size: 19, weight: 750, heading: true, color: contrast });
+        const mono = hasMono ? field(ctx, item.mono, path + '.mono', item.id, 'bento', monoWidth - 6,
+          { align: 'center', weight: 750, color: p.paper }) : null;
+        const headHeight = Math.max(title.height, mono?.height || 0, 22);
+        const items = item.items.map((entry, number) => {
+          const text = fieldGetter(ctx, entry, path + '.items.' + number, 'bento', width - (xPad + itemPad) * 2);
+          const content = compose([
+            text('text', { heading: true, color: isCheck(entry) && ctx.checks ? p.checkInk : p.ink }),
+            text('sub', subStyle(ctx, { color: isCheck(entry) && ctx.checks ? p.checkInk : p.muted }))
+          ], 2);
+          return card(ctx, width - xPad * 2, content, entry, {
+            pad: itemPad, radius: editorial ? 0 : 5, stroke: editorial || ctx.compact ? p.border : fill
+          });
+        });
+        const height = space(12) + headHeight + space(11) + items.reduce((sum, entry) => sum + entry.height + itemGap, 0);
+        return {
+          height,
+          draw(x, y, h) {
+            let content = editorial ? line(x, y, x + width, y, p.primary, 2.2) :
+              surface(ctx, x, y, width, h, { fill, check: isCheck(item) });
+            if (editorial && isCheck(item) && (ctx.checks || !ctx.forExport)) {
+              content += tag('g', { class: 'check-overlay', display: ctx.checks ? undefined : 'none' },
+                strokePath('M' + round(x) + ',' + round(y) + 'h' + round(width), p.checkBorder, 'dash', 2.2));
+            }
+            if (mono) {
+              content += rect(x + xPad, y + space(12), monoWidth, mono.height, { rx: editorial ? 0 : 4, fill: dark ? p.secondary : p.accent });
+              content += mono.draw(x + xPad + 3, y + space(12));
+            }
+            content += title.draw(x + xPad + indent, y + space(11));
+            let top = y + space(17) + headHeight;
+            for (const entry of items) {
+              content += entry.draw(x + xPad, top);
+              top += entry.height + itemGap;
+            }
+            return content;
+          }
+        };
+      });
+      const height = Math.max(...cards.map(item => item.height));
+      let x = margin;
+      cards.forEach((card, index) => {
+        markup.push(card.draw(x, y, height));
+        x += current[index].width + gap;
+      });
+      y += height + gap;
+    }
+    return { markup: markup.join(''), y: rows.length ? y - gap : y };
+  }
+
+  function flowPanel(ctx, y, x, width, columns) {
+    const { hybrid } = ctx.board;
+    const { space } = ctx;
+    const title = section(ctx, hybrid.diagramTitle, 'hybrid.diagramTitle', x, y, width);
+    const grid = drawGrid(hybrid.diagramNodes, columns, x, title.y, width, space(17), (item, index, cell) => {
+      const pad = space(10);
+      const text = fieldGetter(ctx, item, 'hybrid.diagramNodes.' + index, 'hybrid', cell - pad * 2);
+      return card(ctx, cell, compose([text('title', headingStyle), text('sub', subStyle(ctx))], space(4)), item, { pad });
+    });
+    let markup = title.markup + grid.markup;
+    grid.boxes.slice(1).forEach((b, index) => {
+      const a = grid.boxes[index];
+      const sameRow = a.y === b.y;
+      const bottom = a.y + a.height;
+      const color = ctx.palette.accent;
+      if (sameRow) {
+        const mid = a.y + a.height / 2;
+        markup += connector(ctx, [[a.x + a.width + 1, mid], [b.x - 2, mid]], color);
+      } else if (columns === 1) {
+        const mid = a.x + a.width / 2;
+        markup += connector(ctx, [[mid, bottom + 1], [mid, b.y - 2]], color);
+      } else {
+        const gutter = (bottom + b.y) / 2;
+        markup += connector(ctx, [[a.x + a.width / 2, bottom], [a.x + a.width / 2, gutter],
+          [b.x + b.width / 2, gutter], [b.x + b.width / 2, b.y - 2]], color);
+      }
+    });
+    return { markup, y: grid.y };
+  }
+
+  function resultsTable(ctx, x, y, width) {
+    const { hybrid } = ctx.board;
+    const { palette: p, space } = ctx;
+    const pad = space(8);
+    const bandGap = space(12);
+    const title = section(ctx, hybrid.tableTitle, 'hybrid.tableTitle', x, y, width);
+    y = title.y;
+    let markup = title.markup;
+    const count = hybrid.rows.reduce((max, row) => Math.max(max, row.cells.length), hybrid.columns.length);
+    const columns = Array.from({ length: count }, (_, index) => ({
+      index, ...(hybrid.columns[index] || { label: '', key: '', widthWeight: 1, align: 'left' })
+    }));
+    for (const band of rowsOf(columns, Math.max(1, Math.floor(width / 82)))) {
+      const minimum = 68;
+      const maxWeight = Math.max(...band.map(column => column.widthWeight));
+      const sum = band.reduce((total, column) => total + column.widthWeight / maxWeight, 0);
+      const widths = band.map(column => minimum + (width - minimum * band.length) * (column.widthWeight / maxWeight) / sum);
+      const head = band.map((column, index) => field(ctx, column.label,
+        column.key ? 'hybrid.columns.' + column.index + '.label' : null, column.key, 'hybrid', widths[index] - pad * 2,
+        { heading: true, color: p.paper, align: column.align, reserve: true }));
+
+      function tableRow(cells, fill, border, check = false) {
+        const height = Math.max(...cells.map(cell => cell.height)) + pad * 2;
+        let left = x;
+        markup += surface(ctx, x, y, width, height, { fill, stroke: border, check, radius: 0 });
+        cells.forEach((cell, index) => {
+          markup += cell.draw(left + pad, y + pad);
+          if (index) markup += line(left, y, left, y + height, border, ctx.stroke);
+          left += widths[index];
+        });
+        y += height;
+      }
+
+      tableRow(head, p.primary, p.secondary);
+      for (const [index, row] of hybrid.rows.entries()) {
+        const path = 'hybrid.rows.' + index;
+        const group = field(ctx, row.group, path + '.group', row.id, 'hybrid', width - pad * 2,
+          { weight: 750, color: p.primary, optional: true });
+        if (group.height && band[0].index === 0) {
+          const groupPad = space(5);
+          const height = group.height + groupPad * 2;
+          markup += rect(x, y, width, height, { fill: p.tint, stroke: p.border, 'stroke-width': ctx.stroke }) +
+            group.draw(x + pad, y + groupPad);
+          y += height;
+        }
+        const check = isCheck(row) && ctx.checks;
+        const cells = band.map((column, cell) => field(ctx, row.cells[column.index],
+          column.index < row.cells.length ? path + '.cells.' + column.index : null, row.id, 'hybrid', widths[cell] - pad * 2,
+          { align: column.align, color: check ? p.checkInk : p.ink, reserve: true }));
+        const fill = check ? p.checkBg : row.status === 'highlight' ? p.tint : p.paper;
+        tableRow(cells, fill, check ? p.checkBorder : p.border, isCheck(row));
+      }
+      y += bandGap;
+    }
+    return { markup, y: columns.length ? y - bandGap : y };
+  }
+
+  function hybridEngine(ctx, y) {
+    const { hybrid } = ctx.board;
+    const { margin, inner, space } = ctx;
+    const side = hybrid.arrangement === 'side';
+    const diagramWidth = side ? 200 : inner;
+    const tableX = side ? margin + diagramWidth + space(18) : margin;
+    const columns = side ? 1 : Math.min(3, Math.max(1, hybrid.diagramNodes.length));
+    const diagram = flowPanel(ctx, y, margin, diagramWidth, columns);
+    const tableY = side ? y : diagram.y + (diagram.y === y ? 0 : space(23));
+    const table = resultsTable(ctx, tableX, tableY, WIDTH - margin - tableX);
+    return { markup: diagram.markup + table.markup, y: Math.max(diagram.y, table.y) };
+  }
+
+  function kpiEngine(ctx, y) {
+    const { kpi } = ctx.board;
+    const { palette: p, margin, inner, space } = ctx;
+    const pad = space(11);
+    const textGap = space(4);
+    const gap = space(9);
+    const cycleGap = 12;
+    const standard = (item, path, width) => {
+      const text = fieldGetter(ctx, item, path, 'kpi', width - pad * 2);
+      return card(ctx, width, compose([text('title', { heading: true }), text('sub', subStyle(ctx))], textGap), item, { pad });
+    };
+    const pillarsTitle = section(ctx, kpi.pillarsTitle, 'kpi.pillarsTitle', margin, y, inner);
+    const pillars = drawGrid(kpi.pillars, 3, margin, pillarsTitle.y, inner, space(12), (item, index, width) =>
+      standard(item, 'kpi.pillars.' + index, width));
+    y = pillars.y + (pillars.y === y ? 0 : space(23));
+    let markup = pillarsTitle.markup + pillars.markup;
+    const panelGap = space(15);
+    const width = (inner - panelGap) / 2;
+    const rightX = margin + width + panelGap;
+    const leftTitle = section(ctx, kpi.leftTitle, 'kpi.leftTitle', margin, y, width);
+    const rightTitle = section(ctx, kpi.rightTitle, 'kpi.rightTitle', rightX, y, width);
+    const top = Math.max(leftTitle.y, rightTitle.y);
+    const cycles = drawGrid(kpi.leftSteps, 2, margin, top, width, cycleGap, (item, index, cell) =>
+      standard(item, 'kpi.leftSteps.' + index, cell));
+    const notes = drawGrid(kpi.leftNotes, 1, margin, cycles.y + (kpi.leftSteps.length && kpi.leftNotes.length ? gap : 0), width, gap, (item, index) => {
+      const text = fieldGetter(ctx, item, 'kpi.leftNotes.' + index, 'kpi', width - pad * 2);
+      return card(ctx, width, text('text', { color: ctx.checks ? p.checkInk : p.ink }), item, { pad });
+    });
+    const rightGrid = drawGrid(kpi.rightBlocks, 1, rightX, top, width, gap, (item, index) => {
+      const text = fieldGetter(ctx, item, 'kpi.rightBlocks.' + index, 'kpi', width - pad * 2);
+      return card(ctx, width, compose([text('title', headingStyle), text('lines', subStyle(ctx))], textGap), item, { pad });
+    });
+    markup += leftTitle.markup + rightTitle.markup + cycles.markup + notes.markup + rightGrid.markup;
+    for (const [index, box] of cycles.boxes.slice(1).entries()) {
+      const prior = cycles.boxes[index];
+      if (prior.y === box.y) {
+        const mid = box.y + box.height / 2;
+        markup += connector(ctx, [[prior.x + prior.width, mid], [box.x - 1, mid]], p.accent);
+      } else {
+        const from = prior.x + prior.width / 2;
+        const to = box.x + box.width / 2;
+        const cross = box.y - cycleGap / 2;
+        markup += connector(ctx, [[from, prior.y + prior.height], [from, cross], [to, cross], [to, box.y - 1]], p.accent);
+      }
+    }
+    const afterPanels = Math.max(notes.y, rightGrid.y);
+    const stripTitle = section(ctx, kpi.kpiTitle, 'kpi.kpiTitle', margin, afterPanels + (afterPanels === y ? 0 : space(23)), inner);
+    const strip = drawGrid(kpi.kpis, 4, margin, stripTitle.y, inner, gap, (item, index, width) => {
+      const pad = space(10);
+      const text = fieldGetter(ctx, item, 'kpi.kpis.' + index, 'kpi', width - pad * 2);
+      const dark = item.status === 'highlight';
+      return card(ctx, width, compose([
+        text('label', { color: dark ? p.paper : p.muted }),
+        text('value', { ...headingStyle, size: 18, color: dark ? p.paper : isCheck(item) && ctx.checks ? p.checkInk : p.primary })
+      ], textGap), item, { pad, fill: dark ? p.primary : p.tint });
+    });
+    return { markup: markup + stripTitle.markup + strip.markup, y: strip.y };
+  }
+
+  function hierarchyLevels(nodes) {
+    const indexed = new Map(nodes.map(node => [node.id, node]));
+    const depths = new Map();
+    function depth(node) {
+      const pending = [];
+      let current = node;
+      while (current && !depths.has(current.id) && !pending.includes(current)) {
+        pending.push(current);
+        current = indexed.get(current.parent);
+      }
+      let level = current ? (depths.get(current.id) ?? -1) : -1;
+      while (pending.length) depths.set(pending.pop().id, ++level);
+      return depths.get(node.id);
+    }
+    const levels = [];
+    nodes.forEach((node, index) => {
+      const level = depth(node);
+      if (!levels[level]) levels[level] = [];
+      levels[level].push({ node, index, level });
+    });
+    return levels;
+  }
+
+  function hierarchyCard(ctx, entry, width, dark = false) {
+    const { node, index, level } = entry;
+    const p = ctx.palette;
+    const path = 'hierarchy.nodes.' + index;
+    const text = fieldGetter(ctx, node, path, 'hierarchy', width - ctx.space(12) * 2);
+    const check = isCheck(node) && ctx.checks;
+    const fill = dark ? p.primary : node.tone === 'mint' ? (ctx.board.palette === 'mono' ? p.tint : ctx.color('#e3f4ef')) :
+      node.tone === 'blue' || (node.tone === 'auto' && level === 1) ? p.tint : p.paper;
+    const ink = dark ? p.paper : check ? p.checkInk : p.primary;
+    const font = bound(node.font, ctx.compact ? headingStyle.size : BODY, 34);
+    return card(ctx, width, compose([
+      text('label', { heading: true, size: font, color: ink }),
+      text('desc', subStyle(ctx, { color: dark ? p.paper : check ? p.checkInk : p.muted }))
+    ], ctx.space(4)), node, { fill, radius: 5 });
+  }
+
+  function hierarchyBoxes(ctx, top) {
+    const { direction, nodes } = ctx.board.hierarchy;
+    const { margin, inner, space } = ctx;
+    const levels = hierarchyLevels(nodes);
+    const boxes = [];
+    const place = (entry, x, y, width, artwork, height = artwork.height) => {
+      const [dx, dy] = direction === 'pyramid' ? [0, 0] : entry.node.offset[direction];
+      boxes.push({ ...entry, ...geometry(bound(x + dx, margin, WIDTH - margin - width), y + dy, width, height), artwork });
+    };
+    let y = top;
+    if (direction === 'right') {
+      const columnGap = 25;
+      const perBand = Math.min(3, levels.length);
+      const cell = (inner - (perBand - 1) * columnGap) / perBand;
+      const rowGap = space(18);
+      for (const band of rowsOf(levels, 3)) {
+        const columns = band.map(level => {
+          const blocks = level.map(entry => {
+            const width = bound(entry.node.w, Math.min(112, cell), cell);
+            const artwork = hierarchyCard(ctx, entry, width, entry.node.tone === 'navy' || (entry.node.tone === 'auto' && entry.level === 0));
+            return { entry, width, artwork };
+          });
+          const height = blocks.reduce((sum, block) => sum + block.artwork.height, 0) + (blocks.length - 1) * rowGap;
+          return { blocks, height };
+        });
+        const bandHeight = Math.max(...columns.map(column => column.height));
+        let left = margin + (inner - columns.length * cell - (columns.length - 1) * columnGap) / 2;
+        for (const column of columns) {
+          let yIn = y + (bandHeight - column.height) / 2;
+          for (const { entry, width, artwork } of column.blocks) {
+            place(entry, left + (cell - width) / 2, yIn, width, artwork);
+            yIn += artwork.height + rowGap;
+          }
+          left += cell + columnGap;
+        }
+        y += bandHeight + 58;
+      }
+    } else {
+      for (const [level, entries] of levels.entries()) {
+        for (const row of rowsOf(entries, 4)) {
+          const gap = 18;
+          const rowWidth = direction === 'pyramid' ? inner * Math.min(1, .53 + level * .2) : inner;
+          const maxWidth = (rowWidth - (row.length - 1) * gap) / row.length;
+          const blocks = row.map(entry => {
+            const width = direction === 'pyramid' && row.length === 1 ? maxWidth : bound(entry.node.w, Math.min(102, maxWidth), maxWidth);
+            const artwork = hierarchyCard(ctx, entry, width, entry.node.tone === 'navy' || (entry.node.tone === 'auto' && entry.level === 0));
+            return { width, artwork, entry };
+          });
+          const height = Math.max(...blocks.map(block => block.artwork.height));
+          const used = blocks.reduce((sum, block) => sum + block.width, 0) + (blocks.length - 1) * gap;
+          let x = (WIDTH - used) / 2;
+          for (const { width, artwork, entry } of blocks) {
+            place(entry, x, y, width, artwork, height);
+            x += width + gap;
+          }
+          y += height + 52;
+        }
+      }
+    }
+    const minY = Math.min(top, ...boxes.map(box => box.y));
+    for (const box of boxes) box.y += top - minY;
+    return boxes;
+  }
+
+  function port(box, name) {
+    const [dx, dy] = PORTS[name];
+    return [box.x + box.width * (dx + 1) / 2, box.y + box.height * (dy + 1) / 2];
+  }
+
+  function extend(point, name, length) {
+    return point.map((value, index) => value + PORTS[name][index] * length);
+  }
+
+  function intersects(a, b, box) {
+    const pad = 2;
+    const x1 = box.x - pad;
+    const x2 = box.x + box.width + pad;
+    const y1 = box.y - pad;
+    const y2 = box.y + box.height + pad;
+    if (a[0] === b[0]) return a[0] > x1 && a[0] < x2 && Math.max(a[1], b[1]) > y1 && Math.min(a[1], b[1]) < y2;
+    return a[1] > y1 && a[1] < y2 && Math.max(a[0], b[0]) > x1 && Math.min(a[0], b[0]) < x2;
+  }
+
+  function elbowPath(from, to, fromPort, toPort, boxes, margin) {
+    const start = port(from, fromPort);
+    const end = port(to, toPort);
+    const distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
+    const arm = Math.min(10, Math.max(3, distance / 3));
+    const a = extend(start, fromPort, arm);
+    const b = extend(end, toPort, arm);
+    const midpoint = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const paths = [];
+    const horizontal = axis => paths.push([a, [a[0], axis], [b[0], axis], b]);
+    const vertical = axis => paths.push([a, [axis, a[1]], [axis, b[1]], b]);
+    const obstacles = boxes.filter(box => box !== from && box !== to);
+    if (fromPort === toPort) {
+      if (fromPort === 'n') horizontal(Math.min(a[1], b[1]) - 10);
+      if (fromPort === 's') horizontal(Math.max(a[1], b[1]) + 10);
+      if (fromPort === 'w') vertical(Math.min(a[0], b[0]) - 10);
+      if (fromPort === 'e') vertical(Math.max(a[0], b[0]) + 10);
+    } else {
+      horizontal(midpoint[1]);
+      vertical(midpoint[0]);
+      paths.push([a, [b[0], a[1]], b], [a, [a[0], b[1]], b]);
+    }
+    horizontal(Math.min(from.y, to.y) - 13);
+    horizontal(Math.max(from.y + from.height, to.y + to.height) + 13);
+    vertical(margin - 7);
+    vertical(WIDTH - margin + 7);
+    const score = path => path.slice(1).reduce((sum, point, index) => {
+      const previous = path[index];
+      const length = Math.abs(previous[0] - point[0]) + Math.abs(previous[1] - point[1]);
+      const collisions = obstacles.filter(box => intersects(previous, point, box)).length;
+      const endCollisions = [from, to].filter(box => intersects(previous, point, box)).length;
+      return sum + length + collisions * 3000 + endCollisions * 6000;
+    }, 0);
+    const route = paths.reduce((best, path) => score(path) < score(best) ? path : best);
+    const adjusted = route.map(([x, y]) => [bound(x, 3, WIDTH - 3), y]);
+    return [start, ...adjusted, end];
+  }
+
+  function wireLabel(ctx, edge, index, points, top, boxes) {
+    const { palette, inner, body, margin } = ctx;
+    const color = palette.accent;
+    const w = Math.min(inner - 12, Math.max(90, widthOf(edge.label, body) + 5));
+    const label = field(ctx, edge.label, 'hierarchy.edges.' + index + '.label', edge.id, 'hierarchy', w, { align: 'center', color, optional: true });
+    if (!label.height) return { markup: '', y: top };
+    const segments = points.slice(1).map(([x, y], i) => ({ a: points[i], b: [x, y] }));
+    const horizontal = segments.filter(({ a, b }) => a[1] === b[1]).sort((u, v) =>
+      Math.abs(v.a[0] - v.b[0]) - Math.abs(u.a[0] - u.b[0]));
+    const starts = horizontal.flatMap(({ a, b }) => {
+      const center = (a[0] + b[0]) / 2;
+      const x = bound(center - w / 2, margin, WIDTH - margin - w);
+      return [[x, a[1] - label.height - 3], [x, a[1] + 4]];
+    });
+    const available = ([x, y]) => y >= top - 9 && !boxes.some(box =>
+      x < box.x + box.width + 4 && x + w > box.x - 4 && y < box.y + box.height + 3 && y + label.height > box.y - 3);
+    const fallbackY = Math.max(top, ...boxes.map(box => box.y + box.height)) + 6;
+    const [x, y] = starts.find(available) || [margin, fallbackY];
+    boxes.push(geometry(x, y, w, label.height));
+    return { markup: rect(x - 2, y, w + 4, label.height, { rx: 2, fill: ctx.palette.paper }) + label.draw(x, y), y: y + label.height };
+  }
+
+  function hierarchyEngine(ctx, y) {
+    const { direction, edges } = ctx.board.hierarchy;
+    const top = y + 10;
+    const boxes = hierarchyBoxes(ctx, top);
+    const indexed = new Map(boxes.map(box => [box.node.id, box]));
+    const p = ctx.palette;
+    let wires = '';
+    for (const box of boxes) {
+      const parent = indexed.get(box.node.parent);
+      if (!parent) continue;
+      const right = direction === 'right' && parent.x + parent.width < box.x;
+      const source = right ? 'e' : 's';
+      const target = right ? 'w' : 'n';
+      wires += connector(ctx, elbowPath(parent, box, source, target, boxes, ctx.margin), p.border, 'solid', 'none');
+    }
+    let labels = '';
+    let bottom = Math.max(y, ...boxes.map(box => box.y + box.height));
+    const occupied = [...boxes];
+    for (const [index, edge] of edges.entries()) {
+      const from = indexed.get(edge.from);
+      const to = indexed.get(edge.to);
+      if (!from || !to) continue;
+      const points = elbowPath(from, to, edge.fromPort, edge.toPort, boxes, ctx.margin);
+      wires += connector(ctx, points, p.accent, edge.dash, edge.arrow);
+      const label = wireLabel(ctx, edge, index, points, top, occupied);
+      labels += label.markup;
+      bottom = Math.max(bottom, label.y, ...points.map(point => point[1]));
+    }
+    const nodes = boxes.map(box => {
+      const draggable = ctx.editing && direction !== 'pyramid';
+      return tag('g', {
+        'data-draggable': draggable ? '1' : undefined,
+        'data-node-id': draggable ? box.node.id : undefined
+      }, box.artwork.draw(box.x, box.y, box.height));
+    }).join('');
+    return { markup: wires + nodes + labels, y: bottom };
+  }
+
+  const engines = { process: processEngine, bento: bentoEngine, hybrid: hybridEngine, hierarchy: hierarchyEngine, kpi: kpiEngine };
+
+  function renderBoardSVG(board, options = {}) {
+    const ctx = context(board, options);
+    const head = header(ctx);
+    const body = engines[board.kind](ctx, head.y);
+    const height = Math.ceil(body.y + ctx.margin);
+    const backdrop = options.forExport ? rect(0, 0, WIDTH, height, { fill: '#ffffff' }) : '';
+    const title = ctx.checks ? board.title : board.title.replaceAll(MARK, '').trim() || '도식';
+    const kicker = ctx.checks ? board.kicker : board.kicker.replaceAll(MARK, '').trim();
+    const view = tag('svg', {
+      xmlns: NS, version: '1.1', viewBox: '0,0,' + WIDTH + ',' + height, preserveAspectRatio: 'xMidYMin meet',
+      role: 'img', 'aria-label': kicker ? kicker + ' · ' + title : title,
+      'data-show-checks': options.forExport ? undefined : String(Boolean(ctx.checks)),
+      'data-grayscale': options.forExport ? undefined : String(Boolean(options.grayscale))
+    }, backdrop + tag('title', {}, escape(title)) + head.markup + body.markup);
+    if (options.asString || !root.DOMParser) return view;
+    return new root.DOMParser().parseFromString(view, 'image/svg+xml').documentElement;
+  }
+
+  function attribute(element, name) {
+    if (typeof element !== 'string') return element?.getAttribute?.(name);
+    return element.match(new RegExp('\\s' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')'))?.slice(1).find(value => value !== undefined);
+  }
+
+  function dimensions(svg) {
+    const values = (attribute(svg, 'viewBox') || '').trim().split(/[\s,]+/).map(Number);
+    if (values.length !== 4 || !values.every(Number.isFinite) || values[2] <= 0 || values[3] <= 0) {
+      throw new Error('SVG 도식 크기를 확인할 수 없습니다.');
+    }
+    return { vw: values[2], vh: values[3] };
+  }
+
+  function visibleElements(svg, names) {
+    if (typeof svg !== 'string') {
+      return Array.from(svg.querySelectorAll(names.join(','))).filter(node => !node.closest('[display="none"], [visibility="hidden"], defs'));
+    }
+    const expression = new RegExp('<(?:' + names.join('|') + ')(?=\\s|>)[^>]*>', 'g');
+    return [...svg.matchAll(expression)].map(match => match[0]);
+  }
+
+  function minimumPx(elements, key) {
+    const sizes = elements.map(element => attribute(element, key)).filter(value => value != null && value !== '')
+      .map(parseFloat).filter(value => Number.isFinite(value) && value >= 0);
+    return sizes.length ? Math.min(...sizes) : 0;
+  }
+
+  function analyzePrintMetrics(board, svgEl) {
+    const svg = svgEl || renderBoardSVG(board, { asString: true });
+    const { vw, vh } = dimensions(svg);
+    const widthMm = board.mm;
+    const tier = widthMm <= 95 ? 'mini' : widthMm <= 130 ? 'medium' : 'full';
+    const heightMm = widthMm * vh / vw;
+    const pxW = Math.round(widthMm * board.dpi / 25.4);
+    const pxH = Math.max(1, Math.round(pxW * vh / vw));
+    const pt = printPoint(widthMm, vw);
+    const minFontPt = minimumPx(visibleElements(svg, ['text']), 'font-size') * pt;
+    const strokes = visibleElements(svg, ['path', 'line', 'rect', 'polyline', 'polygon', 'circle', 'ellipse']).filter(el => {
+      const stroke = attribute(el, 'stroke');
+      return stroke && stroke !== 'none' && stroke !== 'transparent';
+    });
+    const minStrokePt = minimumPx(strokes, 'stroke-width') * pt;
+    const warnings = [];
+    if (tier === 'full') {
+      if (minFontPt < 10) warnings.push('최소 글자가 10 pt 미만입니다. 글자 크기를 키워 주세요.');
+      else if (minFontPt < 12) warnings.push('최소 글자가 12 pt 미만입니다.');
+    } else if (minFontPt < SMALL_FONT_PT) {
+      warnings.push('초소형 축소 시 가독성 위험 — 축소 고가독성 모드를 켜거나 항목을 줄여 주세요');
+    }
+    if (minStrokePt < .5) warnings.push('최소 선이 0.5 pt 미만입니다');
+    return { widthMm, heightMm, pxW, pxH, minFontPt, minStrokePt, tier, warnings };
+  }
+
+  function exportArtwork(board, svgEl) {
+    if (!Core.screenProject({ boards: [board] }).ok) {
+      throw new Error('도식에 개인정보 형식 후보가 있습니다. 내용을 확인하세요.');
+    }
+    const showChecks = attribute(svgEl, 'data-show-checks');
+    return renderBoardSVG(board, {
+      asString: true, forExport: true,
+      showChecks: showChecks === undefined || showChecks === null ? board.showChecks : showChecks === 'true',
+      grayscale: attribute(svgEl, 'data-grayscale') === 'true'
+    });
+  }
+
+  function sizedXML(artwork, width, height) {
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' +
+      artwork.replace('<svg ', '<svg width="' + width + '" height="' + height + '" ');
+  }
+
+  function serializeSVGForExport(board, svgEl) {
+    const artwork = exportArtwork(board, svgEl);
+    const { vw, vh } = dimensions(artwork);
+    return sizedXML(artwork, board.mm + 'mm', (board.mm * vh / vw).toFixed(3) + 'mm');
+  }
+
+  function densityChunk(dpi) {
+    const chunk = new Uint8Array(21);
+    const view = new DataView(chunk.buffer);
+    const density = Math.round(dpi / .0254);
+    view.setUint32(0, 9);
+    chunk.set([112, 72, 89, 115], 4);
+    view.setUint32(8, density);
+    view.setUint32(12, density);
+    chunk[16] = 1;
+    let crc = 0xffffffff;
+    for (const byte of chunk.subarray(4, 17)) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+    view.setUint32(17, (crc ^ 0xffffffff) >>> 0);
+    return chunk;
+  }
+
+  async function pngWithDensity(png, dpi) {
+    const bytes = new Uint8Array(await png.arrayBuffer());
+    const view = new DataView(bytes.buffer);
+    const parts = [bytes.subarray(0, 8)];
+    let hasHeader = false;
+    for (let cursor = 8; cursor + 12 <= bytes.length;) {
+      const end = cursor + 12 + view.getUint32(cursor);
+      if (end > bytes.length) throw new Error('PNG 이미지가 잘렸습니다.');
+      const type = String.fromCharCode(...bytes.subarray(cursor + 4, cursor + 8));
+      if (type !== 'pHYs') parts.push(bytes.subarray(cursor, end));
+      if (type === 'IHDR') {
+        parts.push(densityChunk(dpi));
+        hasHeader = true;
+      }
+      cursor = end;
+    }
+    if (!hasHeader) throw new Error('PNG 이미지 머리글이 없습니다.');
+    return new Blob(parts, { type: 'image/png' });
+  }
+
+  async function exportBoardPNG(board, svgEl) {
+    const artwork = exportArtwork(board, svgEl);
+    const { vw, vh } = dimensions(artwork);
+    const widthPx = Math.max(1, Math.round(board.mm * board.dpi / 25.4));
+    const heightPx = Math.max(1, Math.round(widthPx * vh / vw));
+    if (!root.document || !root.Image) throw new Error('PNG로 출력하려면 브라우저가 필요합니다.');
+    const source = new Blob([sizedXML(artwork, widthPx, heightPx)], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(source);
+    try {
+      const picture = new root.Image();
+      await new Promise((resolve, reject) => {
+        picture.onload = resolve;
+        picture.onerror = () => reject(new Error('PNG에 사용할 SVG를 불러올 수 없습니다.'));
+        picture.src = url;
+      });
+      const canvas = root.document.createElement('canvas');
+      canvas.width = widthPx;
+      canvas.height = heightPx;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('이 크기의 PNG를 그릴 수 없습니다.');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, widthPx, heightPx);
+      ctx.drawImage(picture, 0, 0, widthPx, heightPx);
+      const png = await new Promise((resolve, reject) => canvas.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(new Error('PNG 이미지 데이터를 만들 수 없습니다.'));
+      }, 'image/png'));
+      return { blob: await pngWithDensity(png, board.dpi), widthPx, heightPx };
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  Object.assign(Core, { renderBoardSVG, analyzePrintMetrics, serializeSVGForExport, exportBoardPNG });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script><script>(function (root) {
+  'use strict';
+  const C = root.DiffStudioCore;
+  const mount = document.getElementById('studio');
+  if (!C || !mount) return;
+  const storageKey = 'diff-plate-v5-draft';
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const uid = prefix => prefix + Math.random().toString(36).slice(2, 10);
+  const copy = value => C.clone(value);
+  const kinds = C.BOARD_KINDS;
+  const statuses = {normal:'일반', highlight:'강조', check:'확인 필요'};
+  let project, selected = null, zoom = 1, compare = false, grayscale = false, a4Preview = false, fileHandle = null, undo = [], redo = [], editor = null, drag = null;
+  try { const raw = localStorage.getItem(storageKey); const p = raw && C.validateProject(JSON.parse(raw)); if (p && C.screenProject(p).ok) project = p; } catch (_) {}
+  project = project || copy(C.INITIAL_PROJECT);
+  const board = () => project.boards.find(b => b.id === project.activeBoardId) || project.boards[0];
+  const $ = id => document.getElementById(id);
+  const get = (obj, path) => C.getValueAtPath(obj, path);
+  const set = (obj, path, value) => C.setValueAtPath(obj, path, value);
+  const snapshot = () => copy(project);
+  function remember(before) { if (JSON.stringify(before) !== JSON.stringify(project)) { undo.push(before); if (undo.length > 80) undo.shift(); redo = []; persist(); } }
+  function persist() { try { if (C.screenProject(project).ok) localStorage.setItem(storageKey, JSON.stringify(project)); else status('개인정보 형식 후보가 있어 임시 저장하지 않았습니다.', true); } catch (_) { status('임시 저장 공간을 사용할 수 없습니다.', true); } }
+  function change(fn) { const before = snapshot(); fn(); remember(before); render(); }
+  function status(message, warning) { const el = $('status'); if (el) { el.textContent = message; el.classList.toggle('error', !!warning); } }
+  function screen() { const result = C.screenProject(project); if (result.ok) return true; alert('개인정보 형식 후보가 있습니다. 제목, 메모와 항목을 확인해 주세요.'); return false; }
+  function download(blob, name) { const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
+  const jsonDownload = (obj, name) => download(new Blob([JSON.stringify(obj, null, 2)], {type:'application/json'}), name);
+  const fileTypes = [{description:'JSON 프로젝트',accept:{'application/json':['.json']}}];
+  async function loadFile(file, handle) {
+    try {
+      const raw=JSON.parse(await file.text()); let next;
+      if(C.isV4Drawing(raw)) {
+        const imported=C.importV4Drawing(raw);
+        if(!imported) throw Error('v4 도식을 읽을 수 없습니다.');
+        imported.id=uid('b');
+        next=C.validateProject({version:5,name:imported.title || '새 프로젝트',activeBoardId:imported.id,boards:[imported]});
+      } else next=C.validateProject(raw);
+      if(!next) throw Error('지원하지 않는 프로젝트 형식입니다.');
+      if(!C.screenProject(next).ok) throw Error('개인정보 형식 후보가 있어 열 수 없습니다.');
+      finishEdit(true); project=next; selected=null; fileHandle=handle; undo=[]; redo=[]; persist(); render();
+      status(handle ? '원본을 열었습니다. 저장하면 v5 프로젝트 형식으로 기록됩니다.' : '파일을 열었습니다. 원본 연결이 없어 저장 시 다운로드합니다.');
+    } catch(err) { alert('원본 열기 실패: '+err.message); }
+  }
+  async function openOriginal() {
+    if(typeof window.showOpenFilePicker==='function') {
+      try { const [handle]=await window.showOpenFilePicker({multiple:false,types:fileTypes}); if(handle) await loadFile(await handle.getFile(),handle); return; }
+      catch(err) { if(err.name==='AbortError') return; status('원본 연결을 사용할 수 없어 파일 선택으로 엽니다.',true); }
+    }
+    $('file').click();
+  }
+  async function saveProject(saveAs) {
+    finishEdit(true); if(!screen()) return;
+    let handle=saveAs ? null : fileHandle;
+    if(saveAs && typeof window.showSaveFilePicker==='function') {
+      try { handle=await window.showSaveFilePicker({suggestedName:'도식_프로젝트.json',types:fileTypes}); }
+      catch(err) { if(err.name==='AbortError') return; status('파일 연결에 실패해 다운로드합니다.',true); }
+    }
+    if(handle) {
+      let writer;
+      try {
+        writer=await handle.createWritable();
+        await writer.write(JSON.stringify(project,null,2));
+        await writer.close(); fileHandle=handle; status('원본 저장됨: '+handle.name); return;
+      } catch(err) {
+        if(writer && typeof writer.abort==='function') { try { await writer.abort(); } catch(_) {} }
+        status('원본 저장에 실패해 다운로드합니다.',true);
+      }
+    }
+    jsonDownload(project,'도식_프로젝트.json');
+    if(!handle) status('JSON 파일을 다운로드했습니다.');
+  }
+  const options = (entries, value) => Object.entries(entries).map(([key,label]) => `<option value="${esc(key)}"${String(key)===String(value)?' selected':''}>${esc(label)}</option>`).join('');
+  const select = (path, label, entries) => `<label>${esc(label)}<select data-path="${esc(path)}">${options(entries,get(board(),path))}</select></label>`;
+  function field(path, label, type) { const v = get(board(), path); return `<label>${esc(label)}${type==='lines'?`<textarea data-path="${esc(path)}" data-type="lines">${esc(Array.isArray(v)?v.join('\n'):'')}</textarea>`:`<input data-path="${esc(path)}" value="${esc(v)}" ${type==='number'?'type="number"':''}>`}</label>`; }
+  const add = (path, label, template) => `<button data-action="add" data-array="${esc(path)}" data-template="${esc(template)}">＋ ${esc(label)}</button>`;
+  function card(path, title, body, showStatus) { const item = get(board(),path); return `<div class="item ${selected && (selected===path||selected.startsWith(path+'.'))?'selected':''}" data-card="${esc(path)}"><div class="item-head"><span>${esc(title)}</span><span><button data-action="up" data-path="${esc(path)}" title="위로">↑</button> <button data-action="down" data-path="${esc(path)}" title="아래로">↓</button> <button data-action="remove" data-path="${esc(path)}" title="삭제">×</button></span></div>${body}${showStatus && item && 'status' in item?select(path+'.status','표시 상태',statuses):''}</div>`; }
+  function list(path, title, fields, template, showStatus=true) { const data = get(board(),path) || []; return `<h3>${esc(title)}</h3>${data.map((_,i)=>{const p=path+'.'+i;return card(p,`${title} ${i+1}`,fields.map(f=>field(p+'.'+f[0],f[1],f[2])).join(''),showStatus);}).join('')}${add(path,title,template)}`; }
+  function structure() {
+    const b=board(); let s=`<div class="section"><h2>보드 설정</h2>${field('title','그림 제목')}${field('kicker','머리말')}${select('kind','도식 유형',kinds)}<details><summary>의뢰 메모</summary>${field('brief','메모')}</details></div>`;
+    if(b.kind==='process') s+=select('process.cols','열 수',{'2':'2열','3':'3열','4':'4열','6':'6열'})+`<label><input type="checkbox" data-path="process.feedback.enabled" ${b.process.feedback.enabled?'checked':''}> 환류 표시</label>`+field('process.feedback.label','환류 문구')+field('process.feedback.fromIndex','환류 시작 순번 (0부터)','number')+field('process.feedback.toIndex','환류 끝 순번 (0부터)','number')+list('process.steps','단계',[['code','번호'],['title','제목'],['items','세부 항목','lines'],['badge','배지']],'step')+field('process.pillarsTitle','원칙 제목')+list('process.pillars','원칙',[['title','제목'],['metric','수치'],['desc','설명']],'pillar');
+    if(b.kind==='bento') { s+=select('bento.skin','카드 스타일',{cards:'카드',editorial:'에디토리얼'})+select('bento.cols','열 수',{'2':'2열','3':'3열'}); (b.bento.groups||[]).forEach((g,i)=>{const p=`bento.groups.${i}`;s+=card(p,`그룹 ${i+1}`,field(p+'.title','제목')+field(p+'.mono','표식')+select(p+'.span','너비',{'1':'한 칸','2':'두 칸'})+select(p+'.tone','색상',{navy:'남색',blue:'파랑',mint:'청록',white:'흰색',check:'확인 필요'})+list(p+'.items','항목',[['text','문구'],['sub','설명']],'bentoItem'),false);}); s+=add('bento.groups','그룹','group'); }
+    if(b.kind==='hybrid') { s+=select('hybrid.arrangement','배치',{stack:'상하',side:'좌우'})+field('hybrid.diagramTitle','도식 제목')+list('hybrid.diagramNodes','도식 노드',[['title','제목'],['sub','설명']],'diagramNode')+field('hybrid.tableTitle','표 제목'); s+=list('hybrid.columns','표 열',[['label','열 이름']],'column',false); s+='<h3>표 행</h3>'; (b.hybrid.rows||[]).forEach((r,i)=>{const p=`hybrid.rows.${i}`;s+=card(p,`행 ${i+1}`,field(p+'.group','행 그룹')+(b.hybrid.columns||[]).map((c,j)=>field(p+'.cells.'+j,c.label||`열 ${j+1}`)).join(''),true);}); s+=add('hybrid.rows','표 행','row'); }
+    if(b.kind==='hierarchy') { s+=select('hierarchy.direction','방향',{right:'오른쪽',down:'아래',pyramid:'피라미드'}); (b.hierarchy.nodes||[]).forEach((n,i)=>{const p=`hierarchy.nodes.${i}`;let parents={'':'최상위'}; b.hierarchy.nodes.filter(x=>x.id!==n.id).forEach(x=>parents[x.id]=x.label); s+=card(p,`노드 ${i+1}`,field(p+'.label','제목')+field(p+'.desc','설명')+select(p+'.parent','상위 노드',parents)+select(p+'.tone','색상',{auto:'자동',navy:'남색',blue:'파랑',mint:'청록',white:'흰색',check:'확인 필요'}),false);}); s+=add('hierarchy.nodes','노드','node'); s+='<h3>연결선</h3>'; (b.hierarchy.edges||[]).forEach((e,i)=>{const p=`hierarchy.edges.${i}`, nodes=Object.fromEntries(b.hierarchy.nodes.map(n=>[n.id,n.label]));s+=card(p,`연결선 ${i+1}`,select(p+'.from','시작',nodes)+select(p+'.to','끝',nodes)+field(p+'.label','문구')+select(p+'.dash','선 모양',{solid:'실선',dash:'파선',dot:'점선'})+select(p+'.arrow','화살표',{end:'끝',both:'양쪽',none:'없음'}),false);}); s+=add('hierarchy.edges','연결선','edge'); }
+    if(b.kind==='kpi') s+=field('kpi.pillarsTitle','영역 제목')+list('kpi.pillars','영역',[['title','제목'],['sub','설명']],'kpiPillar')+field('kpi.leftTitle','왼쪽 제목')+list('kpi.leftSteps','단계',[['title','제목'],['sub','설명']],'leftStep')+list('kpi.leftNotes','안내',[['text','문구']],'note')+field('kpi.rightTitle','오른쪽 제목')+list('kpi.rightBlocks','블록',[['title','제목'],['lines','내용','lines']],'block')+field('kpi.kpiTitle','지표 제목')+list('kpi.kpis','지표',[['label','지표명'],['value','지표값']],'kpi');
+    return s;
+  }
+  function inspector() { const b=board(), path=selected && get(b,selected)!==undefined ? selected : null; return `<div class="section"><h2>선택 항목</h2>${path?`<p class="muted">${esc(path)}</p>${typeof get(b,path)==='string'?field(path,'선택한 문구'):Array.isArray(get(b,path))?field(path,'선택한 항목','lines'):'<p class="muted">왼쪽 패널에서 항목을 수정할 수 있습니다.</p>'}`:'<p class="muted">캔버스에서 항목을 클릭하거나 두 번 눌러 수정하세요.</p>'}</div><div class="section"><h2>스타일과 출력</h2>${select('face','글꼴',Object.fromEntries(Object.entries(C.FACES).map(([k,v])=>[k,v.label])))}${select('palette','팔레트',Object.fromEntries(Object.entries(C.PALETTES).map(([k,v])=>[k,v.label])))}<label>HWPX 삽입 폭<select id="mm-preset">${options({'75':'75 mm · 표 안/미니','90':'90 mm · 반폭/2단','120':'120 mm · 중폭','160':'160 mm · A4 전폭','170':'170 mm · 넓은 전폭','custom':'직접 입력'},[75,90,120,160,170].includes(b.mm)?b.mm:'custom')}</select></label>${field('mm','폭 직접 입력 (60–350 mm)','number')}${select('dpi','해상도',{'150':'150 ppi','300':'300 ppi','600':'600 ppi'})}<label><input type="checkbox" data-path="scaleMode" ${b.scaleMode==='compact'?'checked':''}> 축소 고가독성 (75~120mm 최적화)</label><label><input type="checkbox" data-path="showChecks" ${b.showChecks?'checked':''}> [확인필요] 표시</label><label><input type="checkbox" id="gray" ${grayscale?'checked':''}> 흑백 미리보기</label></div><div class="section"><h2>납품</h2><div class="row"><button data-action="svg">SVG 출력</button><button data-action="png" class="primary">PNG 출력</button></div><p class="muted">SVG는 설치된 글꼴을 사용합니다. PNG는 설정한 해상도로 저장합니다.</p><button data-action="v4">도식공방 v4 내보내기</button></div>`; }
+  function shell() { mount.innerHTML=`<header class="topbar"><div class="brand"><div class="brand-wordmark"><svg xmlns="http://www.w3.org/2000/svg" width="108" height="28" viewBox="-1,0,297,77" role="img" aria-label="diff.plate">
+  <title>diff.plate</title>
+  <g fill="#002F8D" transform="skewX(-8)">
+    <path fill-rule="evenodd" d="M39,3H52V65H39V60.7C35.7,64.2,30.7,66.2,25.2,66.2,13.6,66.2,7,57.8,7,45.4,7,33.1,14.6,24.3,25.7,24.3,31.1,24.3,35.6,26.2,39,29.6ZM29.5,35.7C23.7,35.7,19.9,39.7,19.9,45.4,19.9,51,23.7,55,29.5,55,35.2,55,39,51,39,45.4,39,39.7,35.2,35.7,29.5,35.7Z"/>
+    <path d="M55,25H68V65H55Z"/>
+    <path d="M78,65V35.2H73V25H78V20.3C78,7.9,84.8,1,96.1,1,99.6,1,102.4,1.6,105,2.7V13.1C102.9,12.1,101.2,11.7,99,11.7,93.6,11.7,91,14.8,91,20.4V25H101V35.2H91V65Z"/>
+    <path d="M78,65V35.2H73V25H78V20.3C78,7.9,84.8,1,96.1,1,99.6,1,102.4,1.6,105,2.7V13.1C102.9,12.1,101.2,11.7,99,11.7,93.6,11.7,91,14.8,91,20.4V25H101V35.2H91V65Z" transform="translate(30)"/>
+  </g>
+  <circle cx="128.5" cy="58.4" r="7.8" fill="#002F8D"/>
+  <g fill="#27374D" fill-rule="evenodd">
+    <path d="M148,33H155V37C157.5,33.9,161,32.3,165,32.3,173.9,32.3,180,39.2,180,49,180,58.8,173.9,65.7,165,65.7,161,65.7,157.5,64.1,155,61V75H148ZM155,49C155,55.1,158.6,59.1,163.9,59.1,169.1,59.1,172.8,55.1,172.8,49,172.8,42.9,169.1,38.9,163.9,38.9,158.6,38.9,155,42.9,155,49Z"/>
+    <path d="M186,18H193V65H186Z"/>
+    <path d="M225,33H232V65H225V61C222.5,64.1,219,65.7,215,65.7,206.1,65.7,200,58.8,200,49,200,39.2,206.1,32.3,215,32.3,219,32.3,222.5,33.9,225,37ZM207.2,49C207.2,55.1,210.9,59.1,216.1,59.1,221.4,59.1,225,55.1,225,49,225,42.9,221.4,38.9,216.1,38.9,210.9,38.9,207.2,42.9,207.2,49Z"/>
+    <path d="M243,24H250V33H259V39.1H250V54.4C250,57.6,251.6,59.1,254.5,59.1,256,59.1,257.5,58.7,259,57.9V64.2C257.2,65.2,255.3,65.7,252.9,65.7,246.3,65.7,243,62,243,55.7V39.1H237V33H243Z"/>
+    <path d="M279,32.3C288.6,32.3,294.4,39.3,294.4,49.2V51.6H269.8C270.6,56.8,274.1,59.5,279.6,59.5,283.4,59.5,286.7,58.2,289.1,55.6L293,59.9C289.6,63.6,285.2,65.7,279.3,65.7,269.3,65.7,262.7,58.9,262.7,49,262.7,39.3,269.4,32.3,279,32.3ZM269.9,46H287.5C286.8,41.1,283.7,38.4,279,38.4,274.3,38.4,270.8,41.2,269.9,46Z"/>
+  </g>
+</svg>
+</div><span class="brand-name">diff.plate</span></div><div class="actions"><button data-action="draft" class="primary">✦ 빠른 초안</button><button data-action="open">원본 열기</button><input id="file" type="file" accept=".json,application/json" hidden><button data-action="save">프로젝트 저장</button><button data-action="save-as">다른 이름으로 저장</button><button data-action="revision">수정본 시작</button><button data-action="mail">수정 설명 메일</button><button data-action="print">인쇄</button></div></header><nav class="tabs" id="tabs" aria-label="보드 탭"></nav><main class="workspace"><aside class="side" id="structure" aria-label="구조 편집"></aside><section class="canvas-panel"><div class="canvas-toolbar"><strong>캔버스</strong><span class="muted">두 번 눌러 편집</span><span class="spacer"></span><button data-action="a4-preview" id="a4-preview" aria-pressed="false">A4 지면 비율</button><button data-action="compare" id="compare">연동 비교</button><button data-action="undo" id="undo">실행 취소</button><button data-action="redo" id="redo">다시 실행</button></div><div class="canvas-area" id="canvas-area"><div id="canvas-grid" class="canvas-grid"></div></div><div id="metrics" class="metrics" aria-live="polite"></div><div class="bottom"><span id="status" class="status" role="status"></span><div class="row"><button data-action="minus">−</button><span id="zoom"></span><button data-action="plus">＋</button><button data-action="fit">화면 맞춤</button></div></div></section><aside class="side right" id="inspector" aria-label="스타일 및 출력"></aside></main><div id="print-sheet"></div><div class="drop-overlay" id="drop-overlay" hidden aria-hidden="true"><div>JSON 파일을 놓아 열기</div></div><dialog id="draft-dialog" class="dialog"><h2>아이디어에서 빠른 초안</h2><p class="muted">들여쓰기 개요, 화살표로 이어진 단계 또는 마크다운 표를 붙여넣으세요.</p><label>내용<textarea id="draft-text" placeholder="예: 준비 → 검토 → 적용"></textarea></label><div class="row"><label>도식 유형<select id="draft-kind">${options(kinds,board().kind)}</select></label><label>팔레트<select id="draft-palette">${options(Object.fromEntries(Object.entries(C.PALETTES).map(([k,v])=>[k,v.label])),board().palette)}</select></label></div><label>제목<input id="draft-title" placeholder="새 도식"></label><div class="actions"><button data-action="close-draft">취소</button><button data-action="draft-replace">현재 보드에 덮어쓰기</button><button data-action="draft-new" class="primary">새 보드로 생성</button></div></dialog><dialog id="mail-dialog" class="dialog"><h2>수정 설명 메일</h2><p class="muted">현재 보드와 수정 시작 시점을 비교한 초안입니다.</p><label>제목<input id="mail-subject"></label><label>본문<textarea id="mail-body"></textarea></label><p id="mail-status" class="muted"></p><div class="actions"><button data-action="close-mail">닫기</button><button data-action="copy-subject">제목 복사</button><button data-action="copy-body" class="primary">본문 복사</button></div></dialog>`; }
+  function renderTabs() { $('tabs').innerHTML=project.boards.map(b=>`<button data-action="switch" data-id="${esc(b.id)}" role="tab" aria-selected="${b.id===board().id}">${esc(b.title||'제목 없음')}</button>`).join('')+`<span class="spacer"></span><button data-action="new">＋ 새 보드</button><button data-action="duplicate">복제</button><button data-action="delete">삭제</button><button data-action="reset">프로젝트 초기화</button>`; }
+  function renderCanvas() { const b=board(), variants=compare?C.getVariantComparison(b):null, entries=variants?[[variants.labelA,variants.boardA],[variants.labelB,variants.boardB]]:[['',b]]; const grid=$('canvas-grid'); grid.classList.toggle('compare',compare); grid.innerHTML=''; for(const [label,v] of entries){const col=document.createElement('div'); col.className='canvas-col'; const title=document.createElement('div'); title.className='canvas-label'; title.textContent=label; col.appendChild(title); const wrap=document.createElement('div'); wrap.className='paper-wrap'+(grayscale?' grayscale':''); wrap.dataset.direction=v.hierarchy.direction; wrap.style.width=(a4Preview ? v.mm / 210 * 100 : zoom * 100)+'%'; const svg=C.renderBoardSVG(v,{editing:true,selectedPath:selected,showChecks:b.showChecks,grayscale:false}); if(typeof svg==='string') wrap.innerHTML=svg; else wrap.appendChild(svg); if(a4Preview){const sheet=document.createElement('div');sheet.className='a4-sheet';sheet.style.width=(zoom*100)+'%';sheet.appendChild(wrap);col.appendChild(sheet);}else col.appendChild(wrap); grid.appendChild(col); } try { const m=C.analyzePrintMetrics(b,grid.querySelector('svg')); $('metrics').innerHTML=`인쇄 예상 · ${{mini:'미니',medium:'중폭',full:'전폭'}[m.tier]||''} · ${Number(m.widthMm).toFixed(1)} × ${Number(m.heightMm).toFixed(1)} mm · ${m.pxW} × ${m.pxH} px · 최소 글자 ${Number(m.minFontPt).toFixed(1)} pt · 최소 선 ${Number(m.minStrokePt).toFixed(2)} pt${m.warnings.length?`<div class="warning">${m.warnings.map(esc).join(' · ')}</div>`:''}`; } catch (e) { $('metrics').textContent='인쇄 가독성을 계산할 수 없습니다.'; } $('zoom').textContent=Math.round(zoom*100)+'%'; $('compare').setAttribute('aria-pressed',String(compare)); $('a4-preview').setAttribute('aria-pressed',String(a4Preview)); $('undo').disabled=!undo.length; $('redo').disabled=!redo.length; }
+  function render() { renderTabs(); $('structure').innerHTML=structure(); $('inspector').innerHTML=inspector(); renderCanvas(); }
+  function renderLive() { renderCanvas(); }
+  function restore(from,to) { if(!from.length)return; to.push(snapshot()); project=from.pop(); selected=null; persist(); render(); }
+  function template(name) { const id=uid('i'); const entries={step:{id,code:'',title:'새 단계',items:[],badge:'',status:'normal'},pillar:{id,title:'새 원칙',metric:'',desc:'',status:'normal'},group:{id,title:'새 그룹',mono:'',span:1,tone:'white',items:[]},bentoItem:{id,text:'새 항목',sub:'',status:'normal'},diagramNode:{id,title:'새 노드',sub:'',status:'normal'},column:{key:id,label:'새 열',align:'left',widthWeight:1},row:{id,group:'',cells:board().hybrid.columns.map(()=>''),status:'normal'},node:{id,parent:null,label:'새 노드',desc:'',w:184,font:16,tone:'auto',offset:{right:[0,0],down:[0,0]}},edge:{id,from:board().hierarchy.nodes[0]?.id||'',to:board().hierarchy.nodes[1]?.id||board().hierarchy.nodes[0]?.id||'',label:'',fromPort:'s',toPort:'s',dash:'solid',arrow:'end'},kpiPillar:{id,title:'새 영역',sub:'',status:'normal'},leftStep:{id,title:'새 단계',sub:'',status:'normal'},note:{id,text:'확인 필요',status:'check'},block:{id,title:'새 블록',lines:[],status:'normal'},kpi:{id,label:'새 지표',value:'',status:'normal'}}; return entries[name]; }
+  function beginEdit(hit) { finishEdit(true); const path=hit.dataset.path, value=get(board(),path); if(value===undefined)return; selected=path; const rect=hit.getBoundingClientRect(), wrap=document.createElement('div'), text=document.createElement('textarea'); wrap.className='inline-editor-wrap'; wrap.style.left=Math.max(0,rect.left)+'px';wrap.style.top=Math.max(0,rect.top)+'px';wrap.style.width=Math.max(160,rect.width)+'px';wrap.style.height=Math.max(55,rect.height)+'px'; text.value=Array.isArray(value)?value.join('\n'):String(value??''); text.setAttribute('aria-label','캔버스 문구 수정'); wrap.appendChild(text);document.body.appendChild(wrap); editor={wrap,text,path,mode:hit.dataset.editMode,before:snapshot()}; text.addEventListener('input',()=>{if(!editor)return;set(board(),path,editor.mode==='lines'?text.value.split('\n'):text.value);renderLive();}); text.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Escape'){e.preventDefault();finishEdit(false);}else if(e.key==='Enter'&&((e.metaKey||e.ctrlKey)||(editor.mode!=='lines'&&!e.shiftKey))){e.preventDefault();finishEdit(true);}}); text.addEventListener('blur',()=>finishEdit(true)); text.focus();text.select(); }
+  function finishEdit(commit) { if(!editor)return; const ed=editor;editor=null;ed.wrap.remove();if(commit)remember(ed.before);else project=ed.before;render(); }
+  function valueChange(el) { const path=el.dataset.path;if(!path)return; let value=el.type==='checkbox'?el.checked:el.dataset.type==='lines'?el.value.split('\n'):el.value; if(path==='scaleMode')value=el.checked?'compact':'normal'; const old=get(board(),path);if(typeof old==='number') value=Number(value);if(path==='mm')value=Math.min(350,Math.max(60,Number(value)||160));if(path.endsWith('.parent')){if(!value)value=null;const index=Number(path.split('.')[2]), nodes=board().hierarchy.nodes, id=nodes[index]?.id;let parent=value;const seen=new Set();while(parent){if(parent===id||seen.has(parent)){alert('상위 노드를 순환 구조로 연결할 수 없습니다.');render();return;}seen.add(parent);parent=nodes.find(n=>n.id===parent)?.parent;}} change(()=>set(board(),path,value)); }
+  function selectHit(hit) { const p=hit.dataset.path;if(!p)return;selected=p;document.querySelectorAll('.paper-wrap [data-hit]').forEach(el=>el.classList.toggle('hit-selected',el.dataset.path===p));$('structure').innerHTML=structure();$('inspector').innerHTML=inspector(); }
+  function startDrag(e) { if(e.button!==0)return; const target=e.target.closest('[data-draggable="1"]');if(!target||board().kind!=='hierarchy')return;const node=board().hierarchy.nodes.find(n=>n.id===target.dataset.nodeId);if(!node)return;const svg=target.closest('svg'), matrix=svg.getScreenCTM();if(!matrix)return;const shown=target.closest('.paper-wrap').dataset.direction,dir=shown==='pyramid'?'down':shown; drag={id:e.pointerId,nodeId:node.id,dir,startX:e.clientX,startY:e.clientY,original:(node.offset?.[dir]||[0,0]).slice(),inverse:matrix.inverse(),before:snapshot(),moved:false};target.setPointerCapture(e.pointerId); e.preventDefault(); }
+  function moveDrag(e) { if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;if(Math.hypot(dx,dy)<3&&!drag.moved)return;drag.moved=true;const n=board().hierarchy.nodes.find(x=>x.id===drag.nodeId);if(!n)return;const m=drag.inverse; n.offset=n.offset||{right:[0,0],down:[0,0]};n.offset[drag.dir]=[drag.original[0]+dx*m.a+dy*m.c,drag.original[1]+dx*m.b+dy*m.d];renderLive(); }
+  function endDrag(e,cancel) { if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;if(cancel)project=d.before;else if(d.moved)remember(d.before);render(); }
+  function doAction(action, el) { const b=board(); if(action==='switch'){finishEdit(true);project.activeBoardId=el.dataset.id;selected=null;persist();render();} else if(action==='new'){const kind=prompt('도식 유형을 입력하세요: process, bento, hybrid, hierarchy, kpi','process');if(!kind)return;if(!kinds[kind]){alert('올바른 도식 유형을 입력해 주세요.');return;}change(()=>{const n=C.createEmptyBoard(kind,'새 도식');n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;selected=null;});} else if(action==='duplicate'){change(()=>{const n=copy(b);n.id=uid('b');n.title+=' 복사';project.boards.push(n);project.activeBoardId=n.id;selected=null;});} else if(action==='delete'){if(project.boards.length===1){alert('보드는 하나 이상 남아 있어야 합니다.');return;}if(confirm('현재 보드를 삭제할까요?'))change(()=>{project.boards=project.boards.filter(x=>x.id!==b.id);project.activeBoardId=project.boards[0].id;selected=null;});} else if(action==='reset'){if(confirm('프로젝트를 초기 상태로 되돌릴까요?'))change(()=>{project=copy(C.INITIAL_PROJECT);selected=null;});} else if(action==='add'){if(el.dataset.template==='edge'&&b.hierarchy.nodes.length<2){alert('연결하려면 노드가 두 개 이상 필요합니다.');return;}change(()=>{const arr=get(b,el.dataset.array);arr.push(template(el.dataset.template));if(el.dataset.template==='column')b.hybrid.rows.forEach(r=>r.cells.push(''));});} else if(['remove','up','down'].includes(action)){const path=el.dataset.path,parts=path.split('.'),i=Number(parts.pop()),arr=get(b,parts.join('.'));if(!Array.isArray(arr))return;const j=action==='up'?i-1:i+1;if(action!=='remove'&&(j<0||j>=arr.length))return;change(()=>{if(action==='remove'){if(parts.join('.')==='hierarchy.nodes'){const id=arr[i].id;b.hierarchy.edges=b.hierarchy.edges.filter(e=>e.from!==id&&e.to!==id);b.hierarchy.nodes.forEach(n=>{if(n.parent===id)n.parent=null;});}arr.splice(i,1);if(parts.join('.')==='hybrid.columns')b.hybrid.rows.forEach(r=>r.cells.splice(i,1));}else{[arr[i],arr[j]]=[arr[j],arr[i]];if(parts.join('.')==='hybrid.columns')b.hybrid.rows.forEach(r=>{[r.cells[i],r.cells[j]]=[r.cells[j],r.cells[i]];});}selected=null;});} else if(action==='a4-preview'){a4Preview=!a4Preview;renderCanvas();} else if(action==='compare'){compare=!compare;renderCanvas();} else if(action==='undo')restore(undo,redo);else if(action==='redo')restore(redo,undo);else if(action==='plus'||action==='minus'||action==='fit'){zoom=action==='fit'?1:Math.max(.3,Math.min(3,zoom+(action==='plus'?.1:-.1)));renderCanvas();} else if(action==='open')openOriginal();else if(action==='save')saveProject(false);else if(action==='save-as')saveProject(true);else if(action==='v4'){finishEdit(true);if(screen())jsonDownload(C.exportBoardToV4(board()),'도식공방_원본.json');}else if(action==='draft'){$('draft-kind').value=b.kind;$('draft-palette').value=b.palette;$('draft-dialog').showModal();}else if(action==='close-draft')$('draft-dialog').close();else if(action==='draft-new'||action==='draft-replace'){const text=$('draft-text').value;if(!text.trim()){alert('초안 내용을 입력해 주세요.');return;}if(C.hasPrivate(text)||C.hasPrivate($('draft-title').value)){alert('개인정보 형식 후보를 확인해 주세요.');return;}if(action==='draft-replace'&&!confirm('현재 보드에 초안을 덮어쓸까요?'))return;try{change(()=>{const opts={kind:$('draft-kind').value,palette:$('draft-palette').value,title:$('draft-title').value||'새 도식'};if(action==='draft-replace')opts.baseBoard=copy(b);const n=C.parseOutlineToBoard(text,opts);if(action==='draft-new'){n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;}else{n.id=b.id;project.boards[project.boards.indexOf(b)]=n;}selected=null;});$('draft-dialog').close();}catch(e){alert('초안을 만들지 못했습니다: '+e.message);}} else if(action==='revision'){if(confirm('현재 그림을 수정 전 기준으로 저장하고 수정본을 시작할까요?'))change(()=>{b.mailBase=copy(b);b.mailBase.mailBase=null;b.mailBase.mailDraft=null;b.mailDraft=null;b.revision=(b.revision||1)+1;});} else if(action==='mail'){const m=C.buildRevisionMail(b);$('mail-subject').value=m.subject;$('mail-body').value=m.body;$('mail-status').textContent='';$('mail-dialog').showModal();}else if(action==='close-mail')$('mail-dialog').close();else if(action==='copy-subject'||action==='copy-body'){const input=$(action==='copy-subject'?'mail-subject':'mail-body');input.select();const done=()=>{$('mail-status').textContent='복사했습니다.';};if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(input.value).then(done,()=>{$('mail-status').textContent='직접 선택해 복사해 주세요.';});else{try{document.execCommand('copy')?done():$('mail-status').textContent='직접 선택해 복사해 주세요.';}catch(_){$('mail-status').textContent='직접 선택해 복사해 주세요.';}}}else if(action==='svg'||action==='png'||action==='print'){finishEdit(true);if(!screen())return;const current=board(),svg=C.renderBoardSVG(current,{editing:false,showChecks:current.showChecks});if(action==='svg')download(new Blob([C.serializeSVGForExport(current,svg)],{type:'image/svg+xml;charset=utf-8'}),'도식.svg');else if(action==='png'){status('PNG를 만들고 있습니다.');C.exportBoardPNG(current,svg).then(r=>{download(r.blob,'도식.png');status(`PNG ${r.widthPx} × ${r.heightPx} px 저장 완료`);}).catch(e=>status('PNG 출력 실패: '+e.message,true));}else{$('print-sheet').innerHTML=C.serializeSVGForExport(current,svg).replace(/^<\?xml[^>]*>/,'');window.print();}} }
+  shell();document.body.appendChild($('print-sheet'));render();
+  mount.addEventListener('click',e=>{const button=e.target.closest('[data-action]');if(button){doAction(button.dataset.action,button);return;}const hit=e.target.closest('[data-hit="1"]');if(hit&&!drag)selectHit(hit);});
+  mount.addEventListener('dblclick',e=>{const hit=e.target.closest('[data-hit="1"]');if(hit){e.preventDefault();beginEdit(hit);}});
+  mount.addEventListener('change',e=>{const el=e.target;if(el.id==='gray'){grayscale=el.checked;renderCanvas();}else if(el.id==='mm-preset'){if(el.value!=='custom')change(()=>board().mm=Number(el.value));}else if(el.dataset.path)valueChange(el);});
+  $('file').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(file)await loadFile(file,null);});
+  let dragDepth=0;
+  const hasFiles=e=>Array.from(e.dataTransfer?.types||[]).includes('Files');
+  function hideDrop() { dragDepth=0; $('drop-overlay').hidden=true; }
+  window.addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();dragDepth++;$('drop-overlay').hidden=false;});
+  window.addEventListener('dragover',e=>{if(!hasFiles(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy';});
+  window.addEventListener('dragleave',e=>{if(!hasFiles(e))return;dragDepth=Math.max(0,dragDepth-1);if(!dragDepth)hideDrop();});
+  window.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();hideDrop();const files=Array.from(e.dataTransfer.files);if(files.length!==1||!files[0].name.toLowerCase().endsWith('.json')){status('JSON 파일 하나를 놓아 주세요.',true);return;}loadFile(files[0],null);});
+  window.addEventListener('blur',hideDrop);
+  $('canvas-grid').addEventListener('pointerdown',startDrag);window.addEventListener('pointermove',moveDrag);window.addEventListener('pointerup',e=>endDrag(e,false));window.addEventListener('pointercancel',e=>endDrag(e,true));
+  document.addEventListener('keydown',e=>{if(e.isComposing)return;const cmd=e.metaKey||e.ctrlKey;if(cmd&&e.key.toLowerCase()==='s'){e.preventDefault();finishEdit(true);doAction('save');return;}if(editor)return;if(cmd&&e.key.toLowerCase()==='z'&&!e.target.matches('input,textarea,select')){e.preventDefault();restore(e.shiftKey?redo:undo,e.shiftKey?undo:redo);}if(e.key==='Escape'&&drag)endDrag({pointerId:drag.id},true);});
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script></body></html>

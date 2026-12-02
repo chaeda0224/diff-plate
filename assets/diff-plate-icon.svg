@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0,0,64,64" role="img" aria-label="diff.plate">
+  <title>diff.plate</title>
+  <rect width="64" height="64" rx="14" fill="#002F8D"/>
+  <path fill="#FDFEFE" fill-rule="evenodd" transform="translate(7,9) scale(.65) skewX(-8)" d="M39,3H52V65H39V60.7C35.7,64.2,30.7,66.2,25.2,66.2,13.6,66.2,7,57.8,7,45.4,7,33.1,14.6,24.3,25.7,24.3,31.1,24.3,35.6,26.2,39,29.6ZM29.5,35.7C23.7,35.7,19.9,39.7,19.9,45.4,19.9,51,23.7,55,29.5,55,35.2,55,39,51,39,45.4,39,39.7,35.2,35.7,29.5,35.7Z"/>
+  <circle cx="49" cy="46.5" r="5.5" fill="#FDFEFE"/>
+</svg>

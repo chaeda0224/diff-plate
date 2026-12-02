@@ -1,0 +1,6 @@
+workers/
+CONTRACT.md
+CONTRACT_DELTA.md
+item*_comment.md
+.DS_Store
+node_modules/
