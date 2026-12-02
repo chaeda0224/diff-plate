@@ -209,3 +209,19 @@ input[data-scene-number], .scene-color { font-variant-numeric: tabular-nums; }
 .project-style-results td:nth-child(2),.project-style-results td:nth-child(3) { white-space:nowrap; }
 .project-print-issue { color:var(--plate-warn); }
 .project-print-pass { color:var(--plate-active-ink); }
+
+.scene-copy { font-size: 13px; }
+.scene-copy > label { margin-top: 8px; }
+.scene-copy textarea { font-size: 14px; line-height: 1.5; resize: vertical; }
+.scene-copy :is(input, textarea) { min-width: 0; }
+.scene-copy #scene-copy-editor { margin: 10px 0 12px; }
+.scene-copy #scene-copy-results { max-height: min(40vh, 370px); overflow-y: auto; padding: 2px; }
+.scene-copy #scene-copy-results button { font-size: 13px; }
+.scene-copy #scene-copy-results .scene-index-name {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.scene-copy-active .scene-editable [data-scene-node] { cursor: default; }

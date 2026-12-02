@@ -106,7 +106,7 @@
       } else next=C.validateProject(raw);
       if(!next) throw Error('지원하지 않는 프로젝트 형식입니다.');
       if(!C.screenProject(next).ok) throw Error('개인정보 형식 후보가 있어 열 수 없습니다.');
-      finishEdit(true); project=next; selected=null; fileHandle=handle; undo=[]; redo=[]; persist(); render();
+      finishEdit(true); project=next; selected=null; scenePanel='copy'; fileHandle=handle; undo=[]; redo=[]; persist(); render();
       status(handle ? '원본을 열었습니다. 저장하면 v5 프로젝트 형식으로 기록됩니다.' : '파일을 열었습니다. 원본 연결이 없어 저장 시 다운로드합니다.');
     } catch(err) { alert('원본 열기 실패: '+err.message); }
   }
@@ -166,6 +166,7 @@
   const scenePath = path => /^scene\.(nodes|edges)\.(\d+)(?:\.([a-zA-Z]+|graphic\.[a-zA-Z]+(?:\.[01])?))?$/.exec(path || '');
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   let scenePointer = null;
+  let scenePanel = 'copy';
 
   function sceneItem(path = selected) {
     const match = scenePath(path);
@@ -299,11 +300,82 @@
     return `<div class="scene-index"><h3>${title}</h3>${items.length ? `<ul>${markup}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
   }
 
+  function sceneCopyMode(b = board()) {
+    return scenePanel === 'copy' && sceneMode(b) && b.scene.nodes.some(node => node.graphic?.kind === 'text');
+  }
+
+  function sceneCopyNodes(scene) {
+    return scene.nodes.flatMap((item, index) => item.graphic?.kind === 'text'
+      ? [{ item, path: `scene.nodes.${index}` }] : []);
+  }
+
+  function copySearchKey(value) {
+    return value.normalize('NFC').toLowerCase().trim().replace(/\s+/gu, ' ');
+  }
+
+  function sceneCopyEditor() {
+    const picked = sceneItem();
+    if (picked?.item.graphic?.kind !== 'text') return '<p class="muted">수정할 문구를 목록이나 캔버스에서 선택하세요.</p>';
+    return `<label>선택한 문구<textarea id="scene-copy-text" rows="4" maxlength="${sceneTextLimits.title}"
+      data-path="${picked.path}.title" aria-describedby="scene-copy-overflow">${esc(picked.item.title)}</textarea></label>
+      <button type="button" data-action="scene-copy-apply">문구 적용</button>
+      <p id="scene-copy-overflow" class="scene-error" role="status" hidden></p>`;
+  }
+
+  function sceneCopyPanel(entries) {
+    const rows = entries.map(({item,path}) => `<li><button type="button" data-action="scene-copy-select"
+      data-path="${path}" aria-pressed="false"><span class="scene-index-name">${esc(item.title.trim() || '빈 글상자')}</span></button></li>`).join('');
+    return `<div class="scene-copy">
+      <label>문구 찾기<input id="scene-copy-search" type="search" autocomplete="off" aria-controls="scene-copy-results"></label>
+      <div id="scene-copy-editor">${sceneCopyEditor()}</div>
+      <div class="scene-index"><ul id="scene-copy-results" aria-label="편집할 문구">${rows}</ul></div>
+      <p id="scene-copy-empty" class="muted" role="status" hidden>일치하는 문구가 없습니다.</p>
+    </div>`;
+  }
+
+  function filterSceneCopy() {
+    const search = $('scene-copy-search');
+    if (!search) return;
+    const query = copySearchKey(search.value);
+    let matches = 0;
+    $('scene-copy-results').querySelectorAll('button').forEach(button => {
+      const value = sceneItem(button.dataset.path)?.item.title?.trim() || '빈 글상자';
+      button.firstElementChild.textContent = value;
+      const found = copySearchKey(value).includes(query);
+      button.parentElement.hidden = !found;
+      if (found) matches++;
+    });
+    $('scene-copy-empty').hidden = matches > 0;
+  }
+
+  function openSceneCopy(path) {
+    chooseScene(path);
+    const area = $('canvas-area');
+    const target = area.querySelector(`[data-scene-node][data-path="${path}"]`);
+    if (target) {
+      const item = target.getBoundingClientRect();
+      const frame = area.getBoundingClientRect();
+      if (item.top < frame.top || item.bottom > frame.bottom) {
+        area.scrollTop += item.top - frame.top - (area.clientHeight - item.height) / 2;
+      }
+      if (item.left < frame.left || item.right > frame.right) {
+        area.scrollLeft += item.left - frame.left - (area.clientWidth - item.width) / 2;
+      }
+    }
+    $('scene-copy-text')?.focus({preventScroll:true});
+  }
+
   function sceneStructure(s) {
+    const entries = sceneCopyNodes(s);
+    const toggle = entries.length ? `<label>작업 모드<select id="scene-panel-mode">
+      ${options({copy:'문구 편집', layout:'배치와 스타일'}, scenePanel)}</select></label>` : '';
+    if (entries.length && scenePanel === 'copy') {
+      return `<div class="section scene-structure">${toggle}${sceneCopyPanel(entries)}</div>`;
+    }
     const full = s.nodes.length >= sceneCapacity.nodes;
     const canAddNode = !full && typeof C.createSceneNode === 'function';
     return `<div class="section scene-structure">
-      <div class="scene-actions">
+      ${toggle}<div class="scene-actions">
         <button type="button" class="primary" data-action="scene-add-node"${canAddNode ? '' : ' disabled'}>＋ 노드</button>
         <button type="button" data-action="scene-connect"${s.nodes.length < 2 || s.edges.length >= sceneCapacity.edges ? ' disabled' : ''}>＋ 연결선</button>
       </div>
@@ -448,7 +520,7 @@
     const free = sceneMode(b);
     const defaults = C.createEmptyBoard(b.kind, b.title);
     for (const key of ['matrix','compare','cycle']) if (!b[key]) b[key] = defaults[key] || { ...(key==='matrix'?{showAxes:true,xAxis:'',yAxis:'',quadrants:[],summaryTitle:'',summary:''}:key==='compare'?{layout:'rows',leftHeader:'',rightHeader:'',arrowLabel:'',pairs:[]}:{mode:'cycle',centerTitle:'',centerSub:'',arrowDir:'both',nodes:[]}) };
-    let s=`<div class="section"><h2>보드 설정</h2>${sceneModeToggle(b)}${field('title','그림 제목')}
+    let s=`<div class="section"><h2>보드 설정</h2>${sceneModeToggle(b)}${field('title',free?'보드 이름':'그림 제목')}
       ${free ? '' : field('kicker','머리말') + select('kind','도식 유형',kinds)}
       <details><summary>의뢰 메모</summary>${field('brief','메모')}</details></div>`;
     if (free) return s + sceneStructure(b.scene);
@@ -467,14 +539,15 @@
     const free = sceneMode(b);
     const value = selected ? get(b, selected) : undefined;
     let selection = '<p class="muted">캔버스에서 항목을 클릭하거나 두 번 눌러 수정하세요.</p>';
-    if (free) selection = sceneInspector();
-    else if (value !== undefined) {
+    const copyMode = sceneCopyMode(b);
+    if (free && !copyMode) selection = sceneInspector();
+    else if (!free && value !== undefined) {
       selection = `<p class="muted">${esc(selected)}</p>`;
       if (typeof value === 'string') selection += field(selected, '선택한 문구');
       else if (Array.isArray(value)) selection += field(selected, '선택한 항목', 'lines');
       else selection += '<p class="muted">왼쪽 패널에서 항목을 수정할 수 있습니다.</p>';
     }
-    return `<div class="section"><h2>선택 항목</h2>${selection}</div>
+    return `${copyMode ? '' : `<div class="section"><h2>선택 항목</h2>${selection}</div>`}
     <div class="section"><h2>스타일과 출력</h2>${select('face','글꼴',Object.fromEntries(Object.entries(C.FACES).map(([k,v])=>[k,v.label])))}${select('palette','팔레트',Object.fromEntries(Object.entries(C.PALETTES).map(([k,v])=>[k,v.label])))}
       <div class="field-grid">
         ${select('cardPadding','카드 안쪽 여백',cardTypography.cardPadding,'balanced')}
@@ -533,7 +606,7 @@
 
   function syncSceneSelection() {
     const path = sceneItem()?.path;
-    $('structure').querySelectorAll('[data-action="scene-select"]').forEach(el =>
+    $('structure').querySelectorAll('[data-action="scene-select"], [data-action="scene-copy-select"]').forEach(el =>
       el.setAttribute('aria-pressed', String(el.dataset.path === path)));
     $('canvas-grid').querySelectorAll('.scene-editable [data-scene-node], .scene-editable [data-scene-edge]').forEach(el => {
       const active = sceneElementPath(el) === path;
@@ -546,17 +619,19 @@
     if (path !== null && !sceneItem(path)) return;
     selected = path;
     syncSceneSelection();
+    const copyEditor = $('scene-copy-editor');
+    if (copyEditor) copyEditor.innerHTML = sceneCopyEditor();
     const panel = $('inspector');
     panel.innerHTML = inspector();
     panel.scrollTop = 0;
     syncEditorialExportControls();
     updateSceneTextOverflow();
-    if (focusInspector) panel.querySelector('[data-path]')?.focus();
+    if (focusInspector) ($('scene-copy-text') || panel.querySelector('[data-path]'))?.focus();
   }
 
   function updateSceneTextOverflow(svg = $('canvas-grid').querySelector('.scene-editable svg')) {
-    const note = $('scene-text-overflow');
-    if (!note) return;
+    const notes = [$('scene-text-overflow'), $('scene-copy-overflow')].filter(Boolean);
+    if (!notes.length) return;
     const layout = svg?.hasAttribute('data-scene-overflow')
       ? C.measureSceneLayout?.(board())?.overflow.find(item => item.path === sceneItem()?.path)
       : null;
@@ -564,8 +639,10 @@
       ? '문구가 너비와 높이를 벗어났습니다.'
       : layout?.widthOverflow ? '문구가 너비를 벗어났습니다.'
       : layout?.heightOverflow ? '문구가 높이를 벗어났습니다.' : '';
-    note.textContent = message;
-    note.hidden = !message;
+    notes.forEach(note => {
+      note.textContent = message;
+      note.hidden = !message;
+    });
   }
 
   function renderCanvas() {
@@ -577,6 +654,7 @@
     const entries = variants ? [[variants.labelA, variants.boardA], [variants.labelB, variants.boardB]] : [['', b]];
     const grid = $('canvas-grid');
     grid.classList.toggle('compare', !!variants);
+    grid.classList.toggle('scene-copy-active', sceneCopyMode(b));
     grid.innerHTML = '';
     for (const [label, view] of entries) {
       const editableScene = free && sceneMode(view);
@@ -612,7 +690,8 @@
       updateSceneTextOverflow();
     }
     syncEditorialExportControls();
-    $('canvas-help').textContent = free ? '클릭하여 선택 · 노드를 끌어 이동 · 핀치/⌘스크롤 확대·축소' : '두 번 눌러 편집 · 핀치/⌘스크롤 확대·축소';
+    $('canvas-help').textContent = sceneCopyMode(b) ? '문구를 클릭하여 선택' :
+      free ? '클릭하여 선택 · 노드를 끌어 이동 · 핀치/⌘스크롤 확대·축소' : '두 번 눌러 편집 · 핀치/⌘스크롤 확대·축소';
     try {
       const m = C.analyzePrintMetrics(b, grid.querySelector('svg'));
       $('metrics').innerHTML = `인쇄 예상 · ${{mini:'미니',medium:'중폭',full:'전폭'}[m.tier] || ''} · ${Number(m.widthMm).toFixed(1)} × ${Number(m.heightMm).toFixed(1)} mm · ${m.pxW} × ${m.pxH} px · 최소 글자 ${Number(m.minFontPt).toFixed(1)} pt · 최소 선 ${Number(m.minStrokePt).toFixed(2)} pt${m.warnings.length ? `<div class="warning">${m.warnings.map(esc).join(' · ')}</div>` : ''}`;
@@ -798,6 +877,13 @@
         button.querySelector('.scene-index-name').textContent = sceneName(item.item, item.collection);
       });
     }
+    if (key === 'title') {
+      filterSceneCopy();
+      const input = $('scene-copy-text');
+      if (input?.dataset.path === path && input !== el) input.value = value;
+      const inspectorInput = $('inspector').querySelector(`textarea[data-path="${path}"]`);
+      if (inspectorInput && inspectorInput !== el) inspectorInput.value = value;
+    }
     if (scenePointer) scenePointer.redraw = true;
     else renderCanvas();
   }
@@ -828,6 +914,7 @@
     }
     location ||= {x:inset, y:inset};
     change(() => {
+      scenePanel = 'layout';
       scene.height = Math.max(scene.height, location.y + h + inset);
       scene.nodes.push(C.createSceneNode({
         id:uniqueSceneId(scene, 'n'), ...location, w, h, title, ...(graphic ? {graphic} : {})
@@ -895,6 +982,12 @@
       case 'scene-connect': openSceneConnection(); break;
       case 'scene-connect-close': $('scene-connect-dialog').close(); break;
       case 'scene-select': chooseScene(el.dataset.path, keyboard); break;
+      case 'scene-copy-select': openSceneCopy(el.dataset.path); break;
+      case 'scene-copy-apply': {
+        const input = $('scene-copy-text');
+        if (input) sceneValueChange(input);
+        break;
+      }
       case 'scene-remove': {
         const picked = sceneItem(el.dataset.path);
         if (!picked) break;
@@ -1093,7 +1186,7 @@
     });
     grid.addEventListener('keydown', e => {
       if (!e.target.closest('.scene-editable')) return;
-      nudgeScene(e);
+      if (!sceneCopyMode()) nudgeScene(e);
       if (e.isComposing || !['Enter', ' '].includes(e.key)) return;
       const path = sceneElementPath(e.target);
       if (!path) return;
@@ -1105,7 +1198,7 @@
           document.activeElement?.matches('.side [data-path^="scene."]')) {
         scenePointer = {id:e.pointerId, redraw:false};
       }
-      startDrag(e);
+      if (!sceneCopyMode()) startDrag(e);
     });
     function endCanvasPointer(e, cancel) {
       if (scenePointer?.id === e.pointerId) {
@@ -1267,7 +1360,22 @@
       const hit = e.target.closest('[data-hit][data-path]');
       if (hit) { e.preventDefault(); beginEdit(hit); }
     });
-    mount.addEventListener('change',e=>{const el=e.target;if(el.id==='gray'){grayscale=el.checked;renderCanvas();}else if(el.id==='mm-preset'){if(el.value!=='custom')change(()=>board().mm=Number(el.value));}else if(el.dataset.path)valueChange(el);});
+    mount.addEventListener('input', e => {
+      if (e.target.id === 'scene-copy-search') filterSceneCopy();
+    });
+    mount.addEventListener('keydown', e => {
+      if (e.isComposing || e.target.id !== 'scene-copy-text' || e.key !== 'Enter' || !(e.metaKey || e.ctrlKey)) return;
+      e.preventDefault();
+      sceneValueChange(e.target);
+    });
+    mount.addEventListener('change',e=>{const el=e.target;
+      if (el.id === 'scene-panel-mode') {
+        scenePanel = el.value;
+        render();
+        $('scene-panel-mode')?.focus();
+        return;
+      }
+if(el.id==='gray'){grayscale=el.checked;renderCanvas();}else if(el.id==='mm-preset'){if(el.value!=='custom')change(()=>board().mm=Number(el.value));}else if(el.dataset.path)valueChange(el);});
     $('file').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(file)await loadFile(file,null);});
     let dragDepth=0;
     const hasFiles=e=>unlocked&&Array.from(e.dataTransfer?.types||[]).includes('Files');
