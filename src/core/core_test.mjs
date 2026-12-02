@@ -210,6 +210,22 @@ for (const key of addedKinds) {
 assert.equal(normalizeBoard({ ...legacyProjectBoard, scaleMode: 'invalid' }), null);
 assert.equal(normalizeBoard({ ...legacyProjectBoard, mailBase: { ...processBoard, scaleMode: null } }), null);
 assert.equal(normalizeBoard({ ...processBoard, mm: 90, scaleMode: 'compact' }).boards[0].scaleMode, 'compact');
+const cardBoard = C.createEmptyBoard('process', '카드 인쇄 예시');
+assert.equal(cardBoard.cardPadding, 'balanced');
+assert.equal(cardBoard.cardLeading, 'tight');
+cardBoard.scene = C.createScene();
+cardBoard.scene.nodes.push(C.createSceneNode({
+  id: 'sample-card', w: 230, h: 100, title: '카드 제목', body: '첫 줄\n둘째 줄'
+}));
+const tightScene = C.measureSceneLayout(cardBoard).layout[0];
+const looseScene = C.measureSceneLayout({ ...cardBoard, cardPadding: 'generous', cardLeading: 'regular' }).layout[0];
+assert.ok(looseScene.insetX > tightScene.insetX && looseScene.insetY > tightScene.insetY);
+assert.ok(looseScene.bodyHeight > tightScene.bodyHeight);
+assert.match(C.serializeSVGForExport(cardBoard), /카드 제목/u);
+cardBoard.scene.nodes[0].h = 26;
+assert.equal(C.measureSceneLayout(cardBoard).overflow.length, 1);
+assert.match(C.renderBoardSVG(cardBoard, { asString: true }), /data-scene-overflow="1"/u);
+assert.throws(() => C.serializeSVGForExport(cardBoard), /카드 안전여백/u);
 console.log('프로젝트 — 엔진 8종, 초기 보드 5개, 템플릿 13개, 기존 v5 데이터 호환 통과');
 
 const fixtures = [

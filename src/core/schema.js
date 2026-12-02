@@ -48,6 +48,8 @@
   const listOf = (value, check) => Array.isArray(value) && Array.from(value).every(check);
   const fields = (obj, checks) => object(obj) &&
     Object.entries(checks).every(([key, check]) => own(obj, key) && check(obj[key]));
+  const optionalFields = (obj, checks) =>
+    Object.entries(checks).every(([key, check]) => !own(obj, key) || check(obj[key]));
   const strings = value => listOf(value, string);
   const status = oneOf(statuses);
   const id = value => named(value) && !reservedKeys.has(value);
@@ -61,6 +63,7 @@
   const sequence = index => String(index + 1).padStart(2, '0');
   const checkMark = '[확인필요]';
   const textStatus = (...texts) => texts.some(value => value.includes(checkMark)) ? 'check' : 'normal';
+  const sceneMeasurement = /^(?:mailBase\.)?scene\.(?:width|height|nodes\.\d+\.(?:x|y|w|h|titleSize|bodySize)|edges\.\d+\.(?:via\.\d+|labelAt)\.[01])$/;
 
   function hasPrivate(text) {
     if (!string(text)) return false;
@@ -70,7 +73,9 @@
 
   function screenProject(project) {
     const hits = [];
-    function scan(value, boardId, field, ancestors) {
+    function scan(value, boardId, field, ancestors, plainPath = true) {
+      // Coordinate and typography numbers are measurements. Strings still go through screening.
+      if (typeof value === 'number' && plainPath && sceneMeasurement.test(field)) return;
       if (string(value) || typeof value === 'number') {
         if (hasPrivate(String(value))) hits.push({ boardId, field });
         return;
@@ -81,13 +86,14 @@
         const safeKey = hasPrivate(key) ? '[필드명]' : key;
         const path = field ? field + '.' + safeKey : safeKey;
         if (safeKey !== key) hits.push({ boardId, field: path });
-        scan(child, boardId, path, ancestors);
+        scan(child, boardId, path, ancestors, plainPath && key !== '' && !key.includes('.'));
       }
       ancestors.delete(value);
     }
     scan(project?.name, '', 'name', new Set());
     scan(project?.version, '', 'version', new Set());
     scan(project?.activeBoardId, '', 'activeBoardId', new Set());
+    scan(project?.printStyle, '', 'printStyle', new Set());
     if (Array.isArray(project?.boards)) project.boards.forEach((board, index) => {
       const boardId = string(board?.id) && !hasPrivate(board.id) ? board.id : 'boards.' + index;
       scan(board, boardId, '', new Set());
@@ -103,11 +109,23 @@
     };
   }
 
+  const cardDefaults = { cardPadding: 'balanced', cardLeading: 'tight' };
+  const cardFields = {
+    cardPadding: oneOf([cardDefaults.cardPadding, 'generous']),
+    cardLeading: oneOf([cardDefaults.cardLeading, 'regular'])
+  };
+  const printFields = {
+    mm: value => integer(value, 60, 350), dpi: oneOf([150, 300, 600]),
+    face: value => string(value) && own(FACES, value),
+    palette: value => string(value) && own(PALETTES, value)
+  };
+
   function createEmptyBoard(kind = 'bento', title = '새 도식') {
     return {
       id: nextId(), kicker: '도식', title: named(title) ? title : '새 도식',
       revision: 1, brief: '', kind: own(BOARD_KINDS, kind) ? kind : 'bento',
       mm: 160, dpi: 300, face: 'reportPair', palette: 'cobalt', scaleMode: 'normal', showChecks: true,
+      ...cardDefaults,
       process: { cols: 3, steps: [], feedback: { enabled: false, fromIndex: 3, toIndex: 0, label: '' }, pillarsTitle: '', pillars: [] },
       ...newEngineDefaults(),
       bento: { skin: 'cards', cols: 2, groups: [] },
@@ -182,13 +200,71 @@
     return edges.every(edge => indexed.has(edge.from) && indexed.has(edge.to) && edge.from !== edge.to);
   }
 
+  const iconKey = value => string(value) && /^[a-z][a-z0-9-]{0,31}:[a-z0-9-]{1,100}$/.test(value);
+  const sceneStyles = ['card', 'plain', 'band', 'outline', 'metric', 'frame'];
+  const sceneTones = ['blue', 'teal', 'navy', 'light', 'amber', 'ink'];
+  const scenePorts = ['auto', ...ports];
+  const sceneNodeSettings = {
+    title: '', body: '', number: '', style: 'card', tone: 'blue', mark: 'inline',
+    titleSize: 18, bodySize: 16, align: 'left'
+  };
+  const sceneEdgeSettings = { fromPort: 'auto', toPort: 'auto', style: 'solid', tone: 'blue', label: '' };
+
+  function createSceneNode(values = {}) {
+    return { id: nextId(), x: 32, y: 100, w: 232, h: 120, ...sceneNodeSettings, ...values };
+  }
+
+  function createScene(board) {
+    const nodes = board ? [createSceneNode({
+      id: 'heading', x: 18, y: 18, w: 564, h: 86,
+      title: board.title, body: board.kicker, style: 'band', tone: 'navy', titleSize: 24,
+      ...(iconKey(board.icon) ? { icon: board.icon } : {})
+    })] : [];
+    return { width: 600, height: 540, enabled: true, nodes, edges: [] };
+  }
+
+  function validateScene(scene) {
+    const within = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
+    const text = limit => value => string(value) && value.length <= limit;
+    if (!fields(scene, {
+      width: value => value === 600, height: value => within(value, 80, 1800),
+      nodes: value => Array.isArray(value) && value.length <= 180,
+      edges: value => Array.isArray(value) && value.length <= 350
+    }) || !optionalFields(scene, { enabled: boolean, icon: iconKey })) return false;
+
+    const point = value => offsetPair(value) && within(value[0], 0, 600) && within(value[1], 0, scene.height);
+    const sizes = {
+      x: value => within(value, 0, 599), y: value => within(value, 0, scene.height - 1),
+      w: value => within(value, 1, 600), h: value => within(value, 1, scene.height)
+    };
+    const props = {
+      title: text(500), body: text(5000), number: text(12), icon: iconKey,
+      style: oneOf(sceneStyles), tone: oneOf(sceneTones), mark: oneOf(['inline', 'watermark', 'both']),
+      titleSize: value => within(value, 15.9, 40), bodySize: value => within(value, 15.9, 40),
+      align: oneOf(['left', 'center', 'right'])
+    };
+    const links = {
+      fromPort: oneOf(scenePorts), toPort: oneOf(scenePorts),
+      style: oneOf(['solid', 'dashed', 'both', 'line']), tone: oneOf(sceneTones), label: text(160),
+      via: value => Array.isArray(value) && value.length <= 12 && listOf(value, point),
+      labelAt: value => value === null || point(value)
+    };
+    return items(sizes)(scene.nodes) && items({ from: id, to: id })(scene.edges) &&
+      scene.nodes.every(node => node.x + node.w <= 600 && node.y + node.h <= scene.height && optionalFields(node, props)) &&
+      scene.edges.every(edge => optionalFields(edge, links)) && validLinks(scene.nodes, scene.edges);
+  }
+
+  function normalizeScene(scene) {
+    scene.enabled ??= true;
+    scene.nodes = scene.nodes.map(node => ({ ...sceneNodeSettings, ...node }));
+    scene.edges = scene.edges.map(edge => ({ ...sceneEdgeSettings, via: [], labelAt: null, ...edge }));
+  }
+
   function validBoard(board, snapshot = false) {
     if (!fields(board, {
       id, kicker: string, title: named, revision: value => integer(value, 1, 9999),
       brief: value => (snapshot && value === undefined) || string(value),
-      kind: value => string(value) && own(BOARD_KINDS, value), mm: value => integer(value, 60, 350),
-      dpi: oneOf([150, 300, 600]), face: value => string(value) && own(FACES, value),
-      palette: value => string(value) && own(PALETTES, value), showChecks: boolean,
+      kind: value => string(value) && own(BOARD_KINDS, value), ...printFields, showChecks: boolean,
       process: value => fields(value, processFields), bento: value => fields(value, bentoFields),
       hybrid: value => fields(value, hybridFields), kpi: value => fields(value, kpiFields),
       hierarchy: value => fields(value, {
@@ -199,7 +275,9 @@
     for (const [kind, checks] of Object.entries(newEngineFields)) {
       if ((board.kind === kind || own(board, kind)) && !fields(board[kind], checks)) return false;
     }
-    if (own(board, 'scaleMode') && !['normal', 'compact'].includes(board.scaleMode)) return false;
+    if (!optionalFields(board, {
+      ...cardFields, scaleMode: oneOf(['normal', 'compact']), scene: validateScene
+    })) return false;
     if (!validParents(board.hierarchy.nodes) || !validLinks(board.hierarchy.nodes, board.hierarchy.edges)) return false;
     if (board.legacyV4 !== undefined && !readLegacy(board.legacyV4)) return false;
     if (snapshot) return true;
@@ -208,10 +286,17 @@
     return board.mailDraft === null || fields(board.mailDraft, { subject: string, body: string });
   }
 
+  function normalizeBoard(board) {
+    const normalized = { ...newEngineDefaults(), ...cardDefaults, ...clone(board) };
+    normalized.scaleMode ??= 'normal';
+    if (normalized.scene) normalizeScene(normalized.scene);
+    return normalized;
+  }
+
   function withoutMail(board) {
     const { brief, mailBase, mailDraft, ...snapshot } = board;
     if (snapshot.legacyV4) snapshot.legacyV4 = { ...snapshot.legacyV4, brief: '' };
-    return clone({ ...newEngineDefaults(), ...snapshot, scaleMode: snapshot.scaleMode ?? 'normal' });
+    return normalizeBoard(snapshot);
   }
 
   function validateProject(raw) {
@@ -219,12 +304,19 @@
         !raw.boards.length || byId(raw.boards).size !== raw.boards.length || !raw.boards.some(board => board.id === raw.activeBoardId)) return null;
     try {
       const boards = raw.boards.map(board => ({
-        ...newEngineDefaults(),
-        ...clone(board),
-        scaleMode: board.scaleMode ?? 'normal',
+        ...normalizeBoard(board),
         mailBase: board.mailBase == null ? null : withoutMail(board.mailBase)
       }));
-      return { version: 5, name: raw.name.trim(), activeBoardId: raw.activeBoardId, boards };
+      const project = { version: 5, name: raw.name.trim(), activeBoardId: raw.activeBoardId, boards };
+      if (own(raw, 'printStyle')) {
+        const { printStyle } = raw;
+        if (!fields(printStyle, { ...printFields, maxHeightMm: value => integer(value, 60, 500) }) ||
+            !optionalFields(printStyle, cardFields)) return null;
+        const { palette, face, mm, dpi, maxHeightMm,
+          cardPadding = cardDefaults.cardPadding, cardLeading = cardDefaults.cardLeading } = printStyle;
+        project.printStyle = { palette, face, mm, dpi, maxHeightMm, cardPadding, cardLeading };
+      }
+      return project;
     } catch {
       return null;
     }
@@ -624,7 +716,7 @@
   function parseOutlineToBoard(text, options = {}) {
     const base = options.baseBoard;
     const kind = own(BOARD_KINDS, options.kind) ? options.kind : base?.kind || 'bento';
-    const board = base ? clone({ ...newEngineDefaults(), ...base }) : createEmptyBoard(kind, options.title);
+    const board = base ? clone({ ...newEngineDefaults(), ...cardDefaults, ...base }) : createEmptyBoard(kind, options.title);
     board.kind = kind;
     if (named(options.title)) board.title = options.title.trim();
     if (own(PALETTES, options.palette)) board.palette = options.palette;
@@ -787,6 +879,12 @@
     if ((oldBoard.scaleMode ?? 'normal') !== (newBoard.scaleMode ?? 'normal')) {
       changes.push('가독성 모드를 ' + (newBoard.scaleMode === 'compact' ? '축소 고가독성' : '기본') + '으로 변경했습니다.');
     }
+    if ((oldBoard.cardPadding ?? cardDefaults.cardPadding) !== (newBoard.cardPadding ?? cardDefaults.cardPadding)) {
+      changes.push('카드 여백을 변경했습니다.');
+    }
+    if ((oldBoard.cardLeading ?? cardDefaults.cardLeading) !== (newBoard.cardLeading ?? cardDefaults.cardLeading)) {
+      changes.push('카드 줄 간격을 변경했습니다.');
+    }
     if (oldBoard.showChecks !== newBoard.showChecks) changes.push('확인필요 표시 설정을 변경했습니다.');
     if (oldBoard.mm !== newBoard.mm) changes.push('삽입 폭을 ' + newBoard.mm + ' mm로 변경했습니다.');
     if (oldBoard.dpi !== newBoard.dpi) changes.push('PNG 해상도를 ' + newBoard.dpi + ' ppi로 변경했습니다.');
@@ -830,7 +928,7 @@
   }
 
   function getVariantComparison(board) {
-    const boardA = clone({ ...newEngineDefaults(), ...board });
+    const boardA = clone({ ...newEngineDefaults(), ...cardDefaults, ...board });
     const boardB = clone(boardA);
     const original = board[board.kind];
     const variants = {
@@ -1076,6 +1174,7 @@
 
   Object.assign(Core, {
     FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES, hasPrivate, screenProject, clone, createEmptyBoard, withoutMail,
+    createScene, createSceneNode, validateScene,
     validateProject, isV4Drawing: raw => readV4(raw) !== null, importV4Drawing, exportBoardToV4,
     parseOutlineToBoard, diffBoards, buildRevisionMail, getVariantComparison, getValueAtPath, setValueAtPath
   });

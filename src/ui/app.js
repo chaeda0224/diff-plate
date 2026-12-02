@@ -75,6 +75,10 @@
   const copy = value => C.clone(value);
   const kinds = C.BOARD_KINDS;
   const statuses = {normal:'일반', highlight:'강조', check:'확인 필요'};
+  const cardTypography = {
+    cardPadding:{balanced:'균형', generous:'넉넉하게'},
+    cardLeading:{tight:'촘촘하게', regular:'보통'}
+  };
   let project, selected = null, zoom = 1, compare = false, grayscale = false, a4Preview = false, fileHandle = null, undo = [], redo = [], editor = null, drag = null, pinch = null, gestureStartZoom = 1, gestureActive = false;
   try { const raw = localStorage.getItem(storageKey); const p = raw && C.validateProject(JSON.parse(raw)); if (p && C.screenProject(p).ok) project = p; } catch (_) {}
   project = project || copy(C.INITIAL_PROJECT);
@@ -135,16 +139,199 @@
     if(!handle) status('JSON 파일을 다운로드했습니다.');
   }
   const options = (entries, value) => Object.entries(entries).map(([key,label]) => `<option value="${esc(key)}"${String(key)===String(value)?' selected':''}>${esc(label)}</option>`).join('');
-  const select = (path, label, entries) => `<label>${esc(label)}<select data-path="${esc(path)}">${options(entries,get(board(),path))}</select></label>`;
+  const select = (path, label, entries, fallback) => `<label>${esc(label)}<select data-path="${esc(path)}">${options(entries,get(board(),path) ?? fallback)}</select></label>`;
   function field(path, label, type) { const v = get(board(), path); return `<label>${esc(label)}${type==='lines'?`<textarea data-path="${esc(path)}" data-type="lines">${esc(Array.isArray(v)?v.join('\n'):'')}</textarea>`:`<input data-path="${esc(path)}" value="${esc(v)}" ${type==='number'?'type="number"':''}>`}</label>`; }
   const add = (path, label, template) => `<button data-action="add" data-array="${esc(path)}" data-template="${esc(template)}">＋ ${esc(label)}</button>`;
   function card(path, title, body, showStatus) { const item = get(board(),path); return `<div class="item ${selected && (selected===path||selected.startsWith(path+'.'))?'selected':''}" data-card="${esc(path)}"><div class="item-head"><span>${esc(title)}</span><span><button data-action="up" data-path="${esc(path)}" title="위로">↑</button> <button data-action="down" data-path="${esc(path)}" title="아래로">↓</button> <button data-action="remove" data-path="${esc(path)}" title="삭제">×</button></span></div>${body}${showStatus && item && 'status' in item?select(path+'.status','표시 상태',statuses):''}</div>`; }
   function list(path, title, fields, template, showStatus=true) { const data = get(board(),path) || []; return `<h3>${esc(title)}</h3>${data.map((_,i)=>{const p=path+'.'+i;return card(p,`${title} ${i+1}`,fields.map(f=>field(p+'.'+f[0],f[1],f[2])).join(''),showStatus);}).join('')}${add(path,title,template)}`; }
+  const sceneStyles = {card:'카드', plain:'텍스트', band:'강조 띠', outline:'윤곽선', metric:'지표', frame:'그룹 프레임'};
+  const sceneTones = {blue:'파랑', teal:'청록', navy:'남색', light:'밝은색', amber:'황색', ink:'잉크색'};
+  const scenePorts = {auto:'자동', n:'위', e:'오른쪽', s:'아래', w:'왼쪽'};
+  const sceneTextLimits = {title:500, body:5000, number:12, label:160};
+  const sceneCapacity = {nodes:180, edges:350};
+  const sceneEdgeStyles = {solid:'굵은 화살표', dashed:'파선 화살표', both:'양방향 화살표', line:'화살표 없는 선'};
+  const sceneMode = b => b.scene?.enabled !== false &&
+    Array.isArray(b.scene?.nodes) && Array.isArray(b.scene?.edges);
+  const activeScene = () => sceneMode(board()) ? board().scene : null;
+  const scenePath = path => /^scene\.(nodes|edges)\.(\d+)(?:\.([a-zA-Z]+))?$/.exec(path || '');
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  let scenePointer = null;
+
+  function sceneItem(path = selected) {
+    const match = scenePath(path);
+    if (!match) return null;
+    const [, collection, index, key] = match;
+    const item = activeScene()?.[collection][index];
+    return item ? {collection, item, key, path: `scene.${collection}.${index}`} : null;
+  }
+
+  function sceneName(item, collection) {
+    if (collection === 'nodes') return item.title?.trim().split(/\r?\n/, 1)[0].trim() || item.id;
+    const scene = activeScene();
+    const name = id => sceneName(scene.nodes.find(n => n.id === id) || {id}, 'nodes');
+    return `${name(item.from)} → ${name(item.to)}`;
+  }
+
+  function sceneNumberBounds(path) {
+    const scene = activeScene();
+    if (path === 'scene.height') {
+      const nodeY = scene.nodes.map(n => n.y + n.h);
+      const edgeY = scene.edges.flatMap(e => [...(e.via || []), ...(e.labelAt ? [e.labelAt] : [])]).map(p => p[1]);
+      return [Math.min(1800, Math.max(80, ...nodeY, ...edgeY)), 1800];
+    }
+    const {item, key} = sceneItem(path);
+    return {
+      x:[0, scene.width - item.w],
+      y:[0, scene.height - item.h],
+      w:[1, scene.width - item.x],
+      h:[1, scene.height - item.y],
+      titleSize:[15.9, 40],
+      bodySize:[15.9, 40]
+    }[key];
+  }
+
+  function sceneNumber(path, label, fallback) {
+    const [min, max] = sceneNumberBounds(path);
+    return `<label>${esc(label)}<input type="number" step="any" min="${min}" max="${max}"
+      data-scene-number data-path="${esc(path)}" value="${esc(get(board(), path) ?? fallback)}"></label>`;
+  }
+
+  function sceneText(path, label, rows) {
+    return `<label>${esc(label)}<textarea rows="${rows}" data-path="${esc(path)}" maxlength="${sceneTextLimits[sceneItem(path).key]}">${esc(get(board(), path))}</textarea></label>`;
+  }
+
+  function sceneString(path, label) {
+    return `<label>${esc(label)}<input data-path="${esc(path)}" value="${esc(get(board(), path))}"
+      maxlength="${sceneTextLimits[sceneItem(path).key]}"></label>`;
+  }
+
+  function scenePoints(path, label, many) {
+    const stored = get(board(), path);
+    const value = many ? (stored || []).map(point => point.join(', ')).join('\n') : (stored || []).join(', ');
+    const errorId = many ? 'scene-route-error' : 'scene-label-error';
+    const attrs = `data-path="${esc(path)}" aria-describedby="scene-coordinate-help ${errorId}"`;
+    return `<label>${esc(label)}${many
+      ? `<textarea rows="3" ${attrs} placeholder="300, 160&#10;400, 160">${esc(value)}</textarea>`
+      : `<input ${attrs} value="${esc(value)}" placeholder="350, 160">`}</label>
+      <p id="${errorId}" class="scene-error" role="alert" hidden></p>`;
+  }
+
+  function sceneModeToggle(b) {
+    if (!b.scene && typeof C.createScene !== 'function') return '';
+    const free = sceneMode(b);
+    const label = free ? '템플릿 보기' : b.scene ? '자유 배치 보기' : '자유 배치 시작';
+    return `<div class="scene-mode"><span>${free ? '자유 배치' : '템플릿'}</span>
+      <button type="button" data-action="scene-mode">${label}</button></div>`;
+  }
+
+  function sceneIndex(collection, title, empty) {
+    const items = activeScene()[collection];
+    const selectedPath = sceneItem()?.path;
+    const markup = items.map((item, index) => {
+      const path = `scene.${collection}.${index}`;
+      return `<li><button type="button" data-action="scene-select" data-path="${path}"
+        aria-pressed="${selectedPath === path}"><span class="scene-index-name">${esc(sceneName(item, collection))}</span>
+        <small>${esc(item.id)}</small></button></li>`;
+    }).join('');
+    return `<div class="scene-index"><h3>${title}</h3>${items.length ? `<ul>${markup}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
+  }
+
+  function sceneStructure(s) {
+    return `<div class="section scene-structure">
+      <div class="scene-actions">
+        <button type="button" class="primary" data-action="scene-add-node"${s.nodes.length >= sceneCapacity.nodes || typeof C.createSceneNode !== 'function' ? ' disabled' : ''}>＋ 노드</button>
+        <button type="button" data-action="scene-connect"${s.nodes.length < 2 || s.edges.length >= sceneCapacity.edges ? ' disabled' : ''}>＋ 연결선</button>
+      </div>
+      ${sceneNumber('scene.height', '캔버스 높이 (SVG 단위)')}
+      ${sceneIndex('nodes', '노드', '노드를 추가하세요.')}
+      ${sceneIndex('edges', '연결선', s.nodes.length < 2 ? '노드 두 개를 추가하면 연결할 수 있습니다.' : '노드 사이에 연결선을 추가하세요.')}
+    </div>`;
+  }
+
+  function sceneNodeOptions() {
+    return Object.fromEntries(activeScene().nodes.map(n => [n.id, `${sceneName(n, 'nodes')} · ${n.id}`]));
+  }
+
+  function sceneIconField(path, current) {
+    const entries = Object.entries(C.ICONS || {});
+    if (!entries.length) return '';
+    const packs = new Map((Array.isArray(C.ICON_PACKS) ? C.ICON_PACKS : [])
+      .map(pack => [pack.id, {label:pack.label, icons:{}}]));
+    for (const [id, icon] of entries) {
+      const pack = id.split(':', 1)[0];
+      if (!packs.has(pack)) packs.set(pack, {label:pack, icons:{}});
+      packs.get(pack).icons[id] = icon.label || id;
+    }
+    const groups = [...packs.values()].filter(pack => Object.keys(pack.icons).length)
+      .map(pack => `<optgroup label="${esc(pack.label)}">${options(pack.icons, current)}</optgroup>`).join('');
+    const first = {'':'아이콘 없음'};
+    if (current && !Object.hasOwn(C.ICONS, current)) first[current] = current;
+    return `<label>아이콘<select data-path="${esc(path)}">${options(first, current || '')}${groups}</select></label>`;
+  }
+
+  function sceneInspector() {
+    const picked = sceneItem();
+    if (!picked) return '<p class="muted">캔버스나 왼쪽 목록에서 노드 또는 연결선을 선택하세요.</p>';
+    const {collection, item, path} = picked;
+    const p = key => path + '.' + key;
+    const geometry = (key, label, fallback) => sceneNumber(p(key), label, fallback);
+    const remove = label => `<button type="button" class="scene-delete" data-action="scene-remove" data-path="${path}">${label}</button>`;
+    if (collection === 'nodes') {
+      return `<div class="scene-inspector"><h3>위치와 크기 (SVG 단위)</h3>
+        <div class="field-grid">
+          ${geometry('x','X 위치')}${geometry('y','Y 위치')}${geometry('w','너비')}${geometry('h','높이')}
+        </div>
+        ${sceneText(p('title'), '제목', 2)}${sceneText(p('body'), '본문', 4)}
+        <div class="field-grid">
+          ${geometry('titleSize','제목 크기',18)}${geometry('bodySize','본문 크기',16)}
+          ${select(p('style'),'모양',sceneStyles,'card')}${select(p('tone'),'색상',sceneTones,'blue')}
+          ${select(p('align'),'정렬',{left:'왼쪽', center:'가운데', right:'오른쪽'},'left')}
+          ${select(p('mark'),'표식 위치',{inline:'제목 앞', watermark:'배경', both:'제목 앞과 배경'},'inline')}
+        </div>
+        ${sceneString(p('number'),'단계 번호 또는 수치')}
+        ${sceneIconField(p('icon'), item.icon)}
+        ${arrangementActions(item)}
+        ${remove('노드와 해당 연결선 삭제')}
+      </div>`;
+    }
+    const nodes = sceneNodeOptions();
+    return `<div class="scene-inspector"><h3>연결 위치</h3>
+      ${select(p('from'),'시작 노드',nodes)}${select(p('to'),'끝 노드',nodes)}
+      <div class="field-grid">
+        ${select(p('fromPort'),'시작 포트',scenePorts,'auto')}${select(p('toPort'),'끝 포트',scenePorts,'auto')}
+        ${select(p('style'),'선 모양',sceneEdgeStyles,'solid')}${select(p('tone'),'색상',sceneTones,'blue')}
+      </div>
+      ${scenePoints(p('via'),'경유점 (최대 12개)',true)}
+      ${sceneString(p('label'),'연결선 문구')}
+      ${scenePoints(p('labelAt'),'문구 위치 (비우면 자동)',false)}
+      <p id="scene-coordinate-help" class="muted">좌표는 X, Y 순서로 입력하세요. 경유점은 한 줄에 하나씩 입력합니다.</p>
+      ${remove('연결선 삭제')}
+    </div>`;
+  }
+
+  function sceneConnectionDialog() {
+    return `<dialog id="scene-connect-dialog" class="dialog scene-connect-dialog" aria-labelledby="scene-connect-title">
+      <form id="scene-connect-form">
+        <h2 id="scene-connect-title">연결선 추가</h2>
+        <label>시작 노드<select id="scene-from" required></select></label>
+        <label>끝 노드<select id="scene-to" required></select></label>
+        <div class="actions">
+          <button type="button" data-action="scene-connect-close">취소</button>
+          <button type="submit" class="primary">연결</button>
+        </div>
+      </form>
+    </dialog>`;
+  }
+
   function structure() {
     const b=board();
+    const free = sceneMode(b);
     const defaults = C.createEmptyBoard(b.kind, b.title);
     for (const key of ['matrix','compare','cycle']) if (!b[key]) b[key] = defaults[key] || { ...(key==='matrix'?{showAxes:true,xAxis:'',yAxis:'',quadrants:[],summaryTitle:'',summary:''}:key==='compare'?{layout:'rows',leftHeader:'',rightHeader:'',arrowLabel:'',pairs:[]}:{mode:'cycle',centerTitle:'',centerSub:'',arrowDir:'both',nodes:[]}) };
-    let s=`<div class="section"><h2>보드 설정</h2>${field('title','그림 제목')}${field('kicker','머리말')}${select('kind','도식 유형',kinds)}<details><summary>의뢰 메모</summary>${field('brief','메모')}</details></div>`;
+    let s=`<div class="section"><h2>보드 설정</h2>${sceneModeToggle(b)}${field('title','그림 제목')}
+      ${free ? '' : field('kicker','머리말') + select('kind','도식 유형',kinds)}
+      <details><summary>의뢰 메모</summary>${field('brief','메모')}</details></div>`;
+    if (free) return s + sceneStructure(b.scene);
     if(b.kind==='process') s+=select('process.cols','열 수',{'2':'2열','3':'3열','4':'4열','6':'6열'})+`<label><input type="checkbox" data-path="process.feedback.enabled" ${b.process.feedback.enabled?'checked':''}> 환류 표시</label>`+field('process.feedback.label','환류 문구')+field('process.feedback.fromIndex','환류 시작 순번 (0부터)','number')+field('process.feedback.toIndex','환류 끝 순번 (0부터)','number')+list('process.steps','단계',[['code','번호'],['title','제목'],['items','세부 항목','lines'],['badge','배지']],'step')+field('process.pillarsTitle','원칙 제목')+list('process.pillars','원칙',[['title','제목'],['metric','수치'],['desc','설명']],'pillar');
     if(b.kind==='bento') { s+=select('bento.skin','카드 스타일',{cards:'카드',editorial:'에디토리얼'})+select('bento.cols','열 수',{'2':'2열','3':'3열'}); (b.bento.groups||[]).forEach((g,i)=>{const p=`bento.groups.${i}`;s+=card(p,`그룹 ${i+1}`,field(p+'.title','제목')+field(p+'.mono','표식')+select(p+'.span','너비',{'1':'한 칸','2':'두 칸'})+select(p+'.tone','색상',{navy:'남색',blue:'파랑',mint:'청록',white:'흰색',check:'확인 필요'})+list(p+'.items','항목',[['text','문구'],['sub','설명']],'bentoItem'),false);}); s+=add('bento.groups','그룹','group'); }
     if(b.kind==='hybrid') { s+=select('hybrid.arrangement','배치',{stack:'상하',side:'좌우'})+field('hybrid.diagramTitle','도식 제목')+list('hybrid.diagramNodes','도식 노드',[['title','제목'],['sub','설명']],'diagramNode')+field('hybrid.tableTitle','표 제목'); s+=list('hybrid.columns','표 열',[['label','열 이름']],'column',false); s+='<h3>표 행</h3>'; (b.hybrid.rows||[]).forEach((r,i)=>{const p=`hybrid.rows.${i}`;s+=card(p,`행 ${i+1}`,field(p+'.group','행 그룹')+(b.hybrid.columns||[]).map((c,j)=>field(p+'.cells.'+j,c.label||`열 ${j+1}`)).join(''),true);}); s+=add('hybrid.rows','표 행','row'); }
@@ -155,8 +342,32 @@
     if(b.kind==='cycle') s+=select('cycle.mode','방식',{cycle:'순환형',hub:'허브 방사형'})+field('cycle.centerTitle','중앙 제목')+field('cycle.centerSub','중앙 설명')+select('cycle.arrowDir','화살표 방향',{both:'양방향',out:'허브→주변',in:'주변→허브'})+list('cycle.nodes','노드',[['code','표식'],['title','제목'],['desc','설명']],'cycleNode');
     return s;
   }
-  function inspector() { const b=board(), path=selected && get(b,selected)!==undefined ? selected : null; return `<div class="section"><h2>선택 항목</h2>${path?`<p class="muted">${esc(path)}</p>${typeof get(b,path)==='string'?field(path,'선택한 문구'):Array.isArray(get(b,path))?field(path,'선택한 항목','lines'):'<p class="muted">왼쪽 패널에서 항목을 수정할 수 있습니다.</p>'}`:'<p class="muted">캔버스에서 항목을 클릭하거나 두 번 눌러 수정하세요.</p>'}</div><div class="section"><h2>스타일과 출력</h2>${select('face','글꼴',Object.fromEntries(Object.entries(C.FACES).map(([k,v])=>[k,v.label])))}${select('palette','팔레트',Object.fromEntries(Object.entries(C.PALETTES).map(([k,v])=>[k,v.label])))}<label>HWPX 삽입 폭<select id="mm-preset">${options({'75':'75 mm · 표 안/미니','90':'90 mm · 반폭/2단','120':'120 mm · 중폭','160':'160 mm · A4 전폭','170':'170 mm · 넓은 전폭','custom':'직접 입력'},[75,90,120,160,170].includes(b.mm)?b.mm:'custom')}</select></label>${field('mm','폭 직접 입력 (60–350 mm)','number')}${select('dpi','해상도',{'150':'150 ppi','300':'300 ppi','600':'600 ppi'})}<label><input type="checkbox" data-path="scaleMode" ${b.scaleMode==='compact'?'checked':''}> 축소 고가독성 (75~120mm 최적화)</label><label><input type="checkbox" data-path="showChecks" ${b.showChecks?'checked':''}> [확인필요] 표시</label><label><input type="checkbox" id="gray" ${grayscale?'checked':''}> 흑백 미리보기</label></div><div class="section"><h2>납품</h2><div class="row"><button data-action="svg">SVG 출력</button><button data-action="png" class="primary">PNG 출력</button></div><p class="muted">SVG는 설치된 글꼴을 사용합니다. PNG는 설정한 해상도로 저장합니다.</p><button data-action="v4">도식공방 v4 내보내기</button></div>`; }
-  function shell() { mount.innerHTML=`<header class="topbar"><div class="brand"><div class="brand-wordmark"><span class="wordmark-light">${WORDMARK_LIGHT}</span><span class="wordmark-dark">${WORDMARK_DARK}</span></div><span class="brand-name">diff.plate</span></div><div class="actions"><button data-action="toggle-theme" id="theme-toggle" aria-pressed="true">☀ 라이트 UI</button><button data-action="gallery">✦ 예시 갤러리</button><button data-action="draft" class="primary">✦ 빠른 초안</button><button data-action="open">원본 열기</button><input id="file" type="file" accept=".json,application/json" hidden><button data-action="save">프로젝트 저장</button><button data-action="save-as">다른 이름으로 저장</button><button data-action="revision">수정본 시작</button><button data-action="mail">수정 설명 메일</button><button data-action="print">인쇄</button><button data-action="lock" id="lock-btn" title="작업실 잠금">잠금</button></div></header><nav class="tabs" id="tabs" aria-label="보드 탭"></nav><main class="workspace"><aside class="side" id="structure" aria-label="구조 편집"></aside><section class="canvas-panel"><div class="canvas-toolbar"><strong>캔버스</strong><span class="muted">두 번 눌러 편집 · 핀치/⌘스크롤 확대·축소</span><span class="spacer"></span><button data-action="a4-preview" id="a4-preview" aria-pressed="false">A4 지면 비율</button><button data-action="compare" id="compare">연동 비교</button><button data-action="undo" id="undo">실행 취소</button><button data-action="redo" id="redo">다시 실행</button></div><div class="canvas-area" id="canvas-area"><div id="canvas-grid" class="canvas-grid"></div></div><div id="metrics" class="metrics" aria-live="polite"></div><div class="bottom"><span id="status" class="status" role="status"></span><div class="row"><button data-action="minus">−</button><span id="zoom"></span><button data-action="plus">＋</button><button data-action="fit">화면 맞춤</button></div></div></section><aside class="side right" id="inspector" aria-label="스타일 및 출력"></aside></main><div id="print-sheet"></div><div class="drop-overlay" id="drop-overlay" hidden aria-hidden="true"><div>JSON 파일을 놓아 열기</div></div><dialog id="template-dialog" class="dialog template-dialog"><h2>예시 갤러리</h2><p class="muted">보고서 도식 예시를 고르거나 원하는 유형의 빈 보드로 바로 시작할 수 있습니다.</p><div class="empty-bar"><strong>빈 보드 시작</strong><select id="empty-kind-select" aria-label="빈 보드 유형">${options(kinds,board().kind)}</select><button data-action="create-empty">빈 보드 만들기</button></div><div id="tpl-filters" class="tpl-filters"></div><div id="tpl-grid" class="tpl-grid"></div><div class="actions"><button data-action="close-gallery">닫기</button></div></dialog><dialog id="draft-dialog" class="dialog"><h2>아이디어에서 빠른 초안</h2><p class="muted">들여쓰기 개요, 화살표로 이어진 단계 또는 마크다운 표를 붙여넣으세요.</p><label>내용<textarea id="draft-text" placeholder="예: 준비 → 검토 → 적용"></textarea></label><div class="row"><label>도식 유형<select id="draft-kind">${options(kinds,board().kind)}</select></label><label>팔레트<select id="draft-palette">${options(Object.fromEntries(Object.entries(C.PALETTES).map(([k,v])=>[k,v.label])),board().palette)}</select></label></div><label>제목<input id="draft-title" placeholder="새 도식"></label><div class="actions"><button data-action="close-draft">취소</button><button data-action="draft-replace">현재 보드에 덮어쓰기</button><button data-action="draft-new" class="primary">새 보드로 생성</button></div></dialog><dialog id="mail-dialog" class="dialog"><h2>수정 설명 메일</h2><p class="muted">현재 보드와 수정 시작 시점을 비교한 초안입니다.</p><label>제목<input id="mail-subject"></label><label>본문<textarea id="mail-body"></textarea></label><p id="mail-status" class="muted"></p><div class="actions"><button data-action="close-mail">닫기</button><button data-action="copy-subject">제목 복사</button><button data-action="copy-body" class="primary">본문 복사</button></div></dialog>`; }
+  function inspector() {
+    const b = board();
+    const free = sceneMode(b);
+    const value = selected ? get(b, selected) : undefined;
+    let selection = '<p class="muted">캔버스에서 항목을 클릭하거나 두 번 눌러 수정하세요.</p>';
+    if (free) selection = sceneInspector();
+    else if (value !== undefined) {
+      selection = `<p class="muted">${esc(selected)}</p>`;
+      if (typeof value === 'string') selection += field(selected, '선택한 문구');
+      else if (Array.isArray(value)) selection += field(selected, '선택한 항목', 'lines');
+      else selection += '<p class="muted">왼쪽 패널에서 항목을 수정할 수 있습니다.</p>';
+    }
+    return `<div class="section"><h2>선택 항목</h2>${selection}</div>
+    <div class="section"><h2>스타일과 출력</h2>${select('face','글꼴',Object.fromEntries(Object.entries(C.FACES).map(([k,v])=>[k,v.label])))}${select('palette','팔레트',Object.fromEntries(Object.entries(C.PALETTES).map(([k,v])=>[k,v.label])))}
+      <div class="field-grid">
+        ${select('cardPadding','카드 안쪽 여백',cardTypography.cardPadding,'balanced')}
+        ${select('cardLeading','카드 줄 간격',cardTypography.cardLeading,'tight')}
+      </div><label>HWPX 삽입 폭<select id="mm-preset">${options({'75':'75 mm · 표 안/미니','90':'90 mm · 반폭/2단','120':'120 mm · 중폭','160':'160 mm · A4 전폭','170':'170 mm · 넓은 전폭','custom':'직접 입력'},[75,90,120,160,170].includes(b.mm)?b.mm:'custom')}</select></label>${field('mm','폭 직접 입력 (60–350 mm)','number')}${select('dpi','해상도',{'150':'150 ppi','300':'300 ppi','600':'600 ppi'})}<label><input type="checkbox" data-path="scaleMode" ${b.scaleMode==='compact'?'checked':''}> 축소 고가독성 (75~120mm 최적화)</label><label><input type="checkbox" data-path="showChecks" ${b.showChecks?'checked':''}> [확인필요] 표시</label><label><input type="checkbox" id="gray" ${grayscale?'checked':''}> 흑백 미리보기</label></div>
+    <div class="section"><h2>납품</h2>
+      <div class="row"><button data-action="svg">SVG 출력</button><button data-action="png" class="primary">PNG 출력</button></div>
+      <p class="muted">SVG는 설치된 글꼴을 사용합니다. PNG는 설정한 해상도로 저장합니다.</p>
+      <button data-action="v4"${free ? ' disabled aria-describedby="v4-format-note"' : ''}>도식공방 v4 내보내기</button>
+      ${free ? '<p id="v4-format-note" class="muted">자유 배치는 프로젝트 저장을 사용하세요. 템플릿 보기에서 v4로 내보낼 수 있습니다.</p>' : ''}
+    </div>`;
+  }
+  function shell() { mount.innerHTML=`<header class="topbar"><div class="brand"><div class="brand-wordmark"><span class="wordmark-light">${WORDMARK_LIGHT}</span><span class="wordmark-dark">${WORDMARK_DARK}</span></div><span class="brand-name">diff.plate</span></div><div class="actions"><button data-action="toggle-theme" id="theme-toggle" aria-pressed="true">☀ 라이트 UI</button><button data-action="gallery">✦ 예시 갤러리</button><button data-action="draft" class="primary">✦ 빠른 초안</button><button data-action="open">원본 열기</button><input id="file" type="file" accept=".json,application/json" hidden><button data-action="save">프로젝트 저장</button><button data-action="save-as">다른 이름으로 저장</button><button data-action="revision">수정본 시작</button><button data-action="mail">수정 설명 메일</button><button data-project-action="open">스타일·인쇄 점검</button><button data-action="print">인쇄</button><button data-action="lock" id="lock-btn" title="작업실 잠금">잠금</button></div></header><nav class="tabs" id="tabs" aria-label="보드 탭"></nav><main class="workspace"><aside class="side" id="structure" aria-label="구조 편집"></aside><section class="canvas-panel"><div class="canvas-toolbar"><strong>캔버스</strong><span id="canvas-help" class="muted">두 번 눌러 편집 · 핀치/⌘스크롤 확대·축소</span><span class="spacer"></span><button data-action="a4-preview" id="a4-preview" aria-pressed="false">A4 지면 비율</button><button data-action="compare" id="compare">연동 비교</button><button data-action="undo" id="undo">실행 취소</button><button data-action="redo" id="redo">다시 실행</button></div><div class="canvas-area" id="canvas-area"><div id="canvas-grid" class="canvas-grid"></div></div><div id="metrics" class="metrics" aria-live="polite"></div><div class="bottom"><span id="status" class="status" role="status"></span><div class="row"><button data-action="minus">−</button><span id="zoom"></span><button data-action="plus">＋</button><button data-action="fit">화면 맞춤</button></div></div></section><aside class="side right" id="inspector" aria-label="스타일 및 출력"></aside></main><div id="print-sheet"></div><div class="drop-overlay" id="drop-overlay" hidden aria-hidden="true"><div>JSON 파일을 놓아 열기</div></div><dialog id="template-dialog" class="dialog template-dialog"><h2>예시 갤러리</h2><p class="muted">보고서 도식 예시를 고르거나 원하는 유형의 빈 보드로 바로 시작할 수 있습니다.</p><div class="empty-bar"><strong>빈 보드 시작</strong><select id="empty-kind-select" aria-label="빈 보드 유형">${options(kinds,board().kind)}</select><button data-action="create-empty">빈 보드 만들기</button></div><div id="tpl-filters" class="tpl-filters"></div><div id="tpl-grid" class="tpl-grid"></div><div class="actions"><button data-action="close-gallery">닫기</button></div></dialog><dialog id="draft-dialog" class="dialog"><h2>아이디어에서 빠른 초안</h2><p class="muted">들여쓰기 개요, 화살표로 이어진 단계 또는 마크다운 표를 붙여넣으세요.</p><label>내용<textarea id="draft-text" placeholder="예: 준비 → 검토 → 적용"></textarea></label><div class="row"><label>도식 유형<select id="draft-kind">${options(kinds,board().kind)}</select></label><label>팔레트<select id="draft-palette">${options(Object.fromEntries(Object.entries(C.PALETTES).map(([k,v])=>[k,v.label])),board().palette)}</select></label></div><label>제목<input id="draft-title" placeholder="새 도식"></label><div class="actions"><button data-action="close-draft">취소</button><button data-action="draft-replace">현재 보드에 덮어쓰기</button><button data-action="draft-new" class="primary">새 보드로 생성</button></div></dialog><dialog id="mail-dialog" class="dialog"><h2>수정 설명 메일</h2><p class="muted">현재 보드와 수정 시작 시점을 비교한 초안입니다.</p><label>제목<input id="mail-subject"></label><label>본문<textarea id="mail-body"></textarea></label><p id="mail-status" class="muted"></p><div class="actions"><button data-action="close-mail">닫기</button><button data-action="copy-subject">제목 복사</button><button data-action="copy-body" class="primary">본문 복사</button></div></dialog>`; }
   let galleryFilter = '전체';
   const galleryGroups = {'전체':null,'절차·순환':['process','cycle'],'매트릭스·비교':['matrix','compare'],'위계·피라미드':['hierarchy'],'표·성과·벤토':['hybrid','kpi','bento']};
   function renderGallery() {
@@ -169,7 +380,108 @@
     }).join('') || '<p class="muted">표시할 예시가 없습니다.</p>';
   }
   function renderTabs() { $('tabs').innerHTML=project.boards.map(b=>`<button data-action="switch" data-id="${esc(b.id)}" role="tab" aria-selected="${b.id===board().id}">${esc(b.title||'제목 없음')}</button>`).join('')+`<span class="spacer"></span><button data-action="new">＋ 새 보드</button><button data-action="duplicate">복제</button><button data-action="delete">삭제</button><button data-action="reset">프로젝트 초기화</button>`; }
-  function renderCanvas() { const b=board(), variants=compare?C.getVariantComparison(b):null, entries=variants?[[variants.labelA,variants.boardA],[variants.labelB,variants.boardB]]:[['',b]]; const grid=$('canvas-grid'); grid.classList.toggle('compare',compare); grid.innerHTML=''; for(const [label,v] of entries){const col=document.createElement('div'); col.className='canvas-col'; const title=document.createElement('div'); title.className='canvas-label'; title.textContent=label; col.appendChild(title); const wrap=document.createElement('div'); wrap.className='paper-wrap'+(grayscale?' grayscale':''); wrap.dataset.direction=v.hierarchy.direction; wrap.style.width=(a4Preview ? v.mm / 210 * 100 : zoom * 100)+'%'; const svg=C.renderBoardSVG(v,{editing:true,selectedPath:selected,showChecks:b.showChecks,grayscale:false}); if(typeof svg==='string') wrap.innerHTML=svg; else wrap.appendChild(svg); if(a4Preview){const sheet=document.createElement('div');sheet.className='a4-sheet';sheet.style.width=(zoom*100)+'%';sheet.style.maxWidth=Math.round(794*zoom)+'px';sheet.appendChild(wrap);col.appendChild(sheet);}else col.appendChild(wrap); grid.appendChild(col); } try { const m=C.analyzePrintMetrics(b,grid.querySelector('svg')); $('metrics').innerHTML=`인쇄 예상 · ${{mini:'미니',medium:'중폭',full:'전폭'}[m.tier]||''} · ${Number(m.widthMm).toFixed(1)} × ${Number(m.heightMm).toFixed(1)} mm · ${m.pxW} × ${m.pxH} px · 최소 글자 ${Number(m.minFontPt).toFixed(1)} pt · 최소 선 ${Number(m.minStrokePt).toFixed(2)} pt${m.warnings.length?`<div class="warning">${m.warnings.map(esc).join(' · ')}</div>`:''}`; } catch (e) { $('metrics').textContent='인쇄 가독성을 계산할 수 없습니다.'; } $('zoom').textContent=Math.round(zoom*100)+'%'; $('compare').setAttribute('aria-pressed',String(compare)); $('a4-preview').setAttribute('aria-pressed',String(a4Preview)); $('undo').disabled=!undo.length; $('redo').disabled=!redo.length; }
+  function sceneElementPath(element) {
+    const node = element.closest('[data-scene-node]');
+    const edge = element.closest('[data-scene-edge]');
+    if (!node && !edge) return null;
+    const collection = node ? 'nodes' : 'edges';
+    const target = node || edge;
+    const id = node ? target.dataset.sceneNode : target.dataset.sceneEdge;
+    const rendered = sceneItem(target.dataset.path || null);
+    if (rendered?.collection === collection && rendered.item.id === id) return rendered.path;
+    const index = activeScene()?.[collection].findIndex(item => item.id === id);
+    return index >= 0 ? `scene.${collection}.${index}` : null;
+  }
+
+  function decorateSceneCanvas(wrap) {
+    const svg = wrap.querySelector('svg');
+    if (!svg) return;
+    svg.setAttribute('role', 'group');
+    const decorated = new Set();
+    wrap.querySelectorAll('[data-scene-node], [data-scene-edge]').forEach(el => {
+      const picked = sceneItem(sceneElementPath(el));
+      if (!picked || decorated.has(picked.path)) return;
+      decorated.add(picked.path);
+      const {item, collection} = picked;
+      const type = collection === 'nodes' ? '노드' : '연결선';
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('role', 'button');
+      el.setAttribute('aria-label', `${type} ${sceneName(item, collection)} · ${item.id}`);
+    });
+  }
+
+  function syncSceneSelection() {
+    const path = sceneItem()?.path;
+    $('structure').querySelectorAll('[data-action="scene-select"]').forEach(el =>
+      el.setAttribute('aria-pressed', String(el.dataset.path === path)));
+    $('canvas-grid').querySelectorAll('.scene-editable [data-scene-node], .scene-editable [data-scene-edge]').forEach(el => {
+      const active = sceneElementPath(el) === path;
+      el.classList.toggle('scene-selected', active);
+      if (el.hasAttribute('tabindex')) el.setAttribute('aria-pressed', String(active));
+    });
+  }
+
+  function chooseScene(path, focusInspector = false) {
+    if (path !== null && !sceneItem(path)) return;
+    selected = path;
+    syncSceneSelection();
+    const panel = $('inspector');
+    panel.innerHTML = inspector();
+    panel.scrollTop = 0;
+    if (focusInspector) panel.querySelector('[data-path]')?.focus();
+  }
+
+  function renderCanvas() {
+    const b = board();
+    const free = sceneMode(b);
+    const variants = !compare ? null : free
+      ? {labelA:'자유 배치', boardA:b, labelB:'템플릿', boardB:{...b, scene:{...b.scene, enabled:false}}}
+      : C.getVariantComparison(b);
+    const entries = variants ? [[variants.labelA, variants.boardA], [variants.labelB, variants.boardB]] : [['', b]];
+    const grid = $('canvas-grid');
+    grid.classList.toggle('compare', !!variants);
+    grid.innerHTML = '';
+    for (const [label, view] of entries) {
+      const editableScene = free && sceneMode(view);
+      const editing = !free || editableScene;
+      const col = document.createElement('div');
+      col.className = 'canvas-col';
+      const title = document.createElement('div');
+      title.className = 'canvas-label';
+      title.textContent = label;
+      col.appendChild(title);
+      const wrap = document.createElement('div');
+      wrap.className = 'paper-wrap' + (grayscale ? ' grayscale' : '') + (editableScene ? ' scene-editable' : '');
+      wrap.dataset.direction = view.hierarchy.direction;
+      wrap.style.width = (a4Preview ? view.mm / 210 * 100 : zoom * 100) + '%';
+      // Scene selection stays in place while handling the two clicks of inline editing.
+      const selectedPath = editableScene && !editor && !drag ? null : selected;
+      const svg = C.renderBoardSVG(view, {editing, selectedPath, showChecks:b.showChecks, grayscale:false});
+      if (typeof svg === 'string') wrap.innerHTML = svg;
+      else wrap.appendChild(svg);
+      if (editableScene) decorateSceneCanvas(wrap);
+      if (a4Preview) {
+        const sheet = document.createElement('div');
+        sheet.className = 'a4-sheet';
+        sheet.style.width = (zoom * 100) + '%';
+        sheet.style.maxWidth = Math.round(794 * zoom) + 'px';
+        sheet.appendChild(wrap);
+        col.appendChild(sheet);
+      } else col.appendChild(wrap);
+      grid.appendChild(col);
+    }
+    if (free) syncSceneSelection();
+    $('canvas-help').textContent = free ? '클릭하여 선택 · 노드를 끌어 이동 · 핀치/⌘스크롤 확대·축소' : '두 번 눌러 편집 · 핀치/⌘스크롤 확대·축소';
+    try {
+      const m = C.analyzePrintMetrics(b, grid.querySelector('svg'));
+      $('metrics').innerHTML = `인쇄 예상 · ${{mini:'미니',medium:'중폭',full:'전폭'}[m.tier] || ''} · ${Number(m.widthMm).toFixed(1)} × ${Number(m.heightMm).toFixed(1)} mm · ${m.pxW} × ${m.pxH} px · 최소 글자 ${Number(m.minFontPt).toFixed(1)} pt · 최소 선 ${Number(m.minStrokePt).toFixed(2)} pt${m.warnings.length ? `<div class="warning">${m.warnings.map(esc).join(' · ')}</div>` : ''}`;
+    } catch (_) { $('metrics').textContent = '인쇄 가독성을 계산할 수 없습니다.'; }
+    $('zoom').textContent = Math.round(zoom * 100) + '%';
+    $('compare').setAttribute('aria-pressed', String(compare));
+    $('a4-preview').setAttribute('aria-pressed', String(a4Preview));
+    $('undo').disabled = !undo.length;
+    $('redo').disabled = !redo.length;
+  }
   function setZoom(nextZoom, clientX, clientY) {
     if (editor) finishEdit(true);
     const area = $('canvas-area');
@@ -199,14 +511,412 @@
   function renderLive() { renderCanvas(); }
   function restore(from,to) { if(!from.length)return; to.push(snapshot()); project=from.pop(); selected=null; persist(); render(); }
   function template(name) { const id=uid('i'); const entries={step:{id,code:'',title:'새 단계',items:[],badge:'',status:'normal'},pillar:{id,title:'새 원칙',metric:'',desc:'',status:'normal'},group:{id,title:'새 그룹',mono:'',span:1,tone:'white',items:[]},bentoItem:{id,text:'새 항목',sub:'',status:'normal'},diagramNode:{id,title:'새 노드',sub:'',status:'normal'},column:{key:id,label:'새 열',align:'left',widthWeight:1},row:{id,group:'',cells:board().hybrid.columns.map(()=>''),status:'normal'},node:{id,parent:null,label:'새 노드',desc:'',w:184,font:16,tone:'auto',offset:{right:[0,0],down:[0,0]}},edge:{id,from:board().hierarchy.nodes[0]?.id||'',to:board().hierarchy.nodes[1]?.id||board().hierarchy.nodes[0]?.id||'',label:'',fromPort:'s',toPort:'s',dash:'solid',arrow:'end'},kpiPillar:{id,title:'새 영역',sub:'',status:'normal'},leftStep:{id,title:'새 단계',sub:'',status:'normal'},note:{id,text:'확인 필요',status:'check'},block:{id,title:'새 블록',lines:[],status:'normal'},kpi:{id,label:'새 지표',value:'',status:'normal'},quadrant:{id,code:'',title:'새 사분면',items:[],tone:'white',status:'normal'},pair:{id,category:'',leftTitle:'',leftDesc:'',rightTitle:'',rightDesc:'',badge:'',status:'normal'},cycleNode:{id,code:'',title:'새 노드',desc:'',status:'normal'}}; return entries[name]; }
-  function beginEdit(hit) { finishEdit(true); const path=hit.dataset.path, value=get(board(),path); if(value===undefined)return; selected=path; const rect=hit.getBoundingClientRect(), wrap=document.createElement('div'), text=document.createElement('textarea'); wrap.className='inline-editor-wrap'; wrap.style.left=Math.max(0,rect.left)+'px';wrap.style.top=Math.max(0,rect.top)+'px';wrap.style.width=Math.max(160,rect.width)+'px';wrap.style.height=Math.max(55,rect.height)+'px'; text.value=Array.isArray(value)?value.join('\n'):String(value??''); text.setAttribute('aria-label','캔버스 문구 수정'); wrap.appendChild(text);document.body.appendChild(wrap); editor={wrap,text,path,mode:hit.dataset.editMode,before:snapshot()}; text.addEventListener('input',()=>{if(!editor)return;set(board(),path,editor.mode==='lines'?text.value.split('\n'):text.value);renderLive();}); text.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Escape'){e.preventDefault();finishEdit(false);}else if(e.key==='Enter'&&((e.metaKey||e.ctrlKey)||(editor.mode!=='lines'&&!e.shiftKey))){e.preventDefault();finishEdit(true);}}); text.addEventListener('blur',()=>finishEdit(true)); text.focus();text.select(); }
+  function sceneTextEdit(path) {
+    const picked = sceneItem(path);
+    if (!picked) return null;
+    const {collection, key} = picked;
+    if (collection === 'nodes' && ['title','body'].includes(key)) return picked;
+    return collection === 'edges' && key === 'label' ? picked : null;
+  }
+
+  function beginEdit(hit) {
+    finishEdit(true);
+    const path = hit.dataset.path;
+    const sceneField = sceneTextEdit(path);
+    const value = get(board(), path);
+    if (activeScene() ? !sceneField : value === undefined) return;
+    selected = path;
+    const rect = hit.getBoundingClientRect();
+    const wrap = document.createElement('div');
+    const text = document.createElement('textarea');
+    wrap.className = 'inline-editor-wrap';
+    wrap.style.left = Math.max(0, rect.left) + 'px';
+    wrap.style.top = Math.max(0, rect.top) + 'px';
+    wrap.style.width = Math.max(160, rect.width) + 'px';
+    wrap.style.height = Math.max(55, rect.height) + 'px';
+    text.value = Array.isArray(value) ? value.join('\n') : String(value ?? '');
+    text.setAttribute('aria-label', '캔버스 문구 수정');
+    if (sceneField) text.maxLength = sceneTextLimits[sceneField.key];
+    wrap.appendChild(text);
+    document.body.appendChild(wrap);
+    const mode = sceneField?.collection === 'nodes' ? 'multiline' : hit.dataset.editMode || 'text';
+    editor = {wrap, text, path, mode, before:snapshot()};
+    text.addEventListener('input', () => {
+      if (!editor) return;
+      if (sceneField) sceneField.item[sceneField.key] = text.value;
+      else set(board(), path, mode === 'lines' ? text.value.split('\n') : text.value);
+      renderLive();
+    });
+    text.addEventListener('keydown', e => {
+      if (e.isComposing) return;
+      if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); }
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || (mode === 'text' && !e.shiftKey))) {
+        e.preventDefault();
+        finishEdit(true);
+      }
+    });
+    text.addEventListener('blur', () => finishEdit(true));
+    text.focus();
+    text.select();
+  }
+
   function finishEdit(commit) { if(!editor)return; const ed=editor;editor=null;ed.wrap.remove();if(commit)remember(ed.before);else project=ed.before;render(); }
-  function valueChange(el) { const path=el.dataset.path;if(!path)return; let value=el.type==='checkbox'?el.checked:el.dataset.type==='lines'?el.value.split('\n'):el.value; if(path==='scaleMode')value=el.checked?'compact':'normal'; const old=get(board(),path);if(typeof old==='number') value=Number(value);if(path==='mm')value=Math.min(350,Math.max(60,Number(value)||160));if(path.endsWith('.parent')){if(!value)value=null;const index=Number(path.split('.')[2]), nodes=board().hierarchy.nodes, id=nodes[index]?.id;let parent=value;const seen=new Set();while(parent){if(parent===id||seen.has(parent)){alert('상위 노드를 순환 구조로 연결할 수 없습니다.');render();return;}seen.add(parent);parent=nodes.find(n=>n.id===parent)?.parent;}} change(()=>set(board(),path,value)); }
+  function valueChange(el) { const path=el.dataset.path;if(!path)return;
+    if (path === 'scene.height' || sceneItem(path)) { sceneValueChange(el); return; }
+    if (Object.hasOwn(cardTypography, path)) {
+      if (!Object.hasOwn(cardTypography[path], el.value)) return;
+      change(() => { board()[path] = el.value; });
+      $('inspector').querySelector(`[data-path="${path}"]`)?.focus({preventScroll:true});
+      return;
+    }
+    let value=el.type==='checkbox'?el.checked:el.dataset.type==='lines'?el.value.split('\n'):el.value; if(path==='scaleMode')value=el.checked?'compact':'normal'; const old=get(board(),path);if(typeof old==='number') value=Number(value);if(path==='mm')value=Math.min(350,Math.max(60,Number(value)||160));if(path.endsWith('.parent')){if(!value)value=null;const index=Number(path.split('.')[2]), nodes=board().hierarchy.nodes, id=nodes[index]?.id;let parent=value;const seen=new Set();while(parent){if(parent===id||seen.has(parent)){alert('상위 노드를 순환 구조로 연결할 수 없습니다.');render();return;}seen.add(parent);parent=nodes.find(n=>n.id===parent)?.parent;}} change(()=>set(board(),path,value)); }
   function selectHit(hit) { const p=hit.dataset.path;if(!p)return;selected=p;document.querySelectorAll('.paper-wrap [data-hit]').forEach(el=>el.classList.toggle('hit-selected',el.dataset.path===p));$('structure').innerHTML=structure();$('inspector').innerHTML=inspector(); }
-  function startDrag(e) { if(e.button!==0)return; const target=e.target.closest('[data-draggable="1"]');if(!target||board().kind!=='hierarchy')return;const node=board().hierarchy.nodes.find(n=>n.id===target.dataset.nodeId);if(!node)return;const svg=target.closest('svg'), matrix=svg.getScreenCTM();if(!matrix)return;const shown=target.closest('.paper-wrap').dataset.direction,dir=shown==='pyramid'?'down':shown; drag={id:e.pointerId,nodeId:node.id,dir,startX:e.clientX,startY:e.clientY,original:(node.offset?.[dir]||[0,0]).slice(),inverse:matrix.inverse(),before:snapshot(),moved:false};target.setPointerCapture(e.pointerId); e.preventDefault(); }
-  function moveDrag(e) { if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;if(Math.hypot(dx,dy)<3&&!drag.moved)return;drag.moved=true;const n=board().hierarchy.nodes.find(x=>x.id===drag.nodeId);if(!n)return;const m=drag.inverse; n.offset=n.offset||{right:[0,0],down:[0,0]};n.offset[drag.dir]=[drag.original[0]+dx*m.a+dy*m.c,drag.original[1]+dx*m.b+dy*m.d];renderLive(); }
-  function endDrag(e,cancel) { if(!drag||e.pointerId!==drag.id)return;const d=drag;drag=null;if(cancel)project=d.before;else if(d.moved)remember(d.before);render(); }
-  function doAction(action, el) { const b=board(); if(action==='switch'){finishEdit(true);project.activeBoardId=el.dataset.id;selected=null;persist();render();} else if(action==='new'||action==='gallery'){finishEdit(true);$('empty-kind-select').value=b.kind;renderGallery();$('template-dialog').showModal();} else if(action==='close-gallery'){$('template-dialog').close();} else if(action==='toggle-theme'){theme=theme==='dark'?'light':'dark';applyTheme();} else if(action==='lock'){lockApp();} else if(action==='tpl-filter'){galleryFilter=el.dataset.filter;renderGallery();} else if(action==='create-empty'){const kind=$('empty-kind-select').value;if(!Object.hasOwn(kinds,kind))return;change(()=>{const n=C.createEmptyBoard(kind,'새 도식');n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;selected=null;});$('template-dialog').close();} else if(action==='tpl-new'||action==='tpl-replace'){const tpl=(C.DIAGRAM_TEMPLATES||[]).find(t=>t.id===el.dataset.tplId);if(!tpl)return;if(action==='tpl-replace'&&!confirm('현재 보드에 예시를 적용할까요?'))return;change(()=>{const n=copy(tpl.board);if(action==='tpl-new'){n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;}else{n.id=b.id;project.boards[project.boards.indexOf(b)]=n;}selected=null;});$('template-dialog').close();} else if(action==='duplicate'){change(()=>{const n=copy(b);n.id=uid('b');n.title+=' 복사';project.boards.push(n);project.activeBoardId=n.id;selected=null;});} else if(action==='delete'){if(project.boards.length===1){alert('보드는 하나 이상 남아 있어야 합니다.');return;}if(confirm('현재 보드를 삭제할까요?'))change(()=>{project.boards=project.boards.filter(x=>x.id!==b.id);project.activeBoardId=project.boards[0].id;selected=null;});} else if(action==='reset'){if(confirm('프로젝트를 초기 상태로 되돌릴까요?'))change(()=>{project=copy(C.INITIAL_PROJECT);selected=null;});} else if(action==='add'){if(el.dataset.template==='edge'&&b.hierarchy.nodes.length<2){alert('연결하려면 노드가 두 개 이상 필요합니다.');return;}change(()=>{const arr=get(b,el.dataset.array);arr.push(template(el.dataset.template));if(el.dataset.template==='column')b.hybrid.rows.forEach(r=>r.cells.push(''));});} else if(['remove','up','down'].includes(action)){const path=el.dataset.path,parts=path.split('.'),i=Number(parts.pop()),arr=get(b,parts.join('.'));if(!Array.isArray(arr))return;const j=action==='up'?i-1:i+1;if(action!=='remove'&&(j<0||j>=arr.length))return;change(()=>{if(action==='remove'){if(parts.join('.')==='hierarchy.nodes'){const id=arr[i].id;b.hierarchy.edges=b.hierarchy.edges.filter(e=>e.from!==id&&e.to!==id);b.hierarchy.nodes.forEach(n=>{if(n.parent===id)n.parent=null;});}arr.splice(i,1);if(parts.join('.')==='hybrid.columns')b.hybrid.rows.forEach(r=>r.cells.splice(i,1));}else{[arr[i],arr[j]]=[arr[j],arr[i]];if(parts.join('.')==='hybrid.columns')b.hybrid.rows.forEach(r=>{[r.cells[i],r.cells[j]]=[r.cells[j],r.cells[i]];});}selected=null;});} else if(action==='a4-preview'){a4Preview=!a4Preview;renderCanvas();} else if(action==='compare'){compare=!compare;renderCanvas();} else if(action==='undo')restore(undo,redo);else if(action==='redo')restore(redo,undo);else if(action==='plus'||action==='minus'||action==='fit'){setZoom(action==='fit'?1:zoom+(action==='plus'?.1:-.1));} else if(action==='open')openOriginal();else if(action==='save')saveProject(false);else if(action==='save-as')saveProject(true);else if(action==='v4'){finishEdit(true);if(screen())jsonDownload(C.exportBoardToV4(board()),'diff.plate_v4호환.json');}else if(action==='draft'){$('draft-kind').value=b.kind;$('draft-palette').value=b.palette;$('draft-dialog').showModal();}else if(action==='close-draft')$('draft-dialog').close();else if(action==='draft-new'||action==='draft-replace'){const text=$('draft-text').value;if(!text.trim()){alert('초안 내용을 입력해 주세요.');return;}if(C.hasPrivate(text)||C.hasPrivate($('draft-title').value)){alert('개인정보 형식 후보를 확인해 주세요.');return;}if(action==='draft-replace'&&!confirm('현재 보드에 초안을 덮어쓸까요?'))return;try{change(()=>{const opts={kind:$('draft-kind').value,palette:$('draft-palette').value,title:$('draft-title').value||'새 도식'};if(action==='draft-replace')opts.baseBoard=copy(b);const n=C.parseOutlineToBoard(text,opts);if(action==='draft-new'){n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;}else{n.id=b.id;project.boards[project.boards.indexOf(b)]=n;}selected=null;});$('draft-dialog').close();}catch(e){alert('초안을 만들지 못했습니다: '+e.message);}} else if(action==='revision'){if(confirm('현재 그림을 수정 전 기준으로 저장하고 수정본을 시작할까요?'))change(()=>{b.mailBase=copy(b);b.mailBase.mailBase=null;b.mailBase.mailDraft=null;b.mailDraft=null;b.revision=(b.revision||1)+1;});} else if(action==='mail'){const m=C.buildRevisionMail(b);$('mail-subject').value=m.subject;$('mail-body').value=m.body;$('mail-status').textContent='';$('mail-dialog').showModal();}else if(action==='close-mail')$('mail-dialog').close();else if(action==='copy-subject'||action==='copy-body'){const input=$(action==='copy-subject'?'mail-subject':'mail-body');input.select();const done=()=>{$('mail-status').textContent='복사했습니다.';};if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(input.value).then(done,()=>{$('mail-status').textContent='직접 선택해 복사해 주세요.';});else{try{document.execCommand('copy')?done():$('mail-status').textContent='직접 선택해 복사해 주세요.';}catch(_){$('mail-status').textContent='직접 선택해 복사해 주세요.';}}}else if(action==='svg'||action==='png'||action==='print'){finishEdit(true);if(!screen())return;const current=board(),svg=C.renderBoardSVG(current,{editing:false,showChecks:current.showChecks});if(action==='svg')download(new Blob([C.serializeSVGForExport(current,svg)],{type:'image/svg+xml;charset=utf-8'}),'diff.plate_도식.svg');else if(action==='png'){status('PNG를 만들고 있습니다.');C.exportBoardPNG(current,svg).then(r=>{download(r.blob,'diff.plate_도식.png');status(`PNG ${r.widthPx} × ${r.heightPx} px 저장 완료`);}).catch(e=>status('PNG 출력 실패: '+e.message,true));}else{$('print-sheet').innerHTML=C.serializeSVGForExport(current,svg).replace(/^<\?xml[^>]*>/,'');window.print();}} }
+  function sceneValueChange(el) {
+    const scene = activeScene();
+    if (!scene) return;
+    const path = el.dataset.path;
+    const picked = sceneItem(path);
+    const owner = picked?.item || scene;
+    const key = picked?.key || 'height';
+    if (key === 'icon' && el.value && !Object.hasOwn(C.ICONS || {}, el.value)) return;
+    let value = el.value;
+    if (el.hasAttribute('data-scene-number')) {
+      const [min, max] = sceneNumberBounds(path);
+      value = el.value === '' || !Number.isFinite(el.valueAsNumber) ? owner[key] : clamp(el.valueAsNumber, min, max);
+      value ??= key === 'titleSize' ? 18 : 16;
+      el.value = String(value);
+    } else if (key === 'via' || key === 'labelAt') {
+      const lines = value.trim().split('\n').map(line => line.trim()).filter(Boolean);
+      const points = lines.map(line => line.split(',').map(part => part.trim()));
+      const many = key === 'via';
+      const limit = many ? 12 : 1;
+      const valid = points.length <= limit && points.every(point => point.length === 2 &&
+        point.every((coord, i) => /^[-+]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(coord) &&
+          Number(coord) >= 0 && Number(coord) <= (i === 0 ? scene.width : scene.height)));
+      const error = $(many ? 'scene-route-error' : 'scene-label-error');
+      error.hidden = valid;
+      error.textContent = valid ? '' : `X는 0–${scene.width}, Y는 0–${scene.height} 사이여야 합니다. 한 줄에 X, Y를 입력하세요.`;
+      el.setAttribute('aria-invalid', String(!valid));
+      if (!valid) return;
+      const pairs = points.map(point => point.map(Number));
+      value = many ? pairs : pairs[0] || null;
+    } else if (key === 'from' || key === 'to') {
+      if (!scene.nodes.some(node => node.id === value) || value === owner[key === 'from' ? 'to' : 'from']) {
+        el.value = owner[key];
+        status('시작 노드와 끝 노드는 서로 달라야 합니다.', true);
+        return;
+      }
+      status('');
+    } else if (Object.hasOwn(sceneTextLimits, key)) {
+      value = value.slice(0, sceneTextLimits[key]);
+      el.value = value;
+    }
+
+    if (key === 'icon' && !value) value = undefined;
+    if (JSON.stringify(owner[key]) === JSON.stringify(value)) return;
+    const before = snapshot();
+    if (key === 'icon' && value === undefined) delete owner.icon;
+    else owner[key] = value;
+    remember(before);
+    // Preserve the tab order and focus while a field commits on blur.
+    mount.querySelectorAll('[data-scene-number]').forEach(input => {
+      const [min, max] = sceneNumberBounds(input.dataset.path);
+      input.min = String(min);
+      input.max = String(max);
+    });
+    if (['title','from','to'].includes(key)) {
+      $('structure').querySelectorAll('[data-action="scene-select"]').forEach(button => {
+        const item = sceneItem(button.dataset.path);
+        button.querySelector('.scene-index-name').textContent = sceneName(item.item, item.collection);
+      });
+    }
+    if (scenePointer) scenePointer.redraw = true;
+    else renderCanvas();
+  }
+
+  function uniqueSceneId(scene, prefix) {
+    let id;
+    do { id = uid(prefix); }
+    while (C.hasPrivate(id) || scene.nodes.some(n => n.id === id) || scene.edges.some(e => e.id === id));
+    return id;
+  }
+
+  function addSceneNode() {
+    const scene = activeScene();
+    if (!scene || scene.nodes.length >= sceneCapacity.nodes || typeof C.createSceneNode !== 'function') return;
+    const w = 268, h = 88, inset = 18, gap = 28;
+    let location;
+    for (let y = inset; !location && y + h + inset <= 1800; y += h + gap) {
+      for (const x of [inset, scene.width - inset - w]) {
+        if (!scene.nodes.some(n => x < n.x + n.w + 10 && x + w + 10 > n.x && y < n.y + n.h + 10 && y + h + 10 > n.y)) {
+          location = {x, y};
+          break;
+        }
+      }
+    }
+    location ||= {x:inset, y:inset};
+    change(() => {
+      scene.height = Math.max(scene.height, location.y + h + inset);
+      scene.nodes.push(C.createSceneNode({id:uniqueSceneId(scene, 'n'), ...location, w, h, title:'새 노드'}));
+      selected = `scene.nodes.${scene.nodes.length - 1}`;
+    });
+    $('inspector').scrollTop = 0;
+    $('inspector').querySelector('textarea')?.focus({preventScroll:true});
+  }
+
+  function updateSceneDestinations(preferred) {
+    const from = $('scene-from').value;
+    const nodes = sceneNodeOptions();
+    delete nodes[from];
+    $('scene-to').innerHTML = options(nodes, preferred);
+  }
+
+  function openSceneConnection() {
+    const scene = activeScene();
+    if (!scene || scene.nodes.length < 2 || scene.edges.length >= sceneCapacity.edges) return;
+    const picked = sceneItem();
+    $('scene-from').innerHTML = options(sceneNodeOptions(), picked?.collection === 'nodes' ? picked.item.id : '');
+    updateSceneDestinations();
+    $('scene-connect-dialog').showModal();
+    $('scene-from').focus();
+  }
+
+  function addSceneConnection(e) {
+    e.preventDefault();
+    const scene = activeScene();
+    if (!scene || scene.edges.length >= sceneCapacity.edges) return;
+    const from = $('scene-from').value;
+    const to = $('scene-to').value;
+    if (from === to || ![from, to].every(id => scene.nodes.some(node => node.id === id))) return;
+    change(() => {
+      scene.edges.push({id:uniqueSceneId(scene, 'e'), from, to, fromPort:'auto', toPort:'auto', via:[], style:'solid', tone:'blue', label:'', labelAt:null});
+      selected = `scene.edges.${scene.edges.length - 1}`;
+    });
+    $('scene-connect-dialog').close();
+    $('inspector').scrollTop = 0;
+    $('inspector').querySelector('select')?.focus({preventScroll:true});
+  }
+
+  function sceneAction(action, el, keyboard) {
+    if (!action.startsWith('scene-')) return false;
+    finishEdit(true);
+    const b = board();
+    const scene = activeScene();
+    switch (action) {
+      case 'scene-mode':
+        change(() => {
+          if (b.scene) b.scene.enabled = !scene;
+          else if (typeof C.createScene === 'function') b.scene = C.createScene(b);
+          selected = null;
+        });
+        $('structure').querySelector('[data-action="scene-mode"]')?.focus();
+        break;
+      case 'scene-add-node': addSceneNode(); break;
+      case 'scene-duplicate-node':
+      case 'scene-backward':
+      case 'scene-forward':
+        arrangeScene(action);
+        break;
+      case 'scene-connect': openSceneConnection(); break;
+      case 'scene-connect-close': $('scene-connect-dialog').close(); break;
+      case 'scene-select': chooseScene(el.dataset.path, keyboard); break;
+      case 'scene-remove': {
+        const picked = sceneItem(el.dataset.path);
+        if (!picked) break;
+        change(() => {
+          const {collection, item} = picked;
+          scene[collection] = scene[collection].filter(other => other !== item);
+          if (collection === 'nodes') scene.edges = scene.edges.filter(edge => edge.from !== item.id && edge.to !== item.id);
+          selected = null;
+        });
+        $('structure').querySelector('[data-action="scene-add-node"]:enabled')?.focus();
+        break;
+      }
+      default: return false;
+    }
+    return true;
+  }
+
+  function arrangementActions(item) {
+    const scene = activeScene();
+    const peers = scene.nodes.filter(node => (node.style === 'frame') === (item.style === 'frame'));
+    const layer = peers.indexOf(item);
+    return `<div class="scene-actions scene-arrangement">
+      <button type="button" data-action="scene-duplicate-node"${scene.nodes.length >= sceneCapacity.nodes ? ' disabled' : ''}>복제</button>
+      <button type="button" data-action="scene-backward"${layer <= 0 ? ' disabled' : ''}>한 겹 뒤로</button>
+      <button type="button" data-action="scene-forward"${layer >= peers.length - 1 ? ' disabled' : ''}>한 겹 앞으로</button>
+    </div><p class="muted">캔버스에서 방향키로 이동합니다. Shift를 누르면 10단위씩 이동합니다.</p>`;
+  }
+
+  function arrangeScene(action) {
+    const picked = sceneItem();
+    if (picked?.collection !== 'nodes') return;
+    const scene = activeScene();
+    const current = scene.nodes.indexOf(picked.item);
+    if (action === 'scene-duplicate-node') {
+      if (scene.nodes.length >= sceneCapacity.nodes) return;
+      change(() => {
+        const node = copy(picked.item);
+        Object.assign(node, {id:uniqueSceneId(scene, 'n'),
+          x:clamp(node.x + 14, 0, scene.width - node.w), y:clamp(node.y + 14, 0, scene.height - node.h)});
+        scene.nodes.push(node);
+        selected = `scene.nodes.${scene.nodes.length - 1}`;
+      });
+      $('inspector').querySelector('[data-scene-number]')?.focus({preventScroll:true});
+      return;
+    }
+    const stride = action === 'scene-backward' ? -1 : 1;
+    const isFrame = picked.item.style === 'frame';
+    let neighbor = current + stride;
+    while (scene.nodes[neighbor] && (scene.nodes[neighbor].style === 'frame') !== isFrame) neighbor += stride;
+    if (!scene.nodes[neighbor]) return;
+    change(() => {
+      [scene.nodes[current], scene.nodes[neighbor]] = [scene.nodes[neighbor], scene.nodes[current]];
+      selected = `scene.nodes.${neighbor}`;
+    });
+    $('inspector').querySelector('[data-scene-number]')?.focus({preventScroll:true});
+  }
+
+  function nudgeScene(event) {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+    const movement = {ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+    const el = event.target.closest('[data-scene-node]');
+    if (!movement || !el) return;
+    const picked = sceneItem(sceneElementPath(el));
+    if (!picked) return;
+    const {item} = picked;
+    const scene = activeScene();
+    const multiplier = event.shiftKey ? 10 : 1;
+    event.preventDefault();
+    change(() => {
+      item.x = clamp(Math.round((item.x + movement[0] * multiplier) * 100) / 100, 0, scene.width - item.w);
+      item.y = clamp(Math.round((item.y + movement[1] * multiplier) * 100) / 100, 0, scene.height - item.h);
+      selected = picked.path;
+    });
+    [...$('canvas-grid').querySelectorAll('[data-scene-node]')].find(node => node.dataset.sceneNode === item.id)?.focus({preventScroll:true});
+  }
+
+
+  function startDrag(e) {
+    if (e.button !== 0 || e.isPrimary === false || drag || editor) return;
+    const free = !!activeScene();
+    const target = free ? e.target.closest('.scene-editable [data-scene-node]') : e.target.closest('[data-draggable="1"]');
+    if (!target || (!free && board().kind !== 'hierarchy')) return;
+    const wrap = target.closest('.paper-wrap');
+    const matrix = wrap.querySelector('svg')?.getScreenCTM();
+    if (!matrix) return;
+    const common = {id:e.pointerId, startX:e.clientX, startY:e.clientY, inverse:matrix.inverse(), moved:false};
+    if (free) {
+      const path = sceneElementPath(target);
+      const picked = sceneItem(path);
+      if (picked) drag = {...common, path, item:picked.item, previousSelection:selected};
+      return;
+    }
+    const node = board().hierarchy.nodes.find(n => n.id === target.dataset.nodeId);
+    if (!node) return;
+    const shown = wrap.dataset.direction;
+    const dir = shown === 'pyramid' ? 'down' : shown;
+    drag = {...common, nodeId:node.id, dir, original:(node.offset?.[dir] || [0,0]).slice(), before:snapshot()};
+    target.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  }
+
+  function moveDrag(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.startX, dy = e.clientY - drag.startY;
+    if (Math.hypot(dx, dy) < 3 && !drag.moved) return;
+    const m = drag.inverse;
+    const deltaX = dx * m.a + dy * m.c;
+    const deltaY = dx * m.b + dy * m.d;
+    if (drag.path) {
+      const scene = activeScene();
+      if (!scene || !scene.nodes.includes(drag.item)) return;
+      if (!drag.moved) {
+        drag.before = snapshot();
+        drag.original = [drag.item.x, drag.item.y];
+        selected = drag.path;
+        const grid = $('canvas-grid');
+        // The grid survives redraws while the SVG elements are replaced.
+        grid.setPointerCapture(e.pointerId);
+        grid.classList.add('scene-dragging');
+        syncSceneSelection();
+        $('inspector').innerHTML = inspector();
+        $('inspector').scrollTop = 0;
+      }
+      const {item} = drag;
+      const round = value => Math.round(value * 100) / 100;
+      item.x = clamp(round(drag.original[0] + deltaX), 0, scene.width - item.w);
+      item.y = clamp(round(drag.original[1] + deltaY), 0, scene.height - item.h);
+      $('inspector').querySelector(`[data-path="${drag.path}.x"]`).value = item.x;
+      $('inspector').querySelector(`[data-path="${drag.path}.y"]`).value = item.y;
+    } else {
+      const n = board().hierarchy.nodes.find(node => node.id === drag.nodeId);
+      if (!n) return;
+      n.offset ||= {right:[0,0], down:[0,0]};
+      n.offset[drag.dir] = [drag.original[0] + deltaX, drag.original[1] + deltaY];
+    }
+    drag.moved = true;
+    renderLive();
+  }
+
+  function endDrag(e, cancel) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const d = drag;
+    drag = null;
+    if (d.path && !d.moved) return;
+    if (d.path) {
+      const grid = $('canvas-grid');
+      grid.classList.remove('scene-dragging');
+      // On pointerup, implicit release preserves the capture target for click dispatch.
+      if (cancel && grid.hasPointerCapture(d.id)) grid.releasePointerCapture(d.id);
+    }
+    if (cancel) {
+      project = d.before;
+      if (d.path) selected = d.previousSelection;
+    } else if (d.moved) remember(d.before);
+    render();
+  }
+
+  function doAction(action, el) { const b=board(); if(action==='switch'){finishEdit(true);project.activeBoardId=el.dataset.id;selected=null;persist();render();} else if(action==='new'||action==='gallery'){finishEdit(true);$('empty-kind-select').value=b.kind;renderGallery();$('template-dialog').showModal();} else if(action==='close-gallery'){$('template-dialog').close();} else if(action==='toggle-theme'){theme=theme==='dark'?'light':'dark';applyTheme();} else if(action==='lock'){lockApp();} else if(action==='tpl-filter'){galleryFilter=el.dataset.filter;renderGallery();} else if(action==='create-empty'){const kind=$('empty-kind-select').value;if(!Object.hasOwn(kinds,kind))return;change(()=>{const n=C.createEmptyBoard(kind,'새 도식');applyProjectStyleToBoard(n);n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;selected=null;});$('template-dialog').close();} else if(action==='tpl-new'||action==='tpl-replace'){const tpl=(C.DIAGRAM_TEMPLATES||[]).find(t=>t.id===el.dataset.tplId);if(!tpl)return;if(action==='tpl-replace'&&!confirm('현재 보드에 예시를 적용할까요?'))return;change(()=>{const n=copy(tpl.board);if(action==='tpl-new'){n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;}else{n.id=b.id;project.boards[project.boards.indexOf(b)]=n;}selected=null;});$('template-dialog').close();} else if(action==='duplicate'){change(()=>{const n=copy(b);n.id=uid('b');n.title+=' 복사';project.boards.push(n);project.activeBoardId=n.id;selected=null;});} else if(action==='delete'){if(project.boards.length===1){alert('보드는 하나 이상 남아 있어야 합니다.');return;}if(confirm('현재 보드를 삭제할까요?'))change(()=>{project.boards=project.boards.filter(x=>x.id!==b.id);project.activeBoardId=project.boards[0].id;selected=null;});} else if(action==='reset'){if(confirm('프로젝트를 초기 상태로 되돌릴까요?'))change(()=>{project=copy(C.INITIAL_PROJECT);selected=null;});} else if(action==='add'){if(el.dataset.template==='edge'&&b.hierarchy.nodes.length<2){alert('연결하려면 노드가 두 개 이상 필요합니다.');return;}change(()=>{const arr=get(b,el.dataset.array);arr.push(template(el.dataset.template));if(el.dataset.template==='column')b.hybrid.rows.forEach(r=>r.cells.push(''));});} else if(['remove','up','down'].includes(action)){const path=el.dataset.path,parts=path.split('.'),i=Number(parts.pop()),arr=get(b,parts.join('.'));if(!Array.isArray(arr))return;const j=action==='up'?i-1:i+1;if(action!=='remove'&&(j<0||j>=arr.length))return;change(()=>{if(action==='remove'){if(parts.join('.')==='hierarchy.nodes'){const id=arr[i].id;b.hierarchy.edges=b.hierarchy.edges.filter(e=>e.from!==id&&e.to!==id);b.hierarchy.nodes.forEach(n=>{if(n.parent===id)n.parent=null;});}arr.splice(i,1);if(parts.join('.')==='hybrid.columns')b.hybrid.rows.forEach(r=>r.cells.splice(i,1));}else{[arr[i],arr[j]]=[arr[j],arr[i]];if(parts.join('.')==='hybrid.columns')b.hybrid.rows.forEach(r=>{[r.cells[i],r.cells[j]]=[r.cells[j],r.cells[i]];});}selected=null;});} else if(action==='a4-preview'){a4Preview=!a4Preview;renderCanvas();} else if(action==='compare'){compare=!compare;renderCanvas();} else if(action==='undo')restore(undo,redo);else if(action==='redo')restore(redo,undo);else if(action==='plus'||action==='minus'||action==='fit'){setZoom(action==='fit'?1:zoom+(action==='plus'?.1:-.1));} else if(action==='open')openOriginal();else if(action==='save')saveProject(false);else if(action==='save-as')saveProject(true);else if(action==='v4'){finishEdit(true);if(screen())jsonDownload(C.exportBoardToV4(board()),'diff.plate_v4호환.json');}else if(action==='draft'){$('draft-kind').value=b.kind;$('draft-palette').value=project.printStyle?.palette || b.palette;$('draft-dialog').showModal();}else if(action==='close-draft')$('draft-dialog').close();else if(action==='draft-new'||action==='draft-replace'){const text=$('draft-text').value;if(!text.trim()){alert('초안 내용을 입력해 주세요.');return;}if(C.hasPrivate(text)||C.hasPrivate($('draft-title').value)){alert('개인정보 형식 후보를 확인해 주세요.');return;}if(action==='draft-replace'&&!confirm('현재 보드에 초안을 덮어쓸까요?'))return;try{change(()=>{const opts={kind:$('draft-kind').value,palette:$('draft-palette').value,title:$('draft-title').value||'새 도식'};if(action==='draft-replace')opts.baseBoard=copy(b);const n=C.parseOutlineToBoard(text,opts);if(action==='draft-new'){applyProjectStyleToBoard(n);n.palette=opts.palette;n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;}else{n.id=b.id;project.boards[project.boards.indexOf(b)]=n;}selected=null;});$('draft-dialog').close();}catch(e){alert('초안을 만들지 못했습니다: '+e.message);}} else if(action==='revision'){if(confirm('현재 그림을 수정 전 기준으로 저장하고 수정본을 시작할까요?'))change(()=>{b.mailBase=copy(b);b.mailBase.mailBase=null;b.mailBase.mailDraft=null;b.mailDraft=null;b.revision=(b.revision||1)+1;});} else if(action==='mail'){const m=C.buildRevisionMail(b);$('mail-subject').value=m.subject;$('mail-body').value=m.body;$('mail-status').textContent='';$('mail-dialog').showModal();}else if(action==='close-mail')$('mail-dialog').close();else if(action==='copy-subject'||action==='copy-body'){const input=$(action==='copy-subject'?'mail-subject':'mail-body');input.select();const done=()=>{$('mail-status').textContent='복사했습니다.';};if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(input.value).then(done,()=>{$('mail-status').textContent='직접 선택해 복사해 주세요.';});else{try{document.execCommand('copy')?done():$('mail-status').textContent='직접 선택해 복사해 주세요.';}catch(_){$('mail-status').textContent='직접 선택해 복사해 주세요.';}}}else if(action==='svg'||action==='png'||action==='print'){finishEdit(true);if(!screen())return;const current=board(),svg=C.renderBoardSVG(current,{editing:false,showChecks:current.showChecks});if(svg.hasAttribute('data-scene-overflow')){status('카드 안전여백이 부족합니다. 인쇄 점검에서 해당 보드를 확인하고 카드 크기 또는 문구를 조정해 주세요.',true);return;}if(action==='svg')download(new Blob([C.serializeSVGForExport(current,svg)],{type:'image/svg+xml;charset=utf-8'}),'diff.plate_도식.svg');else if(action==='png'){status('PNG를 만들고 있습니다.');C.exportBoardPNG(current,svg).then(r=>{download(r.blob,'diff.plate_도식.png');status(`PNG ${r.widthPx} × ${r.heightPx} px 저장 완료`);}).catch(e=>status('PNG 출력 실패: '+e.message,true));}else{$('print-sheet').innerHTML=C.serializeSVGForExport(current,svg).replace(/^<\?xml[^>]*>/,'');window.print();}} }
+  function installSceneEditing() {
+    mount.insertAdjacentHTML('beforeend', sceneConnectionDialog());
+    $('scene-connect-form').addEventListener('submit', addSceneConnection);
+    $('scene-from').addEventListener('change', () => updateSceneDestinations($('scene-to').value));
+
+    const grid = $('canvas-grid');
+    mount.addEventListener('pointerdown', e => {
+      if (editor && activeScene() && e.button === 0 &&
+          e.target.closest('.scene-editable, [data-action^="scene-"]')) e.preventDefault();
+    });
+    grid.addEventListener('keydown', e => {
+      if (!e.target.closest('.scene-editable')) return;
+      nudgeScene(e);
+      if (e.isComposing || !['Enter', ' '].includes(e.key)) return;
+      const path = sceneElementPath(e.target);
+      if (!path) return;
+      e.preventDefault();
+      chooseScene(path, true);
+    });
+    grid.addEventListener('pointerdown', e => {
+      if (e.button === 0 && e.isPrimary && e.target.closest('.scene-editable') &&
+          document.activeElement?.matches('.side [data-path^="scene."]')) {
+        scenePointer = {id:e.pointerId, redraw:false};
+      }
+      startDrag(e);
+    });
+    function endCanvasPointer(e, cancel) {
+      if (scenePointer?.id === e.pointerId) {
+        // Keep the SVG target alive until the click after an inspector field loses focus.
+        if (scenePointer.redraw && !drag?.moved) setTimeout(() => { if (!drag?.moved) renderCanvas(); }, 0);
+        scenePointer = null;
+      }
+      endDrag(e, cancel);
+    }
+    window.addEventListener('pointermove', moveDrag);
+    window.addEventListener('pointerup', e => endCanvasPointer(e, false));
+    window.addEventListener('pointercancel', e => endCanvasPointer(e, true));
+  }
+
   let unlocked = false, appBooted = false;
   const gate = document.createElement('div');
   gate.id = 'auth-gate';
@@ -215,13 +925,145 @@
   const authForm = $('authForm'), passcodeInput = $('passcodeInput'), passcodeToggle = $('passcodeToggle');
   const eyeShow = $('eyeShow'), eyeHide = $('eyeHide'), authStatus = $('authStatus'), authPanel = gate.querySelector('.auth-panel');
   function setAuthStatus(msg, isError) { authStatus.textContent = msg; if (isError) authStatus.setAttribute('data-error', '1'); else authStatus.removeAttribute('data-error'); }
+  const defaultMaxPrintHeight = 250;
+  const styleKeys = ['palette', 'face', 'mm', 'dpi', 'cardPadding', 'cardLeading'];
+
+  function applyProjectStyleToBoard(item) {
+    if (!project.printStyle) return;
+    for (const key of styleKeys) item[key] = project.printStyle[key];
+  }
+
+  function projectStyleDialog() {
+    const paletteOptions = Object.fromEntries(Object.entries(C.PALETTES).map(([key, item]) => [key, item.label]));
+    const faceOptions = Object.fromEntries(Object.entries(C.FACES).map(([key, item]) => [key, item.label]));
+    return `<dialog id="project-style-dialog" class="dialog project-style-dialog" aria-labelledby="project-style-title">
+      <form id="project-style-form">
+        <header class="project-style-head">
+          <div><h2 id="project-style-title">프로젝트 스타일과 인쇄 점검</h2>
+          <p>공통 규격을 적용하고 실제 삽입 폭에서 모든 보드를 점검합니다.</p></div>
+          <button type="button" data-project-action="close">닫기</button>
+        </header>
+        <div class="project-style-fields">
+          <label>공통 팔레트<select name="palette">${options(paletteOptions, '')}</select></label>
+          <label>공통 글꼴<select name="face">${options(faceOptions, '')}</select></label>
+          <label>삽입 폭 (mm)<input type="number" name="mm" min="60" max="350" required></label>
+          <label>PNG 해상도<select name="dpi">${options({150:'150 ppi',300:'300 ppi',600:'600 ppi'}, '')}</select></label>
+          <label>카드 안전여백<select name="cardPadding"><option value="balanced">기본</option><option value="generous">넓게</option></select></label>
+          <label>카드 행간<select name="cardLeading"><option value="tight">촘촘하게</option><option value="regular">여유 있게</option></select></label>
+          <label>본문에 쓸 수 있는 높이 (mm)<input type="number" name="maxHeightMm" min="60" max="500" required></label>
+        </div>
+        <div class="project-style-buttons">
+          <button type="button" data-project-action="preview">이 규격으로 점검</button>
+          <button type="submit" class="primary">모든 보드에 공통 규격 적용</button>
+        </div>
+        <p class="project-style-status muted" role="status"></p>
+        <div class="project-style-results" aria-label="장표별 인쇄 점검"></div>
+      </form>
+    </dialog>`;
+  }
+
+  function projectPrintValues() {
+    const form = $('project-style-form');
+    const vals = new FormData(form);
+    return {
+      palette: vals.get('palette'), face: vals.get('face'), mm: Number(vals.get('mm')),
+      dpi: Number(vals.get('dpi')), cardPadding: vals.get('cardPadding'), cardLeading: vals.get('cardLeading'), maxHeightMm: Number(vals.get('maxHeightMm'))
+    };
+  }
+
+  function refreshProjectPrintReport(theme, preview) {
+    const rootDialog = $('project-style-dialog');
+    const measure = project.boards.map(item => {
+      const candidate = preview ? { ...item, ...Object.fromEntries(styleKeys.map(key => [key, theme[key]])) } : item;
+      const svg = C.renderBoardSVG(candidate, { asString: true, forExport: true, includeNotices: false });
+      const metrics = C.analyzePrintMetrics(candidate, svg);
+      const issues = metrics.warnings.slice();
+      if (metrics.heightMm > theme.maxHeightMm + .05) issues.push('본문 높이 초과');
+      return {item, metrics, issues};
+    });
+    const issueCount = measure.filter(row => row.issues.length).length;
+    rootDialog.querySelector('[role="status"]').textContent =
+      `${preview ? '입력 규격 미리보기' : '현재 보드 규격'} · ${measure.length}장 중 ${issueCount}장 확인 필요`;
+    rootDialog.querySelector('.project-style-results').innerHTML = `<table><thead><tr>
+      <th scope="col">보드</th><th scope="col">폭 × 높이 (mm)</th><th scope="col">최소 글자</th><th scope="col">판정</th>
+      </tr></thead><tbody>${measure.map(({item, metrics, issues}) => `<tr>
+      <th scope="row"><button type="button" data-project-action="jump" data-id="${esc(item.id)}">${esc(item.title)}</button></th>
+      <td>${metrics.widthMm.toFixed(1)} × ${metrics.heightMm.toFixed(1)}</td><td>${metrics.minFontPt.toFixed(1)} pt</td>
+      <td class="${issues.length ? 'project-print-issue' : 'project-print-pass'}">${issues.length ? issues.map(esc).join('<br>') : '통과'}</td>
+      </tr>`).join('')}</tbody></table>`;
+  }
+
+  function openProjectStyle() {
+    finishEdit(true);
+    const form = $('project-style-form');
+    const theme = { cardPadding:'balanced', cardLeading:'tight',
+      ...board(), maxHeightMm: defaultMaxPrintHeight, ...project.printStyle };
+    for (const key of [...styleKeys, 'maxHeightMm']) form.elements.namedItem(key).value = theme[key];
+    refreshProjectPrintReport(theme, false);
+    $('project-style-dialog').showModal();
+  }
+
+  function installProjectStyle() {
+    const form = $('project-style-form');
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      if (!form.reportValidity()) return;
+      const theme = projectPrintValues();
+      change(() => {
+        project.printStyle = theme;
+        project.boards.forEach(applyProjectStyleToBoard);
+      });
+      refreshProjectPrintReport(theme, false);
+    });
+    mount.addEventListener('click', e => {
+      const button = e.target.closest('[data-project-action]');
+      if (!button) return;
+      const action = button.dataset.projectAction;
+      if (action === 'open') openProjectStyle();
+      else if (action === 'close') $('project-style-dialog').close();
+      else if (action === 'preview' && form.reportValidity()) refreshProjectPrintReport(projectPrintValues(), true);
+      else if (action === 'jump') {
+        $('project-style-dialog').close();
+        doAction('switch', button);
+        [...$('tabs').querySelectorAll('[role="tab"]')].find(tab => tab.dataset.id === button.dataset.id)?.focus();
+      }
+    });
+  }
+
   function bootWorkbench() {
     if (appBooted) return;
     appBooted = true;
     shell();
+    mount.insertAdjacentHTML('beforeend', projectStyleDialog());
+    installProjectStyle();
     document.body.appendChild($('print-sheet'));
-    mount.addEventListener('click',e=>{const button=e.target.closest('[data-action]');if(button){doAction(button.dataset.action,button);return;}const hit=e.target.closest('[data-hit="1"]');if(hit&&!drag)selectHit(hit);});
-    mount.addEventListener('dblclick',e=>{const hit=e.target.closest('[data-hit="1"]');if(hit){e.preventDefault();beginEdit(hit);}});
+    installSceneEditing();
+    mount.addEventListener('focusout', e => {
+      if (e.target.matches('[data-scene-number]') && e.target.isConnected) sceneValueChange(e.target);
+    });
+    mount.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.isComposing || !e.target.matches('[data-scene-number]')) return;
+      e.preventDefault();
+      sceneValueChange(e.target);
+    });
+    mount.addEventListener('click', e => {
+      const button = e.target.closest('[data-action]');
+      if (button) {
+        if (!sceneAction(button.dataset.action, button, e.detail === 0)) doAction(button.dataset.action, button);
+        return;
+      }
+      if (drag) return;
+      const hit = e.target.closest('[data-hit][data-path]');
+      if (e.target.closest('.scene-editable')) {
+        const path = sceneElementPath(e.target);
+        finishEdit(true);
+        chooseScene(path);
+      } else if (hit) selectHit(hit);
+    });
+    mount.addEventListener('dblclick', e => {
+      const hit = e.target.closest('[data-hit][data-path]');
+      if (hit) { e.preventDefault(); beginEdit(hit); }
+    });
     mount.addEventListener('change',e=>{const el=e.target;if(el.id==='gray'){grayscale=el.checked;renderCanvas();}else if(el.id==='mm-preset'){if(el.value!=='custom')change(()=>board().mm=Number(el.value));}else if(el.dataset.path)valueChange(el);});
     $('file').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(file)await loadFile(file,null);});
     let dragDepth=0;
@@ -232,7 +1074,6 @@
     window.addEventListener('dragleave',e=>{if(!hasFiles(e))return;dragDepth=Math.max(0,dragDepth-1);if(!dragDepth)hideDrop();});
     window.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();hideDrop();const files=Array.from(e.dataTransfer.files);if(files.length!==1||!files[0].name.toLowerCase().endsWith('.json')){status('JSON 파일 하나를 놓아 주세요.',true);return;}loadFile(files[0],null);});
     window.addEventListener('blur',hideDrop);
-    $('canvas-grid').addEventListener('pointerdown',startDrag);window.addEventListener('pointermove',moveDrag);window.addEventListener('pointerup',e=>endDrag(e,false));window.addEventListener('pointercancel',e=>endDrag(e,true));
     const area=$('canvas-area');
     area.addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey)return;e.preventDefault();if(gestureActive)return;const delta=e.deltaMode===1?e.deltaY*16:e.deltaY;const clampedDelta=Math.max(-60,Math.min(60,delta));const factor=Math.exp(-clampedDelta*(Math.abs(delta)<50?0.008:0.004));setZoom(zoom*factor,e.clientX,e.clientY);},{passive:false});
     area.addEventListener('gesturestart',e=>{e.preventDefault();gestureActive=true;gestureStartZoom=zoom;},{passive:false});
@@ -242,7 +1083,7 @@
     area.addEventListener('touchmove',e=>{if(e.touches.length!==2||!pinch)return;e.preventDefault();const [a,b]=e.touches;const d=Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY);if(d>0)setZoom(pinch.startZoom*(d/pinch.d0),(a.clientX+b.clientX)/2,(a.clientY+b.clientY)/2);},{passive:false});
     area.addEventListener('touchend',e=>{if(e.touches.length<2)pinch=null;});
     area.addEventListener('touchcancel',()=>{pinch=null;});
-    document.addEventListener('keydown',e=>{if(!unlocked||e.isComposing)return;const cmd=e.metaKey||e.ctrlKey;if(cmd&&e.key.toLowerCase()==='s'){e.preventDefault();finishEdit(true);doAction('save');return;}if(editor)return;const inInput=typeof e.target?.matches==='function'&&e.target.matches('input,textarea,select');if(cmd&&!inInput){if(e.key==='='||e.key==='+'){e.preventDefault();setZoom(zoom+0.1);return;}if(e.key==='-'){e.preventDefault();setZoom(zoom-0.1);return;}if(e.key==='0'){e.preventDefault();setZoom(1);return;}}if(cmd&&e.key.toLowerCase()==='z'&&!inInput){e.preventDefault();restore(e.shiftKey?redo:undo,e.shiftKey?undo:redo);}if(e.key==='Escape'&&drag)endDrag({pointerId:drag.id},true);});
+    document.addEventListener('keydown',e=>{if(!unlocked||e.isComposing)return;const cmd=e.metaKey||e.ctrlKey;if(cmd&&e.key.toLowerCase()==='s'){e.preventDefault();if(e.target.matches?.('.side [data-path^="scene."]'))e.target.blur();finishEdit(true);doAction('save');return;}if(editor)return;const inInput=typeof e.target?.matches==='function'&&e.target.matches('input,textarea,select');if(cmd&&!inInput){if(e.key==='='||e.key==='+'){e.preventDefault();setZoom(zoom+0.1);return;}if(e.key==='-'){e.preventDefault();setZoom(zoom-0.1);return;}if(e.key==='0'){e.preventDefault();setZoom(1);return;}}if(cmd&&e.key.toLowerCase()==='z'&&!inInput){e.preventDefault();restore(e.shiftKey?redo:undo,e.shiftKey?undo:redo);}if(e.key==='Escape'&&drag)endDrag({pointerId:drag.id},true);});
   }
   function unlockApp() {
     unlocked = true;

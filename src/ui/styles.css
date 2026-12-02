@@ -58,3 +58,142 @@ body[data-theme="dark"] select,body[data-theme="dark"] option{background:#131922
 .auth-submit:hover{background:#1348b5;border-color:#1348b5;transform:translateY(-1px)}
 @media(max-width:480px){.auth-shell{padding:16px}}
 @media(prefers-reduced-motion:reduce){.auth-field input,.auth-submit{transition:none}.auth-submit:hover{transform:none}}
+
+.scene-mode,
+.scene-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scene-mode {
+  padding: 7px 8px;
+  border: 1px solid var(--plate-line);
+  border-radius: 8px;
+  background: var(--plate-bg);
+  color: var(--plate-ink);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.scene-actions > button { flex: 1; }
+.scene-arrangement { margin-top: 10px; }
+
+.scene-index ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scene-index button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 8px;
+  text-align: left;
+}
+
+.scene-index-name,
+.scene-index small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scene-index small { color: var(--plate-muted); }
+
+.scene-inspector h3:first-child { margin-top: 0; }
+
+.scene-inspector .field-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 7px;
+  row-gap: 0;
+}
+
+input[data-scene-number] { font-variant-numeric: tabular-nums; }
+
+.scene-inspector textarea,
+.scene-inspector select {
+  display: block;
+  margin-top: 3px;
+}
+
+.scene-inspector .scene-delete {
+  max-width: 100%;
+  margin-top: 9px;
+  color: var(--plate-warn);
+  white-space: normal;
+}
+
+.scene-error {
+  margin: 3px 0 5px;
+  color: var(--plate-warn);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.scene-inspector [aria-invalid="true"] { border-color: var(--plate-warn); }
+
+.scene-connect-dialog { width: min(410px, calc(100% - 24px)); }
+.scene-connect-dialog select { display: block; margin-top: 4px; margin-bottom: 10px; }
+
+.scene-editable [data-scene-node],
+.scene-editable [data-scene-node] [data-hit] {
+  cursor: grab;
+  touch-action: none;
+}
+
+.scene-editable [data-scene-edge] { cursor: pointer; }
+.scene-editable [data-scene-edge] [data-hit] { cursor: text; }
+
+.scene-dragging,
+.scene-dragging [data-scene-node],
+.scene-dragging [data-scene-node] [data-hit] {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.scene-editable [data-scene-node].scene-selected {
+  outline: 2px dashed #3582aa;
+  outline-offset: 3px;
+}
+
+.scene-editable [data-scene-edge].scene-selected {
+  filter: drop-shadow(0 0 2px #3582aa);
+}
+
+.scene-editable :is([data-scene-node], [data-scene-edge]):focus-visible {
+  outline: 3px solid #3582aa;
+  outline-offset: 3px;
+}
+
+@media (max-width: 520px) {
+  #structure:has(.scene-structure),
+  #structure:has(.scene-structure) ~ #inspector {
+    width: 100%;
+    max-height: none;
+  }
+}
+
+.project-style-dialog { width:min(940px, calc(100vw - 32px)); max-height:calc(100dvh - 36px); padding:0; }
+#project-style-form { padding:18px 20px; }
+.project-style-head { display:flex;justify-content:space-between;align-items:start;gap:12px; }
+.project-style-head h2 { margin:0;font-size:1.3rem; }
+.project-style-head p { margin:5px 0 16px;color:var(--plate-muted); }
+.project-style-fields { display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px; }
+.project-style-fields label { display:flex;flex-direction:column;gap:4px; }
+.project-style-fields select,.project-style-fields input { width:100%;min-height:36px; }
+.project-style-buttons { display:flex;justify-content:flex-end;flex-wrap:wrap;gap:7px;margin:13px 0; }
+.project-style-status { margin:12px 0 6px;font-weight:650; }
+.project-style-results { overflow:auto;max-height:48dvh;border:1px solid var(--plate-line); }
+.project-style-results table { width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;text-align:left; }
+.project-style-results th,.project-style-results td { padding:8px;vertical-align:top;border-bottom:1px solid var(--plate-line); }
+.project-style-results thead th { position:sticky;top:0;background:var(--plate-pale);white-space:nowrap; }
+.project-style-results tbody th button { text-align:left;line-height:1.35;white-space:normal; }
+.project-style-results td:nth-child(2),.project-style-results td:nth-child(3) { white-space:nowrap; }
+.project-print-issue { color:var(--plate-warn); }
+.project-print-pass { color:var(--plate-active-ink); }
