@@ -150,10 +150,20 @@
   const sceneTextLimits = {title:500, body:5000, number:12, label:160};
   const sceneCapacity = {nodes:180, edges:350};
   const sceneEdgeStyles = {solid:'굵은 화살표', dashed:'파선 화살표', both:'양방향 화살표', line:'화살표 없는 선'};
+  const sceneGraphicKinds = {text:'글상자', rect:'사각형', ellipse:'타원', line:'독립 선'};
+  const sceneAlignments = {left:'왼쪽', center:'가운데', right:'오른쪽'};
+  const graphicFontWeights = [400, 500, 600, 700, 800];
+  const lineEndpoints = {start:[0, .5], end:[1, .5]};
+  const graphicNumberBounds = {
+    'graphic.strokeWidth':[0, 20], 'graphic.radius':[0, 80], 'graphic.lineHeight':[10, 100],
+    'graphic.baseline':[0, 100], 'graphic.head':[0, 40],
+    'graphic.start.0':[0, 1], 'graphic.start.1':[0, 1], 'graphic.end.0':[0, 1], 'graphic.end.1':[0, 1]
+  };
+  const edgeNumberBounds = {weight:[.25, 16], head:[0, 40], gap:[0, 40]};
   const sceneMode = b => b.scene?.enabled !== false &&
     Array.isArray(b.scene?.nodes) && Array.isArray(b.scene?.edges);
   const activeScene = () => sceneMode(board()) ? board().scene : null;
-  const scenePath = path => /^scene\.(nodes|edges)\.(\d+)(?:\.([a-zA-Z]+))?$/.exec(path || '');
+  const scenePath = path => /^scene\.(nodes|edges)\.(\d+)(?:\.([a-zA-Z]+|graphic\.[a-zA-Z]+(?:\.[01])?))?$/.exec(path || '');
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   let scenePointer = null;
 
@@ -166,7 +176,9 @@
   }
 
   function sceneName(item, collection) {
-    if (collection === 'nodes') return item.title?.trim().split(/\r?\n/, 1)[0].trim() || item.id;
+    if (collection === 'nodes') {
+      return item.title?.trim().split(/\r?\n/, 1)[0].trim() || sceneGraphicKinds[item.graphic?.kind] || item.id;
+    }
     const scene = activeScene();
     const name = id => sceneName(scene.nodes.find(n => n.id === id) || {id}, 'nodes');
     return `${name(item.from)} → ${name(item.to)}`;
@@ -179,7 +191,9 @@
       const edgeY = scene.edges.flatMap(e => [...(e.via || []), ...(e.labelAt ? [e.labelAt] : [])]).map(p => p[1]);
       return [Math.min(1800, Math.max(80, ...nodeY, ...edgeY)), 1800];
     }
-    const {item, key} = sceneItem(path);
+    const {collection, item, key} = sceneItem(path);
+    if (collection === 'edges') return edgeNumberBounds[key];
+    if (key.startsWith('graphic.')) return graphicNumberBounds[key];
     return {
       x:[0, scene.width - item.w],
       y:[0, scene.height - item.h],
@@ -190,10 +204,18 @@
     }[key];
   }
 
-  function sceneNumber(path, label, fallback) {
+  function sceneNumber(path, label, fallback, {optional = false, placeholder = ''} = {}) {
     const [min, max] = sceneNumberBounds(path);
+    const value = get(board(), path) ?? fallback;
     return `<label>${esc(label)}<input type="number" step="any" min="${min}" max="${max}"
-      data-scene-number data-path="${esc(path)}" value="${esc(get(board(), path) ?? fallback)}"></label>`;
+      data-scene-number${optional ? ' data-scene-optional' : ''} data-path="${esc(path)}"
+      value="${esc(value)}"${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}></label>`;
+  }
+
+  function sceneColor(path, label, fallback = '') {
+    return `<label>${esc(label)}<input class="scene-color" type="text" data-scene-color data-path="${esc(path)}"
+      value="${esc(get(board(), path))}" placeholder="${esc(fallback || '팔레트 기본값')}"
+      autocomplete="off" spellcheck="false" aria-describedby="scene-color-help"></label>`;
   }
 
   function sceneText(path, label, rows) {
@@ -224,6 +246,47 @@
       <button type="button" data-action="scene-mode">${label}</button></div>`;
   }
 
+  let editorialFontsState;
+  const usesEditorialFonts = b => b.face === 'freesentation' && sceneMode(b) &&
+    b.scene.nodes.some(node => node.graphic?.kind === 'text');
+
+  function editorialExportMessage(b) {
+    if (!usesEditorialFonts(b)) return '';
+    if (editorialFontsState === 'loading') return '프리젠테이션 글꼴을 불러오는 중입니다.';
+    if (editorialFontsState === 'failed') return '프리젠테이션 글꼴을 불러오지 못했습니다. 페이지를 다시 열어 주세요.';
+    return '';
+  }
+
+  function syncEditorialExportControls() {
+    const message = editorialExportMessage(board());
+    mount.querySelectorAll('[data-action="svg"], [data-action="png"], [data-action="print"]').forEach(button => {
+      button.disabled = Boolean(message);
+      button.title = message;
+    });
+    const note = $('editorial-export-note');
+    note.textContent = message;
+    note.hidden = !message;
+  }
+
+  function loadEditorialFonts() {
+    if (editorialFontsState || typeof C.loadEditorialFonts !== 'function') return;
+    editorialFontsState = 'loading';
+    const settle = state => {
+      editorialFontsState = state;
+      if (!unlocked) return;
+      if (state === 'ready' && usesEditorialFonts(board())) {
+        if (scenePointer) scenePointer.redraw = true;
+        else {
+          renderCanvas();
+          return;
+        }
+      }
+      syncEditorialExportControls();
+    };
+    Promise.resolve().then(() => C.loadEditorialFonts(graphicFontWeights))
+      .then(() => settle('ready'), () => settle('failed'));
+  }
+
   function sceneIndex(collection, title, empty) {
     const items = activeScene()[collection];
     const selectedPath = sceneItem()?.path;
@@ -237,11 +300,17 @@
   }
 
   function sceneStructure(s) {
+    const full = s.nodes.length >= sceneCapacity.nodes;
+    const canAddNode = !full && typeof C.createSceneNode === 'function';
     return `<div class="section scene-structure">
       <div class="scene-actions">
-        <button type="button" class="primary" data-action="scene-add-node"${s.nodes.length >= sceneCapacity.nodes || typeof C.createSceneNode !== 'function' ? ' disabled' : ''}>＋ 노드</button>
+        <button type="button" class="primary" data-action="scene-add-node"${canAddNode ? '' : ' disabled'}>＋ 노드</button>
         <button type="button" data-action="scene-connect"${s.nodes.length < 2 || s.edges.length >= sceneCapacity.edges ? ' disabled' : ''}>＋ 연결선</button>
       </div>
+      ${typeof C.createGraphic === 'function' ? `<div class="scene-graphic-tools">
+        <select id="scene-graphic-kind" aria-label="추가할 그래픽 종류"${canAddNode ? '' : ' disabled'}>${options(sceneGraphicKinds)}</select>
+        <button type="button" data-action="scene-add-graphic"${canAddNode ? '' : ' disabled'}>＋ 그래픽</button>
+      </div>` : ''}
       ${sceneNumber('scene.height', '캔버스 높이 (SVG 단위)')}
       ${sceneIndex('nodes', '노드', '노드를 추가하세요.')}
       ${sceneIndex('edges', '연결선', s.nodes.length < 2 ? '노드 두 개를 추가하면 연결할 수 있습니다.' : '노드 사이에 연결선을 추가하세요.')}
@@ -269,6 +338,46 @@
     return `<label>아이콘<select data-path="${esc(path)}">${options(first, current || '')}${groups}</select></label>`;
   }
 
+  function sceneGraphicFields(path, item) {
+    const {kind} = item.graphic;
+    const defaults = C.createGraphic?.(kind) || {};
+    const p = key => path + '.graphic.' + key;
+    const numeric = (key, label) => sceneNumber(p(key), label, undefined, {
+      optional:true, placeholder:defaults[key] ?? '기본값'
+    });
+    const color = (key, label, fallback) => sceneColor(p(key), label, defaults[key] ?? fallback);
+    const text = kind === 'text';
+    const line = kind === 'line';
+    return `${sceneText(path + '.title', text ? '글상자 문구' : '목록 이름', text ? 3 : 1)}
+      ${text ? `<h3>글자 설정</h3>
+        <div class="field-grid">
+          ${sceneNumber(path + '.titleSize','글자 크기',18)}
+          ${select(p('fontWeight'),'글자 굵기',Object.fromEntries(graphicFontWeights.map(weight => [weight,weight])),defaults.fontWeight ?? 400)}
+          ${numeric('lineHeight','줄 간격')}${numeric('baseline','첫 줄 기준선')}
+          ${select(path + '.align','정렬',sceneAlignments,'left')}
+        </div>
+        <p class="muted">첫 줄 기준선은 글상자 위쪽에서 잰 거리입니다.</p>
+        <p id="scene-text-overflow" class="scene-error" role="status" hidden></p>` : ''}
+      ${line ? `<h3>선의 시작점과 끝점</h3>
+        <div class="field-grid">
+          ${sceneNumber(p('start.0'),'시작 X',lineEndpoints.start[0])}
+          ${sceneNumber(p('start.1'),'시작 Y',lineEndpoints.start[1])}
+          ${sceneNumber(p('end.0'),'끝 X',lineEndpoints.end[0])}
+          ${sceneNumber(p('end.1'),'끝 Y',lineEndpoints.end[1])}
+        </div>
+        <p class="muted">각 축의 0은 왼쪽·위, 1은 오른쪽·아래입니다.</p>` : ''}
+      <h3>${line ? '선 모양' : '채우기와 테두리'}</h3>
+      <div class="field-grid">
+        ${line ? '' : color('fill', text ? '글자 채우기' : '채우기', text ? '#162F36' : 'none')}
+        ${color('stroke', line ? '선 색상' : '테두리 색상', line ? '#176255' : 'none')}
+        ${numeric('strokeWidth',line ? '선 굵기' : '테두리 굵기')}
+        ${kind === 'rect' ? numeric('radius','모서리 반경') : ''}
+        ${line ? numeric('head','화살촉 크기') : ''}
+      </div>
+      <p id="scene-color-help" class="muted">#RRGGBB를 입력하세요. 색상 없음은 none, 기본값은 빈칸입니다.${line ? ' 화살촉은 0으로 없앱니다.' : ''}</p>
+      <p id="scene-color-error" class="scene-error" role="alert" hidden></p>`;
+  }
+
   function sceneInspector() {
     const picked = sceneItem();
     if (!picked) return '<p class="muted">캔버스나 왼쪽 목록에서 노드 또는 연결선을 선택하세요.</p>';
@@ -277,30 +386,41 @@
     const geometry = (key, label, fallback) => sceneNumber(p(key), label, fallback);
     const remove = label => `<button type="button" class="scene-delete" data-action="scene-remove" data-path="${path}">${label}</button>`;
     if (collection === 'nodes') {
-      return `<div class="scene-inspector"><h3>위치와 크기 (SVG 단위)</h3>
+      const graphicName = sceneGraphicKinds[item.graphic?.kind];
+      return `<div class="scene-inspector"><h3>${graphicName ? graphicName + ' 위치와 크기' : '위치와 크기'} (SVG 단위)</h3>
         <div class="field-grid">
           ${geometry('x','X 위치')}${geometry('y','Y 위치')}${geometry('w','너비')}${geometry('h','높이')}
         </div>
+        ${graphicName ? sceneGraphicFields(path, item) : `
         ${sceneText(p('title'), '제목', 2)}${sceneText(p('body'), '본문', 4)}
         <div class="field-grid">
           ${geometry('titleSize','제목 크기',18)}${geometry('bodySize','본문 크기',16)}
           ${select(p('style'),'모양',sceneStyles,'card')}${select(p('tone'),'색상',sceneTones,'blue')}
-          ${select(p('align'),'정렬',{left:'왼쪽', center:'가운데', right:'오른쪽'},'left')}
+          ${select(p('align'),'정렬',sceneAlignments,'left')}
           ${select(p('mark'),'표식 위치',{inline:'제목 앞', watermark:'배경', both:'제목 앞과 배경'},'inline')}
         </div>
         ${sceneString(p('number'),'단계 번호 또는 수치')}
-        ${sceneIconField(p('icon'), item.icon)}
+        ${sceneIconField(p('icon'), item.icon)}`}
         ${arrangementActions(item)}
-        ${remove('노드와 해당 연결선 삭제')}
+        ${remove(graphicName ? '그래픽과 해당 연결선 삭제' : '노드와 해당 연결선 삭제')}
       </div>`;
     }
     const nodes = sceneNodeOptions();
+    const edgeNumber = (key, label) => sceneNumber(p(key), label, undefined, {optional:true, placeholder:'기본값'});
     return `<div class="scene-inspector"><h3>연결 위치</h3>
       ${select(p('from'),'시작 노드',nodes)}${select(p('to'),'끝 노드',nodes)}
       <div class="field-grid">
         ${select(p('fromPort'),'시작 포트',scenePorts,'auto')}${select(p('toPort'),'끝 포트',scenePorts,'auto')}
-        ${select(p('style'),'선 모양',sceneEdgeStyles,'solid')}${select(p('tone'),'색상',sceneTones,'blue')}
       </div>
+      <h3>연결선 모양</h3>
+      <div class="field-grid">
+        ${select(p('style'),'선 모양',sceneEdgeStyles,'solid')}${select(p('tone'),'팔레트 색상',sceneTones,'blue')}
+        ${edgeNumber('weight','선 굵기')}${edgeNumber('head','화살촉 크기')}
+        ${edgeNumber('gap','노드와 간격')}${select(p('halo'),'흰색 외곽선',{'':'기본값',true:'표시',false:'숨김'},'')}
+      </div>
+      ${sceneColor(p('color'),'사용자 지정 색상')}
+      <p id="scene-color-help" class="muted">색상은 #RRGGBB로 입력하세요. 비워 두면 기본값을 사용합니다. 화살촉은 0으로 없앱니다.</p>
+      <p id="scene-color-error" class="scene-error" role="alert" hidden></p>
       ${scenePoints(p('via'),'경유점 (최대 12개)',true)}
       ${sceneString(p('label'),'연결선 문구')}
       ${scenePoints(p('labelAt'),'문구 위치 (비우면 자동)',false)}
@@ -362,7 +482,8 @@
       </div><label>HWPX 삽입 폭<select id="mm-preset">${options({'75':'75 mm · 표 안/미니','90':'90 mm · 반폭/2단','120':'120 mm · 중폭','160':'160 mm · A4 전폭','170':'170 mm · 넓은 전폭','custom':'직접 입력'},[75,90,120,160,170].includes(b.mm)?b.mm:'custom')}</select></label>${field('mm','폭 직접 입력 (60–350 mm)','number')}${select('dpi','해상도',{'150':'150 ppi','300':'300 ppi','600':'600 ppi'})}<label><input type="checkbox" data-path="scaleMode" ${b.scaleMode==='compact'?'checked':''}> 축소 고가독성 (75~120mm 최적화)</label><label><input type="checkbox" data-path="showChecks" ${b.showChecks?'checked':''}> [확인필요] 표시</label><label><input type="checkbox" id="gray" ${grayscale?'checked':''}> 흑백 미리보기</label></div>
     <div class="section"><h2>납품</h2>
       <div class="row"><button data-action="svg">SVG 출력</button><button data-action="png" class="primary">PNG 출력</button></div>
-      <p class="muted">SVG는 설치된 글꼴을 사용합니다. PNG는 설정한 해상도로 저장합니다.</p>
+      <p id="editorial-export-note" class="muted" role="status" hidden></p>
+      <p class="muted">${usesEditorialFonts(b) ? 'SVG에 글상자용 프리젠테이션이 포함됩니다.' : 'SVG는 설치된 글꼴을 사용합니다.'} PNG는 설정한 해상도로 저장합니다.</p>
       <button data-action="v4"${free ? ' disabled aria-describedby="v4-format-note"' : ''}>도식공방 v4 내보내기</button>
       ${free ? '<p id="v4-format-note" class="muted">자유 배치는 프로젝트 저장을 사용하세요. 템플릿 보기에서 v4로 내보낼 수 있습니다.</p>' : ''}
     </div>`;
@@ -428,7 +549,23 @@
     const panel = $('inspector');
     panel.innerHTML = inspector();
     panel.scrollTop = 0;
+    syncEditorialExportControls();
+    updateSceneTextOverflow();
     if (focusInspector) panel.querySelector('[data-path]')?.focus();
+  }
+
+  function updateSceneTextOverflow(svg = $('canvas-grid').querySelector('.scene-editable svg')) {
+    const note = $('scene-text-overflow');
+    if (!note) return;
+    const layout = svg?.hasAttribute('data-scene-overflow')
+      ? C.measureSceneLayout?.(board())?.overflow.find(item => item.path === sceneItem()?.path)
+      : null;
+    const message = layout?.widthOverflow && layout.heightOverflow
+      ? '문구가 너비와 높이를 벗어났습니다.'
+      : layout?.widthOverflow ? '문구가 너비를 벗어났습니다.'
+      : layout?.heightOverflow ? '문구가 높이를 벗어났습니다.' : '';
+    note.textContent = message;
+    note.hidden = !message;
   }
 
   function renderCanvas() {
@@ -470,7 +607,11 @@
       } else col.appendChild(wrap);
       grid.appendChild(col);
     }
-    if (free) syncSceneSelection();
+    if (free) {
+      syncSceneSelection();
+      updateSceneTextOverflow();
+    }
+    syncEditorialExportControls();
     $('canvas-help').textContent = free ? '클릭하여 선택 · 노드를 끌어 이동 · 핀치/⌘스크롤 확대·축소' : '두 번 눌러 편집 · 핀치/⌘스크롤 확대·축소';
     try {
       const m = C.analyzePrintMetrics(b, grid.querySelector('svg'));
@@ -576,15 +717,38 @@
     if (!scene) return;
     const path = el.dataset.path;
     const picked = sceneItem(path);
-    const owner = picked?.item || scene;
-    const key = picked?.key || 'height';
+    const [scope, graphicKey, axis] = picked?.key?.split('.') || [];
+    const graphic = scope === 'graphic';
+    const owner = graphic ? picked.item.graphic : picked?.item || scene;
+    if (!owner) return;
+    const key = graphic ? graphicKey : scope || 'height';
+    const current = axis === undefined ? owner[key] : (owner[key] ?? lineEndpoints[key])[axis];
     if (key === 'icon' && el.value && !Object.hasOwn(C.ICONS || {}, el.value)) return;
     let value = el.value;
     if (el.hasAttribute('data-scene-number')) {
       const [min, max] = sceneNumberBounds(path);
-      value = el.value === '' || !Number.isFinite(el.valueAsNumber) ? owner[key] : clamp(el.valueAsNumber, min, max);
-      value ??= key === 'titleSize' ? 18 : 16;
-      el.value = String(value);
+      if (Number.isFinite(el.valueAsNumber)) value = clamp(el.valueAsNumber, min, max);
+      else if (!el.validity.badInput && el.value === '' && el.hasAttribute('data-scene-optional')) value = undefined;
+      else value = current ?? (key === 'titleSize' ? 18 : 16);
+      el.value = value ?? '';
+    } else if (el.hasAttribute('data-scene-color')) {
+      value = value.trim();
+      const noPaint = graphic && value.toLowerCase() === 'none';
+      const valid = !value || noPaint || /^#[0-9a-f]{6}$/i.test(value);
+      el.setAttribute('aria-invalid', String(!valid));
+      const error = $('scene-color-error');
+      error.hidden = !el.closest('.scene-inspector').querySelector('[data-scene-color][aria-invalid="true"]');
+      error.textContent = error.hidden ? '' : graphic
+        ? '#RRGGBB 또는 none을 입력하세요.'
+        : '#RRGGBB를 입력하거나 비워 두세요.';
+      if (!valid) return;
+      value = noPaint ? 'none' : value.toUpperCase() || undefined;
+      el.value = value ?? '';
+    } else if (key === 'fontWeight' && graphic) {
+      value = Number(value);
+      if (!graphicFontWeights.includes(value)) return;
+    } else if (key === 'halo' && picked?.collection === 'edges') {
+      value = value === '' ? undefined : value === 'true';
     } else if (key === 'via' || key === 'labelAt') {
       const lines = value.trim().split('\n').map(line => line.trim()).filter(Boolean);
       const points = lines.map(line => line.split(',').map(part => part.trim()));
@@ -613,9 +777,13 @@
     }
 
     if (key === 'icon' && !value) value = undefined;
-    if (JSON.stringify(owner[key]) === JSON.stringify(value)) return;
+    if (JSON.stringify(current) === JSON.stringify(value)) return;
     const before = snapshot();
-    if (key === 'icon' && value === undefined) delete owner.icon;
+    if (axis !== undefined) {
+      const points = (owner[key] ?? lineEndpoints[key]).slice();
+      points[axis] = value;
+      owner[key] = points;
+    } else if (value === undefined) delete owner[key];
     else owner[key] = value;
     remember(before);
     // Preserve the tab order and focus while a field commits on blur.
@@ -641,12 +809,16 @@
     return id;
   }
 
-  function addSceneNode() {
+  function addSceneNode(kind) {
     const scene = activeScene();
     if (!scene || scene.nodes.length >= sceneCapacity.nodes || typeof C.createSceneNode !== 'function') return;
-    const w = 268, h = 88, inset = 18, gap = 28;
+    const graphic = kind && Object.hasOwn(sceneGraphicKinds, kind) ? C.createGraphic?.(kind) : undefined;
+    if (kind && !graphic) return;
+    const [w, h] = ({text:[232, 72], rect:[112, 64], ellipse:[64, 64], line:[160, 24]})[kind] || [268, 88];
+    const title = kind === 'text' ? '새 글상자' : graphic ? '' : '새 노드';
+    const inset = 18, gap = 28;
     let location;
-    for (let y = inset; !location && y + h + inset <= 1800; y += h + gap) {
+    for (let y = inset; !location && y + h + inset <= 1800; y += graphic ? 28 : h + gap) {
       for (const x of [inset, scene.width - inset - w]) {
         if (!scene.nodes.some(n => x < n.x + n.w + 10 && x + w + 10 > n.x && y < n.y + n.h + 10 && y + h + 10 > n.y)) {
           location = {x, y};
@@ -657,11 +829,13 @@
     location ||= {x:inset, y:inset};
     change(() => {
       scene.height = Math.max(scene.height, location.y + h + inset);
-      scene.nodes.push(C.createSceneNode({id:uniqueSceneId(scene, 'n'), ...location, w, h, title:'새 노드'}));
+      scene.nodes.push(C.createSceneNode({
+        id:uniqueSceneId(scene, 'n'), ...location, w, h, title, ...(graphic ? {graphic} : {})
+      }));
       selected = `scene.nodes.${scene.nodes.length - 1}`;
     });
     $('inspector').scrollTop = 0;
-    $('inspector').querySelector('textarea')?.focus({preventScroll:true});
+    $('inspector').querySelector(!graphic || kind === 'text' ? 'textarea' : '[data-scene-number]')?.focus({preventScroll:true});
   }
 
   function updateSceneDestinations(preferred) {
@@ -712,6 +886,7 @@
         $('structure').querySelector('[data-action="scene-mode"]')?.focus();
         break;
       case 'scene-add-node': addSceneNode(); break;
+      case 'scene-add-graphic': addSceneNode($('scene-graphic-kind')?.value); break;
       case 'scene-duplicate-node':
       case 'scene-backward':
       case 'scene-forward':
@@ -737,9 +912,11 @@
     return true;
   }
 
+  const isSceneFrame = C.isSceneFrame || (node => !node.graphic && node.style === 'frame');
+
   function arrangementActions(item) {
     const scene = activeScene();
-    const peers = scene.nodes.filter(node => (node.style === 'frame') === (item.style === 'frame'));
+    const peers = scene.nodes.filter(node => isSceneFrame(node) === isSceneFrame(item));
     const layer = peers.indexOf(item);
     return `<div class="scene-actions scene-arrangement">
       <button type="button" data-action="scene-duplicate-node"${scene.nodes.length >= sceneCapacity.nodes ? ' disabled' : ''}>복제</button>
@@ -766,9 +943,9 @@
       return;
     }
     const stride = action === 'scene-backward' ? -1 : 1;
-    const isFrame = picked.item.style === 'frame';
+    const isFrame = isSceneFrame(picked.item);
     let neighbor = current + stride;
-    while (scene.nodes[neighbor] && (scene.nodes[neighbor].style === 'frame') !== isFrame) neighbor += stride;
+    while (scene.nodes[neighbor] && isSceneFrame(scene.nodes[neighbor]) !== isFrame) neighbor += stride;
     if (!scene.nodes[neighbor]) return;
     change(() => {
       [scene.nodes[current], scene.nodes[neighbor]] = [scene.nodes[neighbor], scene.nodes[current]];
@@ -877,7 +1054,33 @@
     render();
   }
 
-  function doAction(action, el) { const b=board(); if(action==='switch'){finishEdit(true);project.activeBoardId=el.dataset.id;selected=null;persist();render();} else if(action==='new'||action==='gallery'){finishEdit(true);$('empty-kind-select').value=b.kind;renderGallery();$('template-dialog').showModal();} else if(action==='close-gallery'){$('template-dialog').close();} else if(action==='toggle-theme'){theme=theme==='dark'?'light':'dark';applyTheme();} else if(action==='lock'){lockApp();} else if(action==='tpl-filter'){galleryFilter=el.dataset.filter;renderGallery();} else if(action==='create-empty'){const kind=$('empty-kind-select').value;if(!Object.hasOwn(kinds,kind))return;change(()=>{const n=C.createEmptyBoard(kind,'새 도식');applyProjectStyleToBoard(n);n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;selected=null;});$('template-dialog').close();} else if(action==='tpl-new'||action==='tpl-replace'){const tpl=(C.DIAGRAM_TEMPLATES||[]).find(t=>t.id===el.dataset.tplId);if(!tpl)return;if(action==='tpl-replace'&&!confirm('현재 보드에 예시를 적용할까요?'))return;change(()=>{const n=copy(tpl.board);if(action==='tpl-new'){n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;}else{n.id=b.id;project.boards[project.boards.indexOf(b)]=n;}selected=null;});$('template-dialog').close();} else if(action==='duplicate'){change(()=>{const n=copy(b);n.id=uid('b');n.title+=' 복사';project.boards.push(n);project.activeBoardId=n.id;selected=null;});} else if(action==='delete'){if(project.boards.length===1){alert('보드는 하나 이상 남아 있어야 합니다.');return;}if(confirm('현재 보드를 삭제할까요?'))change(()=>{project.boards=project.boards.filter(x=>x.id!==b.id);project.activeBoardId=project.boards[0].id;selected=null;});} else if(action==='reset'){if(confirm('프로젝트를 초기 상태로 되돌릴까요?'))change(()=>{project=copy(C.INITIAL_PROJECT);selected=null;});} else if(action==='add'){if(el.dataset.template==='edge'&&b.hierarchy.nodes.length<2){alert('연결하려면 노드가 두 개 이상 필요합니다.');return;}change(()=>{const arr=get(b,el.dataset.array);arr.push(template(el.dataset.template));if(el.dataset.template==='column')b.hybrid.rows.forEach(r=>r.cells.push(''));});} else if(['remove','up','down'].includes(action)){const path=el.dataset.path,parts=path.split('.'),i=Number(parts.pop()),arr=get(b,parts.join('.'));if(!Array.isArray(arr))return;const j=action==='up'?i-1:i+1;if(action!=='remove'&&(j<0||j>=arr.length))return;change(()=>{if(action==='remove'){if(parts.join('.')==='hierarchy.nodes'){const id=arr[i].id;b.hierarchy.edges=b.hierarchy.edges.filter(e=>e.from!==id&&e.to!==id);b.hierarchy.nodes.forEach(n=>{if(n.parent===id)n.parent=null;});}arr.splice(i,1);if(parts.join('.')==='hybrid.columns')b.hybrid.rows.forEach(r=>r.cells.splice(i,1));}else{[arr[i],arr[j]]=[arr[j],arr[i]];if(parts.join('.')==='hybrid.columns')b.hybrid.rows.forEach(r=>{[r.cells[i],r.cells[j]]=[r.cells[j],r.cells[i]];});}selected=null;});} else if(action==='a4-preview'){a4Preview=!a4Preview;renderCanvas();} else if(action==='compare'){compare=!compare;renderCanvas();} else if(action==='undo')restore(undo,redo);else if(action==='redo')restore(redo,undo);else if(action==='plus'||action==='minus'||action==='fit'){setZoom(action==='fit'?1:zoom+(action==='plus'?.1:-.1));} else if(action==='open')openOriginal();else if(action==='save')saveProject(false);else if(action==='save-as')saveProject(true);else if(action==='v4'){finishEdit(true);if(screen())jsonDownload(C.exportBoardToV4(board()),'diff.plate_v4호환.json');}else if(action==='draft'){$('draft-kind').value=b.kind;$('draft-palette').value=project.printStyle?.palette || b.palette;$('draft-dialog').showModal();}else if(action==='close-draft')$('draft-dialog').close();else if(action==='draft-new'||action==='draft-replace'){const text=$('draft-text').value;if(!text.trim()){alert('초안 내용을 입력해 주세요.');return;}if(C.hasPrivate(text)||C.hasPrivate($('draft-title').value)){alert('개인정보 형식 후보를 확인해 주세요.');return;}if(action==='draft-replace'&&!confirm('현재 보드에 초안을 덮어쓸까요?'))return;try{change(()=>{const opts={kind:$('draft-kind').value,palette:$('draft-palette').value,title:$('draft-title').value||'새 도식'};if(action==='draft-replace')opts.baseBoard=copy(b);const n=C.parseOutlineToBoard(text,opts);if(action==='draft-new'){applyProjectStyleToBoard(n);n.palette=opts.palette;n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;}else{n.id=b.id;project.boards[project.boards.indexOf(b)]=n;}selected=null;});$('draft-dialog').close();}catch(e){alert('초안을 만들지 못했습니다: '+e.message);}} else if(action==='revision'){if(confirm('현재 그림을 수정 전 기준으로 저장하고 수정본을 시작할까요?'))change(()=>{b.mailBase=copy(b);b.mailBase.mailBase=null;b.mailBase.mailDraft=null;b.mailDraft=null;b.revision=(b.revision||1)+1;});} else if(action==='mail'){const m=C.buildRevisionMail(b);$('mail-subject').value=m.subject;$('mail-body').value=m.body;$('mail-status').textContent='';$('mail-dialog').showModal();}else if(action==='close-mail')$('mail-dialog').close();else if(action==='copy-subject'||action==='copy-body'){const input=$(action==='copy-subject'?'mail-subject':'mail-body');input.select();const done=()=>{$('mail-status').textContent='복사했습니다.';};if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(input.value).then(done,()=>{$('mail-status').textContent='직접 선택해 복사해 주세요.';});else{try{document.execCommand('copy')?done():$('mail-status').textContent='직접 선택해 복사해 주세요.';}catch(_){$('mail-status').textContent='직접 선택해 복사해 주세요.';}}}else if(action==='svg'||action==='png'||action==='print'){finishEdit(true);if(!screen())return;const current=board(),svg=C.renderBoardSVG(current,{editing:false,showChecks:current.showChecks});if(svg.hasAttribute('data-scene-overflow')){status('카드 안전여백이 부족합니다. 인쇄 점검에서 해당 보드를 확인하고 카드 크기 또는 문구를 조정해 주세요.',true);return;}if(action==='svg')download(new Blob([C.serializeSVGForExport(current,svg)],{type:'image/svg+xml;charset=utf-8'}),'diff.plate_도식.svg');else if(action==='png'){status('PNG를 만들고 있습니다.');C.exportBoardPNG(current,svg).then(r=>{download(r.blob,'diff.plate_도식.png');status(`PNG ${r.widthPx} × ${r.heightPx} px 저장 완료`);}).catch(e=>status('PNG 출력 실패: '+e.message,true));}else{$('print-sheet').innerHTML=C.serializeSVGForExport(current,svg).replace(/^<\?xml[^>]*>/,'');window.print();}} }
+  function doAction(action, el) { const b=board(); if(action==='switch'){finishEdit(true);project.activeBoardId=el.dataset.id;selected=null;persist();render();} else if(action==='new'||action==='gallery'){finishEdit(true);$('empty-kind-select').value=b.kind;renderGallery();$('template-dialog').showModal();} else if(action==='close-gallery'){$('template-dialog').close();} else if(action==='toggle-theme'){theme=theme==='dark'?'light':'dark';applyTheme();} else if(action==='lock'){lockApp();} else if(action==='tpl-filter'){galleryFilter=el.dataset.filter;renderGallery();} else if(action==='create-empty'){const kind=$('empty-kind-select').value;if(!Object.hasOwn(kinds,kind))return;change(()=>{const n=C.createEmptyBoard(kind,'새 도식');applyProjectStyleToBoard(n);n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;selected=null;});$('template-dialog').close();} else if(action==='tpl-new'||action==='tpl-replace'){const tpl=(C.DIAGRAM_TEMPLATES||[]).find(t=>t.id===el.dataset.tplId);if(!tpl)return;if(action==='tpl-replace'&&!confirm('현재 보드에 예시를 적용할까요?'))return;change(()=>{const n=copy(tpl.board);if(action==='tpl-new'){n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;}else{n.id=b.id;project.boards[project.boards.indexOf(b)]=n;}selected=null;});$('template-dialog').close();} else if(action==='duplicate'){change(()=>{const n=copy(b);n.id=uid('b');n.title+=' 복사';project.boards.push(n);project.activeBoardId=n.id;selected=null;});} else if(action==='delete'){if(project.boards.length===1){alert('보드는 하나 이상 남아 있어야 합니다.');return;}if(confirm('현재 보드를 삭제할까요?'))change(()=>{project.boards=project.boards.filter(x=>x.id!==b.id);project.activeBoardId=project.boards[0].id;selected=null;});} else if(action==='reset'){if(confirm('프로젝트를 초기 상태로 되돌릴까요?'))change(()=>{project=copy(C.INITIAL_PROJECT);selected=null;});} else if(action==='add'){if(el.dataset.template==='edge'&&b.hierarchy.nodes.length<2){alert('연결하려면 노드가 두 개 이상 필요합니다.');return;}change(()=>{const arr=get(b,el.dataset.array);arr.push(template(el.dataset.template));if(el.dataset.template==='column')b.hybrid.rows.forEach(r=>r.cells.push(''));});} else if(['remove','up','down'].includes(action)){const path=el.dataset.path,parts=path.split('.'),i=Number(parts.pop()),arr=get(b,parts.join('.'));if(!Array.isArray(arr))return;const j=action==='up'?i-1:i+1;if(action!=='remove'&&(j<0||j>=arr.length))return;change(()=>{if(action==='remove'){if(parts.join('.')==='hierarchy.nodes'){const id=arr[i].id;b.hierarchy.edges=b.hierarchy.edges.filter(e=>e.from!==id&&e.to!==id);b.hierarchy.nodes.forEach(n=>{if(n.parent===id)n.parent=null;});}arr.splice(i,1);if(parts.join('.')==='hybrid.columns')b.hybrid.rows.forEach(r=>r.cells.splice(i,1));}else{[arr[i],arr[j]]=[arr[j],arr[i]];if(parts.join('.')==='hybrid.columns')b.hybrid.rows.forEach(r=>{[r.cells[i],r.cells[j]]=[r.cells[j],r.cells[i]];});}selected=null;});} else if(action==='a4-preview'){a4Preview=!a4Preview;renderCanvas();} else if(action==='compare'){compare=!compare;renderCanvas();} else if(action==='undo')restore(undo,redo);else if(action==='redo')restore(redo,undo);else if(action==='plus'||action==='minus'||action==='fit'){setZoom(action==='fit'?1:zoom+(action==='plus'?.1:-.1));} else if(action==='open')openOriginal();else if(action==='save')saveProject(false);else if(action==='save-as')saveProject(true);else if(action==='v4'){finishEdit(true);if(screen())jsonDownload(C.exportBoardToV4(board()),'diff.plate_v4호환.json');}else if(action==='draft'){$('draft-kind').value=b.kind;$('draft-palette').value=project.printStyle?.palette || b.palette;$('draft-dialog').showModal();}else if(action==='close-draft')$('draft-dialog').close();else if(action==='draft-new'||action==='draft-replace'){const text=$('draft-text').value;if(!text.trim()){alert('초안 내용을 입력해 주세요.');return;}if(C.hasPrivate(text)||C.hasPrivate($('draft-title').value)){alert('개인정보 형식 후보를 확인해 주세요.');return;}if(action==='draft-replace'&&!confirm('현재 보드에 초안을 덮어쓸까요?'))return;try{change(()=>{const opts={kind:$('draft-kind').value,palette:$('draft-palette').value,title:$('draft-title').value||'새 도식'};if(action==='draft-replace')opts.baseBoard=copy(b);const n=C.parseOutlineToBoard(text,opts);if(action==='draft-new'){applyProjectStyleToBoard(n);n.palette=opts.palette;n.id=uid('b');project.boards.push(n);project.activeBoardId=n.id;}else{n.id=b.id;project.boards[project.boards.indexOf(b)]=n;}selected=null;});$('draft-dialog').close();}catch(e){alert('초안을 만들지 못했습니다: '+e.message);}} else if(action==='revision'){if(confirm('현재 그림을 수정 전 기준으로 저장하고 수정본을 시작할까요?'))change(()=>{b.mailBase=copy(b);b.mailBase.mailBase=null;b.mailBase.mailDraft=null;b.mailDraft=null;b.revision=(b.revision||1)+1;});} else if(action==='mail'){const m=C.buildRevisionMail(b);$('mail-subject').value=m.subject;$('mail-body').value=m.body;$('mail-status').textContent='';$('mail-dialog').showModal();}else if(action==='close-mail')$('mail-dialog').close();else if(action==='copy-subject'||action==='copy-body'){const input=$(action==='copy-subject'?'mail-subject':'mail-body');input.select();const done=()=>{$('mail-status').textContent='복사했습니다.';};if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(input.value).then(done,()=>{$('mail-status').textContent='직접 선택해 복사해 주세요.';});else{try{document.execCommand('copy')?done():$('mail-status').textContent='직접 선택해 복사해 주세요.';}catch(_){$('mail-status').textContent='직접 선택해 복사해 주세요.';}}}else if(['svg','png','print'].includes(action)) exportBoard(action); }
+
+  function exportBoard(action) {
+    finishEdit(true);
+    const current = board();
+    if (editorialExportMessage(current) || !screen()) return;
+    const svg = C.renderBoardSVG(current, {editing:false, showChecks:current.showChecks});
+    if (svg.hasAttribute('data-scene-overflow')) {
+      status('인쇄 점검에서 해당 보드를 확인하고 글상자나 카드의 크기 또는 문구를 조정해 주세요.', true);
+      return;
+    }
+    if (action === 'png') {
+      status('PNG를 만들고 있습니다.');
+      C.exportBoardPNG(current, svg).then(result => {
+        download(result.blob, 'diff.plate_도식.png');
+        status(`PNG ${result.widthPx} × ${result.heightPx} px 저장 완료`);
+      }).catch(error => status('PNG 출력 실패: ' + error.message, true));
+    } else {
+      const artwork = C.serializeSVGForExport(current, svg);
+      if (action === 'svg') download(new Blob([artwork], {type:'image/svg+xml;charset=utf-8'}), 'diff.plate_도식.svg');
+      else {
+        $('print-sheet').innerHTML = artwork.replace(/^<\?xml[^>]*>/, '');
+        window.print();
+      }
+    }
+  }
+
   function installSceneEditing() {
     mount.insertAdjacentHTML('beforeend', sceneConnectionDialog());
     $('scene-connect-form').addEventListener('submit', addSceneConnection);
@@ -975,7 +1178,7 @@
     const rootDialog = $('project-style-dialog');
     const measure = project.boards.map(item => {
       const candidate = preview ? { ...item, ...Object.fromEntries(styleKeys.map(key => [key, theme[key]])) } : item;
-      const svg = C.renderBoardSVG(candidate, { asString: true, forExport: true, includeNotices: false });
+      const svg = C.renderBoardSVG(candidate, { asString: true, forExport: true, includeNotices: false, includeFonts: false });
       const metrics = C.analyzePrintMetrics(candidate, svg);
       const issues = metrics.warnings.slice();
       if (metrics.heightMm > theme.maxHeightMm + .05) issues.push('본문 높이 초과');
@@ -1042,7 +1245,7 @@
       if (e.target.matches('[data-scene-number]') && e.target.isConnected) sceneValueChange(e.target);
     });
     mount.addEventListener('keydown', e => {
-      if (e.key !== 'Enter' || e.isComposing || !e.target.matches('[data-scene-number]')) return;
+      if (e.key !== 'Enter' || e.isComposing || !e.target.matches('[data-scene-number], [data-scene-color]')) return;
       e.preventDefault();
       sceneValueChange(e.target);
     });
@@ -1091,6 +1294,7 @@
     mount.hidden = false;
     bootWorkbench();
     applyTheme();
+    loadEditorialFonts();
     render();
   }
   function lockApp() {

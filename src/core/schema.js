@@ -44,6 +44,8 @@
   const string = value => typeof value === 'string';
   const named = value => string(value) && value.trim().length > 0;
   const oneOf = values => value => values.includes(value);
+  const within = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
+  const range = (min, max) => value => within(value, min, max);
   const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
   const listOf = (value, check) => Array.isArray(value) && Array.from(value).every(check);
   const fields = (obj, checks) => object(obj) &&
@@ -64,6 +66,17 @@
   const checkMark = '[확인필요]';
   const textStatus = (...texts) => texts.some(value => value.includes(checkMark)) ? 'check' : 'normal';
   const sceneMeasurement = /^(?:mailBase\.)?scene\.(?:width|height|nodes\.\d+\.(?:x|y|w|h|titleSize|bodySize)|edges\.\d+\.(?:via\.\d+|labelAt)\.[01])$/;
+  const sceneStyledMeasurement = /^(?:mailBase\.)?scene\.(?:nodes\.\d+\.graphic\.(?:(strokeWidth|radius|fontWeight|lineHeight|baseline|head)|((?:start|end)\.[01]))|edges\.\d+\.(weight|head|gap))$/;
+
+  function isSceneMeasurement(field, value) {
+    if (sceneMeasurement.test(field)) return true;
+    const match = sceneStyledMeasurement.exec(field);
+    if (!match) return false;
+    const [, graphicKey, endpoint, edgeKey] = match;
+    if (graphicKey) return graphicNumbers[graphicKey](value);
+    if (endpoint) return normalizedCoordinate(value);
+    return edgeNumbers[edgeKey](value);
+  }
 
   function hasPrivate(text) {
     if (!string(text)) return false;
@@ -75,7 +88,7 @@
     const hits = [];
     function scan(value, boardId, field, ancestors, plainPath = true) {
       // Coordinate and typography numbers are measurements. Strings still go through screening.
-      if (typeof value === 'number' && plainPath && sceneMeasurement.test(field)) return;
+      if (typeof value === 'number' && plainPath && isSceneMeasurement(field, value)) return;
       if (string(value) || typeof value === 'number') {
         if (hasPrivate(String(value))) hits.push({ boardId, field });
         return;
@@ -209,6 +222,35 @@
     titleSize: 18, bodySize: 16, align: 'left'
   };
   const sceneEdgeSettings = { fromPort: 'auto', toPort: 'auto', style: 'solid', tone: 'blue', label: '' };
+  const hexColor = value => string(value) && /^#[0-9a-f]{6}$/i.test(value);
+  const graphicColor = value => value === 'none' || hexColor(value);
+  const normalizedCoordinate = range(0, 1);
+  const normalizedPair = value => offsetPair(value) && value.every(normalizedCoordinate);
+  const graphicNumbers = {
+    strokeWidth: range(0, 20), radius: range(0, 80), fontWeight: oneOf([400, 500, 600, 700, 800]),
+    lineHeight: range(10, 100), baseline: range(0, 100), head: range(0, 40)
+  };
+  const edgeNumbers = { weight: range(.25, 16), head: graphicNumbers.head, gap: range(0, 40) };
+  const graphicDefaults = {
+    text: { fill: '#162F36', fontWeight: 400, lineHeight: 24, baseline: 20 },
+    rect: { fill: '#176255', radius: 0 },
+    ellipse: { fill: '#176255' },
+    line: { fill: 'none', stroke: '#176255', start: [0, .5], end: [1, .5], head: 0 }
+  };
+  const graphicFields = {
+    ...graphicNumbers, fill: graphicColor, stroke: graphicColor, start: normalizedPair, end: normalizedPair
+  };
+  const isSceneFrame = node => !node.graphic && node.style === 'frame';
+
+  function createGraphic(kind) {
+    if (!string(kind) || !own(graphicDefaults, kind)) return undefined;
+    return { kind, stroke: 'none', strokeWidth: 2, ...clone(graphicDefaults[kind]) };
+  }
+
+  function validateGraphic(value) {
+    return fields(value, { kind: kind => string(kind) && own(graphicDefaults, kind) }) &&
+      optionalFields(value, graphicFields);
+  }
 
   function createSceneNode(values = {}) {
     return { id: nextId(), x: 32, y: 100, w: 232, h: 120, ...sceneNodeSettings, ...values };
@@ -224,7 +266,6 @@
   }
 
   function validateScene(scene) {
-    const within = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
     const text = limit => value => string(value) && value.length <= limit;
     if (!fields(scene, {
       width: value => value === 600, height: value => within(value, 80, 1800),
@@ -241,13 +282,13 @@
       title: text(500), body: text(5000), number: text(12), icon: iconKey,
       style: oneOf(sceneStyles), tone: oneOf(sceneTones), mark: oneOf(['inline', 'watermark', 'both']),
       titleSize: value => within(value, 15.9, 40), bodySize: value => within(value, 15.9, 40),
-      align: oneOf(['left', 'center', 'right'])
+      align: oneOf(['left', 'center', 'right']), graphic: validateGraphic
     };
     const links = {
       fromPort: oneOf(scenePorts), toPort: oneOf(scenePorts),
       style: oneOf(['solid', 'dashed', 'both', 'line']), tone: oneOf(sceneTones), label: text(160),
       via: value => Array.isArray(value) && value.length <= 12 && listOf(value, point),
-      labelAt: value => value === null || point(value)
+      labelAt: value => value === null || point(value), ...edgeNumbers, color: hexColor, halo: boolean
     };
     return items(sizes)(scene.nodes) && items({ from: id, to: id })(scene.edges) &&
       scene.nodes.every(node => node.x + node.w <= 600 && node.y + node.h <= scene.height && optionalFields(node, props)) &&
@@ -256,7 +297,10 @@
 
   function normalizeScene(scene) {
     scene.enabled ??= true;
-    scene.nodes = scene.nodes.map(node => ({ ...sceneNodeSettings, ...node }));
+    scene.nodes = scene.nodes.map(node => ({
+      ...sceneNodeSettings, ...node,
+      ...(node.graphic ? { graphic: { ...createGraphic(node.graphic.kind), ...node.graphic } } : {})
+    }));
     scene.edges = scene.edges.map(edge => ({ ...sceneEdgeSettings, via: [], labelAt: null, ...edge }));
   }
 
@@ -329,7 +373,7 @@
   });
   const legacyId = value => string(value) && /^n[1-9]\d{0,3}$/.test(value);
   const validMono = value => string(value) && /^[가-힣A-Za-z0-9]{0,3}$/.test(value);
-  const hex = value => value === null || (string(value) && /^#[0-9a-f]{6}$/i.test(value));
+  const hex = value => value === null || hexColor(value);
   const legacyString = (value, limit, optional = false) => string(value) && value.length <= limit &&
     (optional || named(value)) && !hasPrivate(value);
   const legacyPair = value => offsetPair(value) && value.every(number => integer(number, -6000, 6000));
@@ -1174,7 +1218,7 @@
 
   Object.assign(Core, {
     FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES, hasPrivate, screenProject, clone, createEmptyBoard, withoutMail,
-    createScene, createSceneNode, validateScene,
+    createScene, createSceneNode, createGraphic, isSceneFrame, validateScene,
     validateProject, isV4Drawing: raw => readV4(raw) !== null, importV4Drawing, exportBoardToV4,
     parseOutlineToBoard, diffBoards, buildRevisionMail, getVariantComparison, getValueAtPath, setValueAtPath
   });

@@ -228,6 +228,44 @@ assert.match(C.renderBoardSVG(cardBoard, { asString: true }), /data-scene-overfl
 assert.throws(() => C.serializeSVGForExport(cardBoard), /카드 안전여백/u);
 console.log('프로젝트 — 엔진 8종, 초기 보드 5개, 템플릿 13개, 기존 v5 데이터 호환 통과');
 
+const editorialBoard = C.createEmptyBoard('process', '조판 예시');
+editorialBoard.scene = C.createScene();
+editorialBoard.scene.nodes = [
+  C.createSceneNode({
+    id: 'caption', x: 20, y: 40, w: 200, h: 70, title: '절차 안내\n문구 확인', titleSize: 17,
+    graphic: { ...C.createGraphic('text'), fontWeight: 800, baseline: 21, lineHeight: 24, fill: '#162f36' }
+  }),
+  C.createSceneNode({
+    id: 'mark', x: 250, y: 45, w: 24, h: 24,
+    graphic: { ...C.createGraphic('ellipse'), fill: '#edf3ed' }
+  }),
+  C.createSceneNode({
+    id: 'divider', x: 20, y: 125, w: 300, h: 4,
+    graphic: { ...C.createGraphic('line'), strokeWidth: 1.25, stroke: '#176255' }
+  })
+];
+editorialBoard.scene.edges = [{
+  id: 'connector', from: 'caption', to: 'mark', fromPort: 'e', toPort: 'w', style: 'solid',
+  weight: 1.25, head: 5, gap: 2, color: '#176255', halo: false
+}];
+const reopenedEditorial = normalizeBoard(C.clone(editorialBoard)).boards[0];
+assert.deepEqual(reopenedEditorial.scene.nodes, editorialBoard.scene.nodes);
+assert.equal(reopenedEditorial.scene.edges[0].halo, false);
+assert.equal(reopenedEditorial.scene.edges[0].weight, 1.25);
+assert.equal(C.measureSceneLayout(reopenedEditorial).overflow.length, 0);
+const editorialSvg = C.serializeSVGForExport(reopenedEditorial);
+assert.match(editorialSvg, /<ellipse[^>]*fill="#edf3ed"/);
+assert.match(editorialSvg, /<text[^>]*y="61"[^>]*>절차 안내<\/text>/u);
+assert.match(editorialSvg, /<text[^>]*y="85"[^>]*>문구 확인<\/text>/u);
+assert.match(editorialSvg, /stroke-width="1.25"/);
+assert.match(C.renderBoardSVG(reopenedEditorial, { asString: true, editing: true }),
+  /data-path="scene\.nodes\.0\.title"/);
+reopenedEditorial.scene.nodes[0].h = 35;
+assert.equal(C.measureSceneLayout(reopenedEditorial).overflow.length, 1);
+assert.throws(() => C.serializeSVGForExport(reopenedEditorial));
+reopenedEditorial.scene.nodes[2].graphic.end = [2, 0];
+assert.equal(normalizeBoard(reopenedEditorial), null);
+
 const fixtures = [
   ...project.boards.map(board => ({ id: board.id, board })),
   ...C.DIAGRAM_TEMPLATES,

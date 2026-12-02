@@ -7,7 +7,7 @@ body[data-theme="light"]{background:#f5f7fa;color:#172334;color-scheme:light}
 @media(max-width:1050px){.workspace{grid-template-columns:215px minmax(0,1fr) 215px}.side{padding:12px}.brand small{display:none}}
 .paper-wrap .hit-selected{outline:2px solid #3582aa;outline-offset:2px}
 @media(max-width:780px){.workspace{height:auto;min-height:620px;display:flex;flex-wrap:wrap}.canvas-panel{order:0;width:100%;height:540px}.side{order:1;width:50%;max-height:550px}.side.right{order:2}.canvas-area{padding:12px}.topbar{padding:8px 10px}.canvas-grid.compare{grid-template-columns:1fr}.tabs{padding:6px}}
-@media print{@page{margin:12mm}body>*{display:none!important}#print-sheet{display:block!important;background:white}#print-sheet svg{display:block;max-width:100%;height:auto;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+@media print{@page{size:A4;margin:12mm}body>*{display:none!important}#print-sheet{display:block!important;background:white}#print-sheet svg{display:block;max-width:100%;height:auto;margin-inline:auto;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 
 .brand-wordmark{display:flex;align-items:center;width:142px;max-width:35vw}.brand-wordmark svg{display:block;width:100%;height:auto}.brand-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .drop-overlay{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:24px;background:#002F8Dcc;color:#fff;pointer-events:none}.drop-overlay div{max-width:90%;padding:32px 50px;border:3px dashed #fff;border-radius:16px;font-size:20px;font-weight:700;text-align:center}
@@ -81,6 +81,15 @@ body[data-theme="dark"] select,body[data-theme="dark"] option{background:#131922
 .scene-actions > button { flex: 1; }
 .scene-arrangement { margin-top: 10px; }
 
+.scene-graphic-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.scene-graphic-tools select { min-width: 0; font-size: 12px; }
+
 .scene-index ul {
   display: grid;
   gap: 4px;
@@ -114,7 +123,10 @@ body[data-theme="dark"] select,body[data-theme="dark"] option{background:#131922
   row-gap: 0;
 }
 
-input[data-scene-number] { font-variant-numeric: tabular-nums; }
+input[data-scene-number], .scene-color { font-variant-numeric: tabular-nums; }
+.scene-inspector :is(input, select, textarea) { min-width: 0; }
+.scene-inspector h3:not(:first-child) { margin-bottom: 1px; }
+.scene-inspector > .muted { line-height: 1.45; }
 
 .scene-inspector textarea,
 .scene-inspector select {

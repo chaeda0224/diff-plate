@@ -32,21 +32,21 @@
   });
   const polyline = (points, color, dash, width) => strokePath(points.map(([x, y], index) => (index ? 'L' : 'M') + round(x) + ',' + round(y)).join(' '), color, dash, width);
 
-  function arrowHead(start, end, color, size = 10.5) {
+  function arrowHead(start, end, color, size = 10.5, triangle = false) {
     const distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
-    if (!distance) return '';
+    if (!distance || !size) return '';
     const dx = (end[0] - start[0]) / distance;
     const dy = (end[1] - start[1]) / distance;
     const [x, y] = end;
-    const wing = size * .60;
+    const wing = size * (triangle ? .52 : .60);
     const notch = size * .84;
     const points = [
       [x, y],
       [x - dx * size + dy * wing, y - dy * size - dx * wing],
-      [x - dx * notch, y - dy * notch],
       [x - dx * size - dy * wing, y - dy * size + dx * wing]
     ];
-    return tag('polygon', { points: points.flat().map(round).join(','), fill: color });
+    if (!triangle) points.splice(2, 0, [x - dx * notch, y - dy * notch]);
+    return tag('polygon', { points: (triangle ? points.flat() : points.flat().map(round)).join(','), fill: color });
   }
 
   function toward(start, end, distance, maxShare) {
@@ -56,6 +56,7 @@
   }
 
   const pullBack = (ctx, tip, adjoining) => toward(tip, adjoining, ctx.arrowSize * .68, .45);
+  const triangleShaftEnd = (tip, adjoining, head) => toward(tip, adjoining, head * 5 / 6, 1);
   const wireDash = (ctx, dash) => dash === 'dash' ? (ctx.compact ? '8 5' : '7 4') : dash === 'dot' ? '1 4' : undefined;
 
   function connector(ctx, points, color, dash = 'solid', arrow = 'end') {
@@ -151,12 +152,12 @@
     }
   };
   const measuringCanvas = root.document?.createElement('canvas').getContext('2d');
-  function textMeasure(size, family = Core.FACES.reportPair.bodyStack, weight = 500) {
+  function textMeasure(size, family = Core.FACES.reportPair.bodyStack, weight = 500, approximation = family) {
     if (measuringCanvas) {
       measuringCanvas.font = weight + ' ' + size + 'px ' + family;
       return value => measuringCanvas.measureText(value).width;
     }
-    const firstFamily = family.split(',', 1)[0].trim().replace(/["']/g, '');
+    const firstFamily = approximation.split(',', 1)[0].trim().replace(/["']/g, '');
     const bold = Number(weight) >= 600;
     const advances = /^Pretendard(?: Variable)?$/i.test(firstFamily) ? fontAdvances[bold ? 'pretendardBold' : 'pretendard'] :
       /^Freesentation(?:\s|$)/i.test(firstFamily) ? fontAdvances[bold ? 'freesentationBold' : 'freesentation'] : null;
@@ -261,8 +262,10 @@
     return output;
   }
 
+  const isHexColor = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+
   function grayscale(color) {
-    if (!/^#[0-9a-f]{6}$/i.test(color)) return color;
+    if (!isHexColor(color)) return color;
     const [r, g, b] = [1, 3, 5].map(offset => parseInt(color.slice(offset, offset + 2), 16));
     const value = Math.round(r * .213 + g * .715 + b * .072).toString(16).padStart(2, '0');
     return '#' + value.repeat(3);
@@ -291,7 +294,8 @@
       editing: Boolean(options.editing && !options.forExport),
       selectedPath: options.forExport ? null : options.selectedPath,
       checks: options.showChecks ?? board.showChecks, forExport: Boolean(options.forExport),
-      color: options.grayscale ? grayscale : color => color
+      color: options.grayscale ? grayscale : color => color,
+      editorialWeights: new Set()
     };
   }
 
@@ -1232,6 +1236,147 @@
     return Object.fromEntries(Object.entries(get(ctx.palette)).map(([key, value]) => [key, color(value)]));
   }
 
+  const sceneColor = (ctx, color) => ctx.board.palette === 'mono' ? grayscale(color) : ctx.color(color);
+  const sceneSelected = (ctx, path) => ctx.editing && (ctx.selectedPath === path || ctx.selectedPath?.startsWith(path + '.'));
+
+  function sceneNodeMarkup(ctx, node, path, markup, isFrame = false) {
+    const { x, y, w, h } = node;
+    const selection = sceneSelected(ctx, path) ? rect(x - 2, y - 2, w + 4, h + 4, {
+      rx: 7, fill: 'none', stroke: ctx.palette.accent, 'stroke-width': 2.7, 'stroke-dasharray': '7 3', 'pointer-events': 'none'
+    }) : '';
+    return tag('g', {
+      'data-scene-node': ctx.editing ? node.id : undefined,
+      'data-path': ctx.editing ? path : undefined,
+      'data-scene-frame': ctx.editing && isFrame ? 'true' : undefined
+    }, markup + selection);
+  }
+
+  const freesentationNames = {
+    400: 'Freesentation 4 Regular', 500: 'Freesentation 5 Medium', 600: 'Freesentation 6 SemiBold',
+    700: 'Freesentation 7 Bold', 800: 'Freesentation 8 ExtraBold'
+  };
+
+  function graphicFont(ctx, weight) {
+    if (ctx.board.face !== 'freesentation') return ctx.face.titleStack;
+    ctx.editorialWeights.add(weight);
+    return Core.editorialFontFamily?.(weight) || '"' + freesentationNames[weight] + '", ' + ctx.face.titleStack;
+  }
+
+  function wrapGraphicText(text, width, measure) {
+    return text.split(/\r\n?|\n/).flatMap(paragraph => {
+      const lines = [];
+      let start = 0;
+      let end = 0;
+      for (const word of paragraph.matchAll(/[^ \t]+/gu)) {
+        const nextEnd = word.index + word[0].length;
+        if (end > start && measure(paragraph.slice(start, nextEnd)) > width) {
+          lines.push(paragraph.slice(start, end));
+          start = word.index;
+        }
+        end = nextEnd;
+      }
+      lines.push(paragraph.slice(start));
+      return lines;
+    });
+  }
+
+  function graphicText(ctx, node, graphic, path, paint) {
+    const { x, y, w, h, align = 'left', titleSize: size = 18 } = node;
+    const { fontWeight: weight, baseline, lineHeight } = graphic;
+    const original = node.title || '';
+    const title = ctx.checks ? original : original.replaceAll(MARK, '');
+    const visible = Boolean(title.trim());
+    const family = visible ? graphicFont(ctx, weight) : ctx.face.titleStack;
+    const measure = textMeasure(size, family, weight, ctx.face.titleStack);
+    const lines = visible ? wrapGraphicText(title, w, measure) : [];
+    const offset = align === 'center' ? w / 2 : align === 'right' ? w : 0;
+    const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
+    let requiredWidth = 0;
+    let top = Infinity;
+    let bottom = -Infinity;
+    const text = lines.map((value, index) => {
+      const pitch = baseline + index * lineHeight;
+      const metrics = value ? measuringCanvas?.measureText(value) : null;
+      const ascent = value ? (metrics?.actualBoundingBoxAscent ?? size * .9) : 0;
+      const descent = value ? (metrics?.actualBoundingBoxDescent ?? size * .22) : 0;
+      requiredWidth = Math.max(requiredWidth, metrics?.width ?? measure(value));
+      top = Math.min(top, pitch - ascent);
+      bottom = Math.max(bottom, pitch + descent);
+      if (!value) return '';
+      const fragments = ctx.checks ? value.split(MARK) : [value];
+      const mark = tag('tspan', { class: 'check-overlay' }, escape(MARK));
+      return tag('text', {
+        x: x + offset, y: y + pitch, 'text-anchor': anchor,
+        'font-size': size, 'font-family': family, 'font-weight': weight,
+        ...paint, 'paint-order': 'stroke', 'xml:space': 'preserve', style: 'white-space: pre',
+        'pointer-events': ctx.editing ? 'all' : undefined
+      }, fragments.map(escape).join(mark));
+    }).join('');
+    const hit = ctx.editing ? {
+      'data-hit': '1', 'data-path': path + '.title', 'data-edit-mode': 'lines',
+      'data-item-id': node.id, 'data-item-kind': 'scene'
+    } : {};
+    const emptyBox = ctx.editing && !visible ? rect(x, y, w, h, { fill: 'transparent', 'pointer-events': 'all' }) : '';
+    return {
+      markup: text || emptyBox ? tag('g', hit, text + emptyBox) : '',
+      requiredHeight: visible ? bottom : 0, titleHeight: visible ? bottom - top : 0,
+      requiredWidth, textTop: visible ? top : 0, lineCount: lines.length,
+      widthOverflow: requiredWidth > w, heightOverflow: visible && (top < 0 || bottom > h)
+    };
+  }
+
+  function graphicLine(ctx, node, graphic, paint) {
+    const fromNormalized = ([u, v]) => [node.x + u * node.w, node.y + v * node.h];
+    const start = fromNormalized(graphic.start);
+    const end = fromNormalized(graphic.end);
+    const [x1, y1] = start;
+    const geometry = ([x2, y2]) => ({ x1, y1, x2, y2 });
+    const { stroke, 'stroke-width': width } = paint;
+    const head = Math.min(graphic.head, Math.hypot(end[0] - start[0], end[1] - start[1]));
+    const shaft = tag('line', { ...geometry(triangleShaftEnd(end, start, head)), stroke, 'stroke-width': width });
+    const arrow = arrowHead(start, end, stroke, head, true);
+    if (!ctx.editing) return shaft + arrow;
+    const hitWidth = Math.max(12, width ?? 0);
+    const hit = x1 === end[0] && y1 === end[1]
+      ? tag('circle', { cx: x1, cy: y1, r: hitWidth / 2, fill: 'transparent', 'pointer-events': 'all' })
+      : tag('line', { ...geometry(end), stroke: 'transparent', 'stroke-width': hitWidth, 'pointer-events': 'stroke' });
+    return shaft + hit + arrow;
+  }
+
+  function graphicShape(ctx, node, graphic, paint) {
+    const { x, y, w, h } = node;
+    const shapeName = graphic.kind === 'rect' ? 'rect' : 'ellipse';
+    const attributes = shapeName === 'rect'
+      ? { x, y, width: w, height: h, rx: Math.min(graphic.radius, w / 2, h / 2) }
+      : { cx: x + w / 2, cy: y + h / 2, rx: w / 2, ry: h / 2 };
+    const shape = tag(shapeName, { ...attributes, ...paint });
+    if (!ctx.editing || paint.fill !== 'none') return shape;
+    const hit = tag(shapeName, {
+      ...attributes, fill: 'none', stroke: 'transparent', 'stroke-width': 8, 'pointer-events': 'stroke'
+    });
+    return shape + hit;
+  }
+
+  function sceneGraphic(ctx, node, index, graphic) {
+    const path = 'scene.nodes.' + index;
+    const stroke = isHexColor(graphic.stroke) ? sceneColor(ctx, graphic.stroke) : 'none';
+    const paint = {
+      fill: isHexColor(graphic.fill) ? sceneColor(ctx, graphic.fill) : 'none', stroke,
+      'stroke-width': stroke === 'none' ? undefined : graphic.strokeWidth
+    };
+    const { markup, ...textLayout } = graphic.kind === 'text' ? graphicText(ctx, node, graphic, path, paint) : {
+      markup: graphic.kind === 'line' ? graphicLine(ctx, node, graphic, paint) : graphicShape(ctx, node, graphic, paint)
+    };
+    const layout = {
+      id: node.id, path, availableWidth: round(node.w), availableHeight: round(node.h),
+      insetX: 0, insetY: 0, inlineInset: 0, titleWidth: round(node.w), bodyWidth: 0, bodyHeight: 0,
+      leading: graphic.kind === 'text' ? graphic.lineHeight / (node.titleSize ?? 18) : 0,
+      requiredHeight: 0, titleHeight: 0, widthOverflow: false, heightOverflow: false, ...textLayout
+    };
+    layout.overflow = layout.widthOverflow || layout.heightOverflow;
+    return { markup: sceneNodeMarkup(ctx, node, path, markup), layout };
+  }
+
   function drawSceneIcon(ctx, id, x, y, size, color) {
     const markup = Core.iconMarkup(id, round(x), round(y), round(size), color);
     if (markup) ctx.usedPacks?.add(id.split(':', 1)[0]);
@@ -1262,6 +1407,8 @@
   }
 
   function sceneNode(ctx, node, index) {
+    const graphic = Core.createGraphic(node.graphic?.kind);
+    if (graphic) return sceneGraphic(ctx, node, index, { ...graphic, ...node.graphic });
     const { x, y, w, h, style = 'card', mark = 'inline', align = 'left' } = node;
     const p = ctx.palette;
     const colors = sceneSwatch(ctx, node.tone);
@@ -1314,7 +1461,7 @@
       titleHeight: round(titleHeight), bodyHeight: round(bodyHeight), inlineInset: round(inlineInset),
       overflow: heightOverflow || widthOverflow, heightOverflow, widthOverflow
     };
-    const selected = ctx.editing && (ctx.selectedPath === path || ctx.selectedPath?.startsWith(path + '.'));
+    const selected = sceneSelected(ctx, path);
     const background = isPlain ? '' : rect(x, y, w, h, {
       rx: isFrame || style === 'metric' ? 11 : 7,
       fill: dark ? colors.dark : style === 'outline' ? p.paper : colors.fill,
@@ -1342,14 +1489,8 @@
     const affordance = ctx.editing && (!isFrame || selected || !hasText)
       ? rect(x, y, w, h, { fill: 'transparent', 'pointer-events': isFrame ? 'stroke' : 'all', ...(isFrame ? { stroke: 'transparent', 'stroke-width': 7 } : {}) })
       : '';
-    const selection = selected ? rect(x - 2, y - 2, w + 4, h + 4, { rx: 7, fill: 'none',
-      stroke: p.accent, 'stroke-width': 2.7, 'stroke-dasharray': '7 3', 'pointer-events': 'none' }) : '';
     return {
-      markup: tag('g', {
-        'data-scene-node': ctx.editing ? node.id : undefined,
-        'data-path': ctx.editing ? path : undefined,
-        'data-scene-frame': ctx.editing && isFrame ? 'true' : undefined
-      }, background + rail + watermark + affordance + text + pin + selection),
+      markup: sceneNodeMarkup(ctx, node, path, background + rail + watermark + affordance + text + pin, isFrame),
       layout
     };
   }
@@ -1397,8 +1538,8 @@
     if (!from || !to) return { wire: '', label: '' };
     const via = edge.via || [];
     const center = node => [node.x + node.w / 2, node.y + node.h / 2];
-    const out = PORTS[edge.fromPort] ? edge.fromPort : facingScenePort(from, via[0] || center(to));
-    const into = PORTS[edge.toPort] ? edge.toPort : facingScenePort(to, via.at(-1) || center(from));
+    const out = Object.hasOwn(PORTS, edge.fromPort) ? edge.fromPort : facingScenePort(from, via[0] || center(to));
+    const into = Object.hasOwn(PORTS, edge.toPort) ? edge.toPort : facingScenePort(to, via.at(-1) || center(from));
     const start = scenePort(from, out);
     const end = scenePort(to, into);
     const bends = via.length ? via : automaticSceneBends(start, end, out, into)
@@ -1406,22 +1547,40 @@
     const points = [start, ...bends, end]
       .filter((point, i, all) => i === 0 || point.some((value, axis) => value !== all[i - 1][axis]));
     if (points.length < 2) return { wire: '', label: '' };
+    if (edge.gap) {
+      const startNeighbor = points[1];
+      const endNeighbor = points.at(-2);
+      points[0] = toward(start, startNeighbor, edge.gap, .45);
+      points[points.length - 1] = toward(end, endNeighbor, edge.gap, .45);
+    }
 
-    const { ink } = sceneSwatch(ctx, edge.tone || 'navy');
+    const ink = isHexColor(edge.color) ? sceneColor(ctx, edge.color) : sceneSwatch(ctx, edge.tone || 'navy').ink;
     const style = edge.style || 'solid';
     const path = 'scene.edges.' + index;
-    const selected = ctx.editing && (ctx.selectedPath === path || ctx.selectedPath?.startsWith(path + '.'));
+    const selected = sceneSelected(ctx, path);
     const stroke = style === 'dashed' ? '9 6' : undefined;
-    const lineWidth = style === 'line' ? 2.5 : 3.35;
-    const pointsAttribute = points.map(point => point.map(round).join(',')).join(' ');
-    const wire = tag('polyline', { points: pointsAttribute, fill: 'none', stroke: '#ffffff', 'stroke-width': lineWidth + 2.7,
-      'stroke-linejoin': 'round', 'stroke-linecap': 'round' }) +
-      tag('polyline', { points: pointsAttribute, fill: 'none', stroke: ink, 'stroke-width': selected ? lineWidth + 2 : lineWidth,
-        'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': stroke });
-    const endArrow = style === 'line' ? '' : arrowHead(points.at(-2), end, ink, 11.5);
-    const startArrow = style === 'both' ? arrowHead(points[1], start, ink, 11.5) : '';
-    const hit = ctx.editing ? tag('polyline', { points: pointsAttribute, stroke: 'transparent', fill: 'none',
-      'stroke-width': 15, 'pointer-events': 'stroke' }) : '';
+    const lineWidth = edge.weight ?? (style === 'line' ? 2.5 : 3.35);
+    const customHead = edge.head != null;
+    const head = edge.head ?? 11.5;
+    const hasStartHead = style === 'both' && head > 0;
+    const hasEndHead = style !== 'line' && head > 0;
+    const shaft = points.slice();
+    const headShare = points.length === 2 && hasStartHead ? .45 : 1;
+    const fittedHead = (tip, neighbor) => Math.min(head, Math.hypot(tip[0] - neighbor[0], tip[1] - neighbor[1]) * headShare);
+    const startHead = customHead && hasStartHead ? fittedHead(points[0], points[1]) : head;
+    const endHead = customHead && hasEndHead ? fittedHead(points.at(-1), points.at(-2)) : head;
+    if (customHead && hasStartHead) shaft[0] = triangleShaftEnd(points[0], points[1], startHead);
+    if (customHead && hasEndHead) shaft[shaft.length - 1] = triangleShaftEnd(points.at(-1), points.at(-2), endHead);
+    const coordinates = route => route.map(point => point.map(round).join(',')).join(' ');
+    const pointsAttribute = coordinates(shaft);
+    const halo = edge.halo === false ? '' : tag('polyline', { points: pointsAttribute, fill: 'none', stroke: '#ffffff',
+      'stroke-width': lineWidth + 2.7, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+    const wire = tag('polyline', { points: pointsAttribute, fill: 'none', stroke: ink, 'stroke-width': selected ? lineWidth + 2 : lineWidth,
+      'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': stroke });
+    const endArrow = hasEndHead ? arrowHead(points.at(-2), points.at(-1), ink, endHead, customHead) : '';
+    const startArrow = hasStartHead ? arrowHead(points[1], points[0], ink, startHead, customHead) : '';
+    const hit = ctx.editing ? tag('polyline', { points: coordinates(points), stroke: 'transparent', fill: 'none',
+      'stroke-width': Math.max(15, lineWidth), 'pointer-events': 'stroke' }) : '';
     const attrs = ctx.editing ? { 'data-scene-edge': edge.id, 'data-path': path } : {};
     let label = '';
     if (edge.label?.trim()) {
@@ -1440,7 +1599,7 @@
       if (text.height) label = tag('g', attrs, rect(left - 5, top - 1, width + 10, text.height + 3, { rx: 4, fill: '#ffffff' }) +
         text.draw(left, top));
     }
-    return { wire: tag('g', attrs, wire + endArrow + startArrow + hit), label };
+    return { wire: tag('g', attrs, halo + wire + endArrow + startArrow + hit), label };
   }
 
   function renderScene(ctx, scene) {
@@ -1449,9 +1608,9 @@
     const edges = scene.edges.map((edge, index) => sceneEdge(ctx, scene, edge, indexed, index));
     const overflowDetails = nodes.filter(item => item.layout.overflow).map(item => item.layout);
     return {
-      markup: nodes.filter(item => item.node.style === 'frame').map(item => item.markup).join('') +
+      markup: nodes.filter(item => Core.isSceneFrame(item.node)).map(item => item.markup).join('') +
         edges.map(edge => edge.wire).join('') +
-        nodes.filter(item => item.node.style !== 'frame').map(item => item.markup).join('') +
+        nodes.filter(item => !Core.isSceneFrame(item.node)).map(item => item.markup).join('') +
         edges.map(edge => edge.label).join(''),
       layout: nodes.map(item => item.layout),
       overflow: overflowDetails.map(item => item.id),
@@ -1486,6 +1645,8 @@
     const body = scene ? renderScene(ctx, scene) : engines[board.kind](ctx, head.y);
     const height = scene ? scene.height : Math.ceil(body.y + ctx.margin);
     const notices = options.forExport && options.includeNotices !== false ? iconAttribution(ctx) : '';
+    const fontCSS = options.forExport && options.includeFonts !== false && ctx.editorialWeights.size ? Core.editorialFontCSS?.([...ctx.editorialWeights]) : '';
+    const fontDefs = fontCSS ? tag('defs', {}, tag('style', {}, escape(fontCSS))) : '';
     const backdrop = rect(0, 0, WIDTH, height, { fill: '#ffffff' });
     const title = ctx.checks ? board.title : board.title.replaceAll(MARK, '').trim() || '도식';
     const kicker = ctx.checks ? board.kicker : board.kicker.replaceAll(MARK, '').trim();
@@ -1495,7 +1656,7 @@
       'data-show-checks': options.forExport ? undefined : String(Boolean(ctx.checks)),
       'data-grayscale': options.forExport ? undefined : String(Boolean(options.grayscale)),
       'data-scene-overflow': body.overflow?.length ? String(body.overflow.length) : undefined
-    }, backdrop + tag('title', {}, escape(title)) + notices + head.markup + body.markup);
+    }, backdrop + tag('title', {}, escape(title)) + notices + fontDefs + head.markup + body.markup);
     if (options.asString || !root.DOMParser) return view;
     return new root.DOMParser().parseFromString(view, 'image/svg+xml').documentElement;
   }
