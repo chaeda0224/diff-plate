@@ -169,7 +169,7 @@ input[data-scene-number], .scene-color { font-variant-numeric: tabular-nums; }
   user-select: none;
 }
 
-.scene-editable [data-scene-node].scene-selected {
+.scene-copy-active .scene-editable [data-scene-node].scene-selected {
   outline: 2px dashed #3582aa;
   outline-offset: 3px;
 }
@@ -225,3 +225,53 @@ input[data-scene-number], .scene-color { font-variant-numeric: tabular-nums; }
   overflow-wrap: anywhere;
 }
 .scene-copy-active .scene-editable [data-scene-node] { cursor: default; }
+
+#scene-panel-switch {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--plate-line);
+  border-radius: 7px;
+  background: var(--plate-card);
+}
+#scene-panel-switch label { margin: 0; cursor: pointer; position: relative; }
+#scene-panel-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#scene-panel-switch span { display: block; padding: 5px 8px; border-radius: 4px; font-size: 13px; }
+#scene-panel-switch input:checked + span { background: var(--plate-accent); color: #fff; }
+#scene-panel-switch input:focus-visible + span { outline: 2px solid currentColor; outline-offset: -2px; }
+
+.scene-editable .scene-transform-frame {
+  fill: none;
+  stroke: #3582aa;
+  stroke-width: 2px;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
+.scene-editable [data-scene-resize] {
+  fill: #fff;
+  stroke: #165c91;
+  stroke-width: 2px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.scene-color-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 5px; }
+.scene-color-control label { min-width: 0; }
+.scene-color-control input[type="color"],
+.scene-board-colors input[type="color"] {
+  width: 32px;
+  height: 29px;
+  padding: 3px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.scene-color-control input[type="color"] { margin-bottom: 5px; }
+.scene-board-colors { display: flex; flex-wrap: wrap; gap: 4px; max-height: 100px; overflow: auto; }
+#scene-board-colors:empty { display: none; }
+.scene-copy-active .scene-editable [data-scene-node] [data-hit] { cursor: text; }
+.scene-editable:has([data-scene-transform]) [data-scene-node].scene-selected:focus-visible { outline: none; }
+.scene-editable:has([data-scene-node].scene-selected:focus-visible) .scene-transform-frame {
+  stroke-width: 3px;
+  stroke-dasharray: none;
+}

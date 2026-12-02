@@ -169,7 +169,7 @@ input[data-scene-number], .scene-color { font-variant-numeric: tabular-nums; }
   user-select: none;
 }
 
-.scene-editable [data-scene-node].scene-selected {
+.scene-copy-active .scene-editable [data-scene-node].scene-selected {
   outline: 2px dashed #3582aa;
   outline-offset: 3px;
 }
@@ -225,6 +225,56 @@ input[data-scene-number], .scene-color { font-variant-numeric: tabular-nums; }
   overflow-wrap: anywhere;
 }
 .scene-copy-active .scene-editable [data-scene-node] { cursor: default; }
+
+#scene-panel-switch {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--plate-line);
+  border-radius: 7px;
+  background: var(--plate-card);
+}
+#scene-panel-switch label { margin: 0; cursor: pointer; position: relative; }
+#scene-panel-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#scene-panel-switch span { display: block; padding: 5px 8px; border-radius: 4px; font-size: 13px; }
+#scene-panel-switch input:checked + span { background: var(--plate-accent); color: #fff; }
+#scene-panel-switch input:focus-visible + span { outline: 2px solid currentColor; outline-offset: -2px; }
+
+.scene-editable .scene-transform-frame {
+  fill: none;
+  stroke: #3582aa;
+  stroke-width: 2px;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
+.scene-editable [data-scene-resize] {
+  fill: #fff;
+  stroke: #165c91;
+  stroke-width: 2px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.scene-color-control { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 5px; }
+.scene-color-control label { min-width: 0; }
+.scene-color-control input[type="color"],
+.scene-board-colors input[type="color"] {
+  width: 32px;
+  height: 29px;
+  padding: 3px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.scene-color-control input[type="color"] { margin-bottom: 5px; }
+.scene-board-colors { display: flex; flex-wrap: wrap; gap: 4px; max-height: 100px; overflow: auto; }
+#scene-board-colors:empty { display: none; }
+.scene-copy-active .scene-editable [data-scene-node] [data-hit] { cursor: text; }
+.scene-editable:has([data-scene-transform]) [data-scene-node].scene-selected:focus-visible { outline: none; }
+.scene-editable:has([data-scene-node].scene-selected:focus-visible) .scene-transform-frame {
+  stroke-width: 3px;
+  stroke-dasharray: none;
+}
 </style></head><body><div id="diff-plate"></div><script>(function (root) {
   'use strict';
   const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
@@ -3594,10 +3644,47 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       value="${esc(value)}"${placeholder ? ` placeholder="${esc(placeholder)}"` : ''}></label>`;
   }
 
+  const isSceneHex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value);
+
   function sceneColor(path, label, fallback = '') {
-    return `<label>${esc(label)}<input class="scene-color" type="text" data-scene-color data-path="${esc(path)}"
-      value="${esc(get(board(), path))}" placeholder="${esc(fallback || '팔레트 기본값')}"
-      autocomplete="off" spellcheck="false" aria-describedby="scene-color-help"></label>`;
+    const value = get(board(), path);
+    const picker = [value, fallback].find(isSceneHex) || '#176255';
+    return `<div class="scene-color-control">
+      <label>${esc(label)}<input class="scene-color" type="text" data-scene-color data-path="${esc(path)}"
+        value="${esc(value)}" placeholder="${esc(fallback || '팔레트 기본값')}"
+        autocomplete="off" spellcheck="false" aria-describedby="scene-color-help"></label>
+      <input type="color" data-scene-color-picker="${esc(path)}" value="${picker.toLowerCase()}" aria-label="${esc(label)} 선택">
+    </div>`;
+  }
+
+  function scenePaints(scene) {
+    const graphics = scene.nodes.flatMap(({graphic}) => {
+      if (!graphic) return [];
+      const defaults = C.createGraphic(graphic.kind);
+      const keys = graphic.kind === 'line' ? ['stroke'] : ['fill','stroke'];
+      return keys.map(key => ({owner:graphic, key, value:graphic[key] ?? defaults[key]}));
+    });
+    const connectors = scene.edges.map(edge => ({owner:edge, key:'color', value:edge.color}));
+    return [...graphics, ...connectors].filter(({value}) => isSceneHex(value));
+  }
+
+  function sceneBoardColors(scene) {
+    const colors = [...new Set(scenePaints(scene).map(({value}) => value.toLowerCase()))];
+    if (!colors.length) return '';
+    return `<div class="section"><h2>도식 색상</h2>
+      <p class="muted">같은 색을 쓰는 모든 요소에 적용됩니다.</p>
+      <div class="scene-board-colors">${colors.map(color =>
+        `<input type="color" data-scene-board-color="${color}" value="${color}" aria-label="${color.toUpperCase()} 일괄 변경" title="${color.toUpperCase()} 일괄 변경">`
+      ).join('')}</div>
+    </div>`;
+  }
+
+  function replaceSceneColor(from, to) {
+    const scene = activeScene();
+    if (!scene || !isSceneHex(from) || !isSceneHex(to) || from.toLowerCase() === to.toLowerCase()) return;
+    const paints = scenePaints(scene).filter(({value}) => value.toLowerCase() === from.toLowerCase());
+    change(() => paints.forEach(({owner,key}) => { owner[key] = to.toUpperCase(); }));
+    $('inspector').querySelector(`[data-scene-board-color="${to.toLowerCase()}"]`)?.focus({preventScroll:true});
   }
 
   function sceneText(path, label, rows) {
@@ -3681,8 +3768,18 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     return `<div class="scene-index"><h3>${title}</h3>${items.length ? `<ul>${markup}</ul>` : `<p class="muted">${empty}</p>`}</div>`;
   }
 
+  function hasSceneCopy(b) {
+    return sceneMode(b) && b.scene.nodes.some(node => node.graphic?.kind === 'text');
+  }
+
   function sceneCopyMode(b = board()) {
-    return scenePanel === 'copy' && sceneMode(b) && b.scene.nodes.some(node => node.graphic?.kind === 'text');
+    return scenePanel === 'copy' && hasSceneCopy(b);
+  }
+
+  function switchScenePanel(mode) {
+    finishEdit(true);
+    scenePanel = mode;
+    render();
   }
 
   function sceneCopyNodes(scene) {
@@ -3749,7 +3846,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
   function sceneStructure(s) {
     const entries = sceneCopyNodes(s);
     const toggle = entries.length ? `<label>작업 모드<select id="scene-panel-mode">
-      ${options({copy:'문구 편집', layout:'배치와 스타일'}, scenePanel)}</select></label>` : '';
+      ${options({copy:'문구 편집', layout:'배치·색상'}, scenePanel)}</select></label>` : '';
     if (entries.length && scenePanel === 'copy') {
       return `<div class="section scene-structure">${toggle}${sceneCopyPanel(entries)}</div>`;
     }
@@ -3801,7 +3898,17 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const color = (key, label, fallback) => sceneColor(p(key), label, defaults[key] ?? fallback);
     const text = kind === 'text';
     const line = kind === 'line';
-    return `${sceneText(path + '.title', text ? '글상자 문구' : '목록 이름', text ? 3 : 1)}
+    const paint = `<h3>${line ? '선 모양' : '채우기와 테두리'}</h3>
+      <div class="field-grid">
+        ${line ? '' : color('fill', text ? '글자 채우기' : '채우기', text ? '#162F36' : 'none')}
+        ${color('stroke', line ? '선 색상' : '테두리 색상', line ? '#176255' : 'none')}
+        ${numeric('strokeWidth',line ? '선 굵기' : '테두리 굵기')}
+        ${kind === 'rect' ? numeric('radius','모서리 반경') : ''}
+        ${line ? numeric('head','화살촉 크기') : ''}
+      </div>
+      <p id="scene-color-help" class="muted">#RRGGBB를 입력하세요. 색상 없음은 none, 기본값은 빈칸입니다.${line ? ' 화살촉은 0으로 없앱니다.' : ''}</p>
+      <p id="scene-color-error" class="scene-error" role="alert" hidden></p>`;
+    return `${paint}${sceneText(path + '.title', text ? '글상자 문구' : '목록 이름', text ? 3 : 1)}
       ${text ? `<h3>글자 설정</h3>
         <div class="field-grid">
           ${sceneNumber(path + '.titleSize','글자 크기',18)}
@@ -3818,17 +3925,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
           ${sceneNumber(p('end.0'),'끝 X',lineEndpoints.end[0])}
           ${sceneNumber(p('end.1'),'끝 Y',lineEndpoints.end[1])}
         </div>
-        <p class="muted">각 축의 0은 왼쪽·위, 1은 오른쪽·아래입니다.</p>` : ''}
-      <h3>${line ? '선 모양' : '채우기와 테두리'}</h3>
-      <div class="field-grid">
-        ${line ? '' : color('fill', text ? '글자 채우기' : '채우기', text ? '#162F36' : 'none')}
-        ${color('stroke', line ? '선 색상' : '테두리 색상', line ? '#176255' : 'none')}
-        ${numeric('strokeWidth',line ? '선 굵기' : '테두리 굵기')}
-        ${kind === 'rect' ? numeric('radius','모서리 반경') : ''}
-        ${line ? numeric('head','화살촉 크기') : ''}
-      </div>
-      <p id="scene-color-help" class="muted">#RRGGBB를 입력하세요. 색상 없음은 none, 기본값은 빈칸입니다.${line ? ' 화살촉은 0으로 없앱니다.' : ''}</p>
-      <p id="scene-color-error" class="scene-error" role="alert" hidden></p>`;
+        <p class="muted">각 축의 0은 왼쪽·위, 1은 오른쪽·아래입니다.</p>` : ''}`;
   }
 
   function sceneInspector() {
@@ -3928,7 +4025,8 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       else if (Array.isArray(value)) selection += field(selected, '선택한 항목', 'lines');
       else selection += '<p class="muted">왼쪽 패널에서 항목을 수정할 수 있습니다.</p>';
     }
-    return `${copyMode ? '' : `<div class="section"><h2>선택 항목</h2>${selection}</div>`}
+    const boardColors = free && !copyMode ? `<div id="scene-board-colors">${sceneBoardColors(b.scene)}</div>` : '';
+    return `${boardColors}${copyMode ? '' : `<div class="section"><h2>선택 항목</h2>${selection}</div>`}
     <div class="section"><h2>스타일과 출력</h2>${select('face','글꼴',Object.fromEntries(Object.entries(C.FACES).map(([k,v])=>[k,v.label])))}${select('palette','팔레트',Object.fromEntries(Object.entries(C.PALETTES).map(([k,v])=>[k,v.label])))}
       <div class="field-grid">
         ${select('cardPadding','카드 안쪽 여백',cardTypography.cardPadding,'balanced')}
@@ -3942,7 +4040,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       ${free ? '<p id="v4-format-note" class="muted">자유 배치는 프로젝트 저장을 사용하세요. 템플릿 보기에서 v4로 내보낼 수 있습니다.</p>' : ''}
     </div>`;
   }
-  function shell() { mount.innerHTML=`<header class="topbar"><div class="brand"><div class="brand-wordmark"><span class="wordmark-light">${WORDMARK_LIGHT}</span><span class="wordmark-dark">${WORDMARK_DARK}</span></div><span class="brand-name">diff.plate</span></div><div class="actions"><button data-action="toggle-theme" id="theme-toggle" aria-pressed="true">☀ 라이트 UI</button><button data-action="gallery">보고서 예시</button><button data-action="draft" class="primary">✦ 빠른 초안</button><button data-action="open">원본 열기</button><input id="file" type="file" accept=".json,application/json" hidden><button data-action="save">프로젝트 저장</button><button data-action="save-as">다른 이름으로 저장</button><button data-action="revision">수정본 시작</button><button data-action="mail">수정 설명 메일</button><button data-project-action="open">스타일·인쇄 점검</button><button data-action="print">인쇄</button><button data-action="lock" id="lock-btn" title="작업실 잠금">잠금</button></div></header><nav class="tabs" id="tabs" aria-label="보드 탭"></nav><main class="workspace"><aside class="side" id="structure" aria-label="구조 편집"></aside><section class="canvas-panel"><div class="canvas-toolbar"><strong>캔버스</strong><span id="canvas-help" class="muted">두 번 눌러 편집 · 핀치/⌘스크롤 확대·축소</span><span class="spacer"></span><button data-action="a4-preview" id="a4-preview" aria-pressed="false">A4 지면 비율</button><button data-action="compare" id="compare">연동 비교</button><button data-action="undo" id="undo">실행 취소</button><button data-action="redo" id="redo">다시 실행</button></div><div class="canvas-area" id="canvas-area"><div id="canvas-grid" class="canvas-grid"></div></div><div id="metrics" class="metrics" aria-live="polite"></div><div class="bottom"><span id="status" class="status" role="status"></span><div class="row"><button data-action="minus">−</button><span id="zoom"></span><button data-action="plus">＋</button><button data-action="fit">화면 맞춤</button></div></div></section><aside class="side right" id="inspector" aria-label="스타일 및 출력"></aside></main><div id="print-sheet"></div><div class="drop-overlay" id="drop-overlay" hidden aria-hidden="true"><div>JSON 파일을 놓아 열기</div></div><dialog id="template-dialog" class="dialog template-dialog"><h2>예시 갤러리</h2><p class="muted">보고서 도식 예시를 고르거나 원하는 유형의 빈 보드로 바로 시작할 수 있습니다.</p><div class="empty-bar"><strong>빈 보드 시작</strong><select id="empty-kind-select" aria-label="빈 보드 유형">${options(kinds,board().kind)}</select><button data-action="create-empty">빈 보드 만들기</button></div><div id="tpl-filters" class="tpl-filters"></div><div id="tpl-grid" class="tpl-grid"></div><div class="actions"><button data-action="close-gallery">닫기</button></div></dialog><dialog id="draft-dialog" class="dialog"><h2>아이디어에서 빠른 초안</h2><p class="muted">들여쓰기 개요, 화살표로 이어진 단계 또는 마크다운 표를 붙여넣으세요.</p><label>내용<textarea id="draft-text" placeholder="예: 준비 → 검토 → 적용"></textarea></label><div class="row"><label>도식 유형<select id="draft-kind">${options(kinds,board().kind)}</select></label><label>팔레트<select id="draft-palette">${options(Object.fromEntries(Object.entries(C.PALETTES).map(([k,v])=>[k,v.label])),board().palette)}</select></label></div><label>제목<input id="draft-title" placeholder="새 도식"></label><div class="actions"><button data-action="close-draft">취소</button><button data-action="draft-replace">현재 보드에 덮어쓰기</button><button data-action="draft-new" class="primary">새 보드로 생성</button></div></dialog><dialog id="mail-dialog" class="dialog"><h2>수정 설명 메일</h2><p class="muted">현재 보드와 수정 시작 시점을 비교한 초안입니다.</p><label>제목<input id="mail-subject"></label><label>본문<textarea id="mail-body"></textarea></label><p id="mail-status" class="muted"></p><div class="actions"><button data-action="close-mail">닫기</button><button data-action="copy-subject">제목 복사</button><button data-action="copy-body" class="primary">본문 복사</button></div></dialog>`; }
+  function shell() { mount.innerHTML=`<header class="topbar"><div class="brand"><div class="brand-wordmark"><span class="wordmark-light">${WORDMARK_LIGHT}</span><span class="wordmark-dark">${WORDMARK_DARK}</span></div><span class="brand-name">diff.plate</span></div><div class="actions"><button data-action="toggle-theme" id="theme-toggle" aria-pressed="true">☀ 라이트 UI</button><button data-action="gallery">보고서 예시</button><button data-action="draft" class="primary">✦ 빠른 초안</button><button data-action="open">원본 열기</button><input id="file" type="file" accept=".json,application/json" hidden><button data-action="save">프로젝트 저장</button><button data-action="save-as">다른 이름으로 저장</button><button data-action="revision">수정본 시작</button><button data-action="mail">수정 설명 메일</button><button data-project-action="open">스타일·인쇄 점검</button><button data-action="print">인쇄</button><button data-action="lock" id="lock-btn" title="작업실 잠금">잠금</button></div></header><nav class="tabs" id="tabs" aria-label="보드 탭"></nav><main class="workspace"><aside class="side" id="structure" aria-label="구조 편집"></aside><section class="canvas-panel"><div class="canvas-toolbar"><strong>캔버스</strong><div id="scene-panel-switch" role="group" aria-label="캔버스 편집 모드" hidden><label><input type="radio" name="scene-panel" value="copy"><span>문구 편집</span></label><label><input type="radio" name="scene-panel" value="layout"><span>배치·색상</span></label></div><span id="canvas-help" class="muted">두 번 눌러 편집 · 핀치/⌘스크롤 확대·축소</span><span class="spacer"></span><button data-action="a4-preview" id="a4-preview" aria-pressed="false">A4 지면 비율</button><button data-action="compare" id="compare">연동 비교</button><button data-action="undo" id="undo">실행 취소</button><button data-action="redo" id="redo">다시 실행</button></div><div class="canvas-area" id="canvas-area"><div id="canvas-grid" class="canvas-grid"></div></div><div id="metrics" class="metrics" aria-live="polite"></div><div class="bottom"><span id="status" class="status" role="status"></span><div class="row"><button data-action="minus">−</button><span id="zoom"></span><button data-action="plus">＋</button><button data-action="fit">화면 맞춤</button></div></div></section><aside class="side right" id="inspector" aria-label="스타일 및 출력"></aside></main><div id="print-sheet"></div><div class="drop-overlay" id="drop-overlay" hidden aria-hidden="true"><div>JSON 파일을 놓아 열기</div></div><dialog id="template-dialog" class="dialog template-dialog"><h2>예시 갤러리</h2><p class="muted">보고서 도식 예시를 고르거나 원하는 유형의 빈 보드로 바로 시작할 수 있습니다.</p><div class="empty-bar"><strong>빈 보드 시작</strong><select id="empty-kind-select" aria-label="빈 보드 유형">${options(kinds,board().kind)}</select><button data-action="create-empty">빈 보드 만들기</button></div><div id="tpl-filters" class="tpl-filters"></div><div id="tpl-grid" class="tpl-grid"></div><div class="actions"><button data-action="close-gallery">닫기</button></div></dialog><dialog id="draft-dialog" class="dialog"><h2>아이디어에서 빠른 초안</h2><p class="muted">들여쓰기 개요, 화살표로 이어진 단계 또는 마크다운 표를 붙여넣으세요.</p><label>내용<textarea id="draft-text" placeholder="예: 준비 → 검토 → 적용"></textarea></label><div class="row"><label>도식 유형<select id="draft-kind">${options(kinds,board().kind)}</select></label><label>팔레트<select id="draft-palette">${options(Object.fromEntries(Object.entries(C.PALETTES).map(([k,v])=>[k,v.label])),board().palette)}</select></label></div><label>제목<input id="draft-title" placeholder="새 도식"></label><div class="actions"><button data-action="close-draft">취소</button><button data-action="draft-replace">현재 보드에 덮어쓰기</button><button data-action="draft-new" class="primary">새 보드로 생성</button></div></dialog><dialog id="mail-dialog" class="dialog"><h2>수정 설명 메일</h2><p class="muted">현재 보드와 수정 시작 시점을 비교한 초안입니다.</p><label>제목<input id="mail-subject"></label><label>본문<textarea id="mail-body"></textarea></label><p id="mail-status" class="muted"></p><div class="actions"><button data-action="close-mail">닫기</button><button data-action="copy-subject">제목 복사</button><button data-action="copy-body" class="primary">본문 복사</button></div></dialog>`; }
   const reportFilter = '보고서 편집';
   let galleryFilter = reportExamples.length ? reportFilter : '전체';
   const galleryGroups = {'전체':null,...(reportExamples.length ? {[reportFilter]:null} : {}),'절차·순환':['process','cycle'],'매트릭스·비교':['matrix','compare'],'위계·피라미드':['hierarchy'],'표·성과·벤토':['hybrid','kpi','bento']};
@@ -3996,6 +4094,40 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       el.classList.toggle('scene-selected', active);
       if (el.hasAttribute('tabindex')) el.setAttribute('aria-pressed', String(active));
     });
+    renderSceneResizeHandle();
+  }
+
+  function renderSceneResizeHandle() {
+    const svg = $('canvas-grid').querySelector('.scene-editable svg');
+    if (!svg) return;
+    svg.querySelector('[data-scene-transform]')?.remove();
+    const picked = sceneItem();
+    if (sceneCopyMode() || picked?.collection !== 'nodes') return;
+    const scale = svg.getScreenCTM()?.a || 1;
+    const size = 13 / Math.abs(scale);
+    const { item, path } = picked;
+    const scene = activeScene();
+    const element = (tag, attributes) => {
+      const node = document.createElementNS(svg.namespaceURI, tag);
+      Object.entries(attributes).forEach(([key,value]) => node.setAttribute(key, value));
+      return node;
+    };
+    const transform = element('g', {'data-scene-transform':'', 'aria-hidden':'true'});
+    const frame = element('rect', {
+      class:'scene-transform-frame', x:item.x, y:item.y, width:item.w, height:item.h,
+      'vector-effect':'non-scaling-stroke'
+    });
+    const handle = element('rect', {
+      'data-scene-resize':path, width:size, height:size, rx:size * .15,
+      x:clamp(item.x + item.w - size / 2, 0, Math.max(0, scene.width - size)),
+      y:clamp(item.y + item.h - size / 2, 0, Math.max(0, scene.height - size)),
+      'vector-effect':'non-scaling-stroke'
+    });
+    const title = element('title', {});
+    title.textContent = '끌어서 크기 조절';
+    handle.appendChild(title);
+    transform.append(frame, handle);
+    svg.appendChild(transform);
   }
 
   function chooseScene(path, focusInspector = false) {
@@ -4038,6 +4170,9 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const grid = $('canvas-grid');
     grid.classList.toggle('compare', !!variants);
     grid.classList.toggle('scene-copy-active', sceneCopyMode(b));
+    const modeSwitch = $('scene-panel-switch');
+    modeSwitch.hidden = !hasSceneCopy(b);
+    modeSwitch.querySelectorAll('input').forEach(input => { input.checked = input.value === scenePanel; });
     grid.innerHTML = '';
     for (const [label, view] of entries) {
       const editableScene = free && sceneMode(view);
@@ -4074,7 +4209,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     }
     syncEditorialExportControls();
     $('canvas-help').textContent = sceneCopyMode(b) ? '문구를 클릭하여 선택' :
-      free ? '클릭하여 선택 · 노드를 끌어 이동 · 핀치/⌘스크롤 확대·축소' : '두 번 눌러 편집 · 핀치/⌘스크롤 확대·축소';
+      free ? '요소를 끌어 이동 · 모서리를 끌어 크기 조절' : '두 번 눌러 편집 · 핀치/⌘스크롤 확대·축소';
     try {
       const m = C.analyzePrintMetrics(b, grid.querySelector('svg'));
       $('metrics').innerHTML = `인쇄 예상 · ${{mini:'미니',medium:'중폭',full:'전폭'}[m.tier] || ''} · ${Number(m.widthMm).toFixed(1)} × ${Number(m.heightMm).toFixed(1)} mm · ${m.pxW} × ${m.pxH} px · 최소 글자 ${Number(m.minFontPt).toFixed(1)} pt · 최소 선 ${Number(m.minStrokePt).toFixed(2)} pt${m.warnings.length ? `<div class="warning">${m.warnings.map(esc).join(' · ')}</div>` : ''}`;
@@ -4102,6 +4237,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     } else {
       document.querySelectorAll('#canvas-grid .paper-wrap').forEach(wrap => { wrap.style.width = (zoom * 100) + '%'; });
     }
+    renderSceneResizeHandle();
     const label = $('zoom');
     if (label) label.textContent = Math.round(zoom * 100) + '%';
     if (area) {
@@ -4196,7 +4332,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     } else if (el.hasAttribute('data-scene-color')) {
       value = value.trim();
       const noPaint = graphic && value.toLowerCase() === 'none';
-      const valid = !value || noPaint || /^#[0-9a-f]{6}$/i.test(value);
+      const valid = !value || noPaint || isSceneHex(value);
       el.setAttribute('aria-invalid', String(!valid));
       const error = $('scene-color-error');
       error.hidden = !el.closest('.scene-inspector').querySelector('[data-scene-color][aria-invalid="true"]');
@@ -4206,6 +4342,8 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       if (!valid) return;
       value = noPaint ? 'none' : value.toUpperCase() || undefined;
       el.value = value ?? '';
+      const picker = el.closest('.scene-color-control').querySelector('[data-scene-color-picker]');
+      picker.value = ([value, el.placeholder].find(isSceneHex) || '#176255').toLowerCase();
     } else if (key === 'fontWeight' && graphic) {
       value = Number(value);
       if (!graphicFontWeights.includes(value)) return;
@@ -4260,6 +4398,8 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
         button.querySelector('.scene-index-name').textContent = sceneName(item.item, item.collection);
       });
     }
+    const boardColors = $('scene-board-colors');
+    if (boardColors && el.hasAttribute('data-scene-color')) boardColors.innerHTML = sceneBoardColors(scene);
     if (key === 'title') {
       filterSceneCopy();
       const input = $('scene-copy-text');
@@ -4453,16 +4593,17 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
   function startDrag(e) {
     if (e.button !== 0 || e.isPrimary === false || drag || editor) return;
     const free = !!activeScene();
-    const target = free ? e.target.closest('.scene-editable [data-scene-node]') : e.target.closest('[data-draggable="1"]');
+    const resize = free && e.target.closest('[data-scene-resize]');
+    const target = free ? resize || e.target.closest('.scene-editable [data-scene-node]') : e.target.closest('[data-draggable="1"]');
     if (!target || (!free && board().kind !== 'hierarchy')) return;
     const wrap = target.closest('.paper-wrap');
     const matrix = wrap.querySelector('svg')?.getScreenCTM();
     if (!matrix) return;
     const common = {id:e.pointerId, startX:e.clientX, startY:e.clientY, inverse:matrix.inverse(), moved:false};
     if (free) {
-      const path = sceneElementPath(target);
+      const path = resize ? resize.dataset.sceneResize : sceneElementPath(target);
       const picked = sceneItem(path);
-      if (picked) drag = {...common, path, item:picked.item, previousSelection:selected};
+      if (picked) drag = {...common, path, item:picked.item, previousSelection:selected, axes:resize ? ['w','h'] : ['x','y']};
       return;
     }
     const node = board().hierarchy.nodes.find(n => n.id === target.dataset.nodeId);
@@ -4486,7 +4627,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       if (!scene || !scene.nodes.includes(drag.item)) return;
       if (!drag.moved) {
         drag.before = snapshot();
-        drag.original = [drag.item.x, drag.item.y];
+        drag.original = drag.axes.map(key => drag.item[key]);
         selected = drag.path;
         const grid = $('canvas-grid');
         // The grid survives redraws while the SVG elements are replaced.
@@ -4496,12 +4637,13 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
         $('inspector').innerHTML = inspector();
         $('inspector').scrollTop = 0;
       }
-      const {item} = drag;
-      const round = value => Math.round(value * 100) / 100;
-      item.x = clamp(round(drag.original[0] + deltaX), 0, scene.width - item.w);
-      item.y = clamp(round(drag.original[1] + deltaY), 0, scene.height - item.h);
-      $('inspector').querySelector(`[data-path="${drag.path}.x"]`).value = item.x;
-      $('inspector').querySelector(`[data-path="${drag.path}.y"]`).value = item.y;
+      const deltas = [deltaX, deltaY];
+      drag.axes.forEach((key, axis) => {
+        const path = drag.path + '.' + key;
+        const [min, max] = sceneNumberBounds(path);
+        drag.item[key] = clamp(Math.round((drag.original[axis] + deltas[axis]) * 100) / 100, min, max);
+        $('inspector').querySelector(`[data-path="${path}"]`).value = drag.item[key];
+      });
     } else {
       const n = board().hierarchy.nodes.find(node => node.id === drag.nodeId);
       if (!n) return;
@@ -4734,6 +4876,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       if (drag) return;
       const hit = e.target.closest('[data-hit][data-path]');
       if (e.target.closest('.scene-editable')) {
+        if (e.target.closest('[data-scene-resize]')) return;
         const path = sceneElementPath(e.target);
         finishEdit(true);
         chooseScene(path);
@@ -4752,13 +4895,22 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       sceneValueChange(e.target);
     });
     mount.addEventListener('change',e=>{const el=e.target;
-      if (el.id === 'scene-panel-mode') {
-        scenePanel = el.value;
-        render();
-        $('scene-panel-mode')?.focus();
+      if (el.id === 'scene-panel-mode' || el.name === 'scene-panel') {
+        switchScenePanel(el.value);
+        if (el.id) $('scene-panel-mode')?.focus();
         return;
       }
-if(el.id==='gray'){grayscale=el.checked;renderCanvas();}else if(el.id==='mm-preset'){if(el.value!=='custom')change(()=>board().mm=Number(el.value));}else if(el.dataset.path)valueChange(el);});
+      if (el.hasAttribute('data-scene-color-picker')) {
+        const field = el.closest('.scene-color-control').querySelector('[data-scene-color]');
+        field.value = el.value;
+        sceneValueChange(field);
+        return;
+      }
+      if (el.hasAttribute('data-scene-board-color')) {
+        replaceSceneColor(el.dataset.sceneBoardColor, el.value);
+        return;
+      }
+      if(el.id==='gray'){grayscale=el.checked;renderCanvas();}else if(el.id==='mm-preset'){if(el.value!=='custom')change(()=>board().mm=Number(el.value));}else if(el.dataset.path)valueChange(el);});
     $('file').addEventListener('change',async e=>{const file=e.target.files[0];e.target.value='';if(file)await loadFile(file,null);});
     let dragDepth=0;
     const hasFiles=e=>unlocked&&Array.from(e.dataTransfer?.types||[]).includes('Files');
