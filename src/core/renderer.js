@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  const Core = (root.DiffStudioCore = root.DiffStudioCore || {});
+  const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
   const WIDTH = 600;
   const BODY = 16;
   const STROKE = 1.5;
@@ -27,45 +27,62 @@
   });
   const strokePath = (d, color, dash, width) => tag('path', {
     d, stroke: color, fill: 'none', 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-    'stroke-dasharray': dash === 'dash' ? '6 4' : dash === 'dot' ? '1 4' : undefined
+    'stroke-dasharray': dash
   });
   const polyline = (points, color, dash, width) => strokePath(points.map(([x, y], index) => (index ? 'L' : 'M') + round(x) + ',' + round(y)).join(' '), color, dash, width);
 
-  function arrowHead(start, end, color, size = 5.5) {
+  function arrowHead(start, end, color, size = 10.5) {
     const distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
     if (!distance) return '';
     const dx = (end[0] - start[0]) / distance;
     const dy = (end[1] - start[1]) / distance;
     const [x, y] = end;
-    const points = [[x, y], [x - dx * size + dy * size * .55, y - dy * size - dx * size * .55],
-      [x - dx * size - dy * size * .55, y - dy * size + dx * size * .55]];
+    const wing = size * .60;
+    const notch = size * .84;
+    const points = [
+      [x, y],
+      [x - dx * size + dy * wing, y - dy * size - dx * wing],
+      [x - dx * notch, y - dy * notch],
+      [x - dx * size - dy * wing, y - dy * size + dx * wing]
+    ];
     return tag('polygon', { points: points.flat().map(round).join(','), fill: color });
   }
+
+  function toward(start, end, distance, maxShare) {
+    const length = Math.hypot(end[0] - start[0], end[1] - start[1]);
+    const share = length ? Math.min(maxShare, distance / length) : 0;
+    return start.map((value, axis) => value + (end[axis] - value) * share);
+  }
+
+  const pullBack = (ctx, tip, adjoining) => toward(tip, adjoining, ctx.arrowSize * .68, .45);
+  const wireDash = (ctx, dash) => dash === 'dash' ? (ctx.compact ? '8 5' : '7 4') : dash === 'dot' ? '1 4' : undefined;
 
   function connector(ctx, points, color, dash = 'solid', arrow = 'end') {
     const path = points.filter((point, index) => index === 0 || point.some((value, axis) => value !== points[index - 1][axis]));
     if (path.length < 2) return '';
-    let markup = polyline(path, color, dash, ctx.stroke);
-    if (arrow === 'end' || arrow === 'both') markup += arrowHead(path.at(-2), path.at(-1), color);
-    if (arrow === 'both' || arrow === 'start') markup += arrowHead(path[1], path[0], color);
+    const shaft = [...path];
+    const first = arrow === 'start' || arrow === 'both';
+    const last = arrow === 'end' || arrow === 'both';
+    if (first) shaft[0] = pullBack(ctx, path[0], path[1]);
+    if (last) shaft[shaft.length - 1] = pullBack(ctx, path.at(-1), path.at(-2));
+    let markup = polyline(shaft, color, wireDash(ctx, dash), ctx.wireStroke);
+    if (first) markup += arrowHead(path[1], path[0], color, ctx.arrowSize);
+    if (last) markup += arrowHead(path.at(-2), path.at(-1), color, ctx.arrowSize);
     return markup;
   }
 
   function curvedConnector(ctx, points, color) {
     const coordinates = point => point.map(round).join(',');
     const ends = points.slice(1, -1);
-    function approach(from, to) {
-      const length = Math.hypot(to[0] - from[0], to[1] - from[1]);
-      const share = length ? Math.min(7 / length, .5) : 0;
-      return from.map((value, axis) => value + (to[axis] - value) * share);
-    }
     let path = 'M' + coordinates(points[0]);
     ends.forEach((point, index) => {
-      path += ' L' + coordinates(approach(point, points[index])) +
-        ' Q' + coordinates(point) + ',' + coordinates(approach(point, points[index + 2]));
+      path += ' L' + coordinates(toward(point, points[index], 7, .5)) +
+        ' Q' + coordinates(point) + ',' + coordinates(toward(point, points[index + 2], 7, .5));
     });
     const end = points.at(-1);
-    return strokePath(path + ' L' + coordinates(end), color, 'dash', ctx.stroke) + arrowHead(points.at(-2), end, color);
+    const adjoining = points.at(-2);
+    return strokePath(path + ' L' + coordinates(pullBack(ctx, end, adjoining)), color, wireDash(ctx, 'dash'), ctx.wireStroke) +
+      arrowHead(adjoining, end, color, ctx.arrowSize);
   }
 
   const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : null;
@@ -134,6 +151,7 @@
     return {
       board, palette, face: Core.FACES[board.face] || Core.FACES.reportPair,
       compact, body, margin, inner: WIDTH - margin * 2, stroke: compact ? 2.2 : STROKE,
+      wireStroke: compact ? 3.2 : 2.6, arrowSize: compact ? 12 : 10.5,
       space: value => compact ? Math.round(value * .75) : value,
       editing: Boolean(options.editing && !options.forExport),
       selectedPath: options.forExport ? null : options.selectedPath,
@@ -245,7 +263,7 @@
     };
   }
 
-  function drawGrid(entries, columns, x, y, width, gap, create) {
+  function drawGrid(entries, columns, x, y, width, gap, create, rowGap = gap) {
     const cell = (width - (columns - 1) * gap) / columns;
     const boxes = [];
     const markup = [];
@@ -257,9 +275,9 @@
         boxes.push(geometry(left, y, cell, height));
         markup.push(card.draw(left, y, height));
       });
-      y += height + gap;
+      y += height + rowGap;
     }
-    return { markup: markup.join(''), boxes, y: entries.length ? y - gap : y };
+    return { markup: markup.join(''), boxes, y: entries.length ? y - rowGap : y };
   }
 
   function header(ctx) {
@@ -277,8 +295,16 @@
   function processEngine(ctx, y) {
     const { process } = ctx.board;
     const { palette: p, margin, inner, space } = ctx;
-    const gap = process.cols === 6 ? 12 : space(16);
-    const steps = drawGrid(process.steps, process.cols, margin, y, inner, gap, (item, index, width) => {
+    const colGap = process.cols === 6 ? 18 : ctx.compact ? 22 : 26;
+    const rowGap = ctx.compact ? 30 : 34;
+    const { feedback } = process;
+    const feedbackFromRow = Math.floor(feedback.fromIndex / process.cols);
+    const feedbackToRow = Math.floor(feedback.toIndex / process.cols);
+    const hasFeedback = feedback.enabled && feedback.fromIndex !== feedback.toIndex &&
+      feedback.fromIndex < process.steps.length && feedback.toIndex < process.steps.length;
+    const multiRow = hasFeedback && feedbackFromRow !== feedbackToRow;
+    const topCorridor = multiRow ? 16 : 0;
+    const steps = drawGrid(process.steps, process.cols, margin, y + topCorridor, inner, colGap, (item, index, width) => {
       const pad = space(process.cols === 6 ? 7 : 11);
       const text = fieldGetter(ctx, item, 'process.steps.' + index, 'process', width - pad * 2);
       return card(ctx, width, compose([
@@ -287,39 +313,36 @@
         text('items', subStyle(ctx)),
         text('badge', subStyle(ctx, { weight: 650 }))
       ], 3), item, { pad });
-    });
+    }, rowGap);
     let markup = steps.markup;
     for (const [index, b] of steps.boxes.slice(1).entries()) {
       const a = steps.boxes[index];
       if (b.y === a.y) {
         const mid = a.y + a.height / 2;
-        markup += connector(ctx, [[a.x + a.width + 1, mid], [b.x - 2, mid]], p.accent);
+        markup += connector(ctx, [[a.x + a.width + 1, mid], [b.x - 2, mid]], p.primary);
       } else {
-        const gutter = (a.y + a.height + b.y) / 2;
-        markup += connector(ctx, [[a.x + a.width + 1, a.y + a.height - 11], [WIDTH - 8, a.y + a.height - 11],
-          [WIDTH - 8, gutter], [8, gutter], [8, b.y + 11], [b.x - 2, b.y + 11]], p.accent);
+        const gutterY = (a.y + a.height + b.y) / 2;
+        const start = port(a, 's');
+        const end = extend(port(b, 'n'), 'n', 1);
+        markup += connector(ctx, [start, [start[0], gutterY], [end[0], gutterY], end], p.primary);
       }
     }
     y = steps.y;
-    const feedback = process.feedback;
-    const from = steps.boxes[feedback.fromIndex];
-    const to = steps.boxes[feedback.toIndex];
-    if (feedback.enabled && from && to && from !== to) {
+    if (hasFeedback) {
+      const from = steps.boxes[feedback.fromIndex];
+      const to = steps.boxes[feedback.toIndex];
       const start = [from.x + from.width * .62, from.y + from.height];
-      const end = [to.x + to.width * .38, to.y + to.height + 2];
-      const lane = to.y === from.y ? from.y + from.height + (y === from.y + from.height ? 23 : 5) : y + 22;
-      const color = p.accent;
-      if (to.y === from.y) {
-        const d = 'M' + start.map(round).join(',') + ' C' + [start[0], lane, end[0], lane, ...end].map(round).join(',');
-        markup += strokePath(d, color, 'dash', ctx.stroke) + arrowHead([end[0], lane], end, color);
+      const lane = from.y + from.height + rowGap * .68;
+      if (multiRow) {
+        const side = margin / 2;
+        const targetLane = to.y - topCorridor;
+        const end = port(to, 'n');
+        markup += curvedConnector(ctx, [start, [start[0], lane], [side, lane], [side, targetLane], [end[0], targetLane], end], p.accent);
       } else {
-        const side = margin - 7;
-        const fromY = Math.min(lane, from.y + from.height + 5);
-        const toY = Math.min(lane, to.y + to.height + 5);
-        const points = [start, [start[0], fromY], [side, fromY], [side, toY], [end[0], toY], end];
-        markup += curvedConnector(ctx, points, color);
+        const end = [to.x + to.width * .38, to.y + to.height];
+        markup += curvedConnector(ctx, [start, [start[0], lane], [end[0], lane], end], p.accent);
       }
-      const label = field(ctx, feedback.label, 'process.feedback.label', ctx.board.id, 'process', inner, { align: 'center', color });
+      const label = field(ctx, feedback.label, 'process.feedback.label', ctx.board.id, 'process', inner, { align: 'center', color: p.accent });
       y = Math.max(y + 10, lane + 4);
       markup += label.draw(margin, y);
       y += label.height;
@@ -338,6 +361,231 @@
       });
       markup += title.markup + grid.markup;
       y = grid.y;
+    }
+    return { markup, y };
+  }
+
+  function matrixEngine(ctx, y) {
+    const { board, palette: p, margin, inner, space } = ctx;
+    const { matrix } = board;
+    const pad = space(12);
+    const gridX = margin + (matrix.showAxes ? 28 : 0);
+    const gridWidth = WIDTH - margin - gridX;
+    const boardText = (key, width, style) => field(ctx, matrix[key], 'matrix.' + key, board.id, 'matrix', width, style);
+    const axisStyle = { color: p.primary, weight: 750 };
+    let markup = '';
+    if (matrix.showAxes) {
+      const axis = boardText('yAxis', gridWidth, axisStyle);
+      markup += axis.draw(margin, y);
+      y += axis.height + 10;
+    }
+    const gridTop = y;
+    const grid = drawGrid(matrix.quadrants, 2, gridX, gridTop, gridWidth, 16, (item, index, width) => {
+      const text = fieldGetter(ctx, item, 'matrix.quadrants.' + index, 'matrix', width - pad * 2);
+      const check = (item.tone === 'check' || item.status === 'check') && ctx.checks;
+      const dark = item.tone === 'navy' && !check;
+      const highlight = item.status === 'highlight';
+      const ink = check ? p.checkInk : dark ? p.paper : p.primary;
+      const fill = dark ? p.primary : item.tone === 'mint' ? (board.palette === 'mono' ? p.tint : ctx.color('#e3f4ef')) :
+        item.tone === 'blue' || highlight ? p.tint : p.paper;
+      return card(ctx, width, compose([
+        text('code', { color: ink, weight: 750 }),
+        text('title', { ...headingStyle, color: ink }),
+        text('items', { color: check || dark ? ink : p.muted })
+      ], space(3)), item, { pad, fill, check: item.tone === 'check' || item.status === 'check', stroke: highlight ? p.primary : undefined });
+    });
+    markup += grid.markup;
+    y = grid.y;
+    const summary = compose([
+      boardText('summaryTitle', inner - pad * 2, { ...headingStyle, color: p.primary, optional: true }),
+      boardText('summary', inner - pad * 2, subStyle(ctx))
+    ], space(4));
+    const synthesisX = gridX + gridWidth / 2;
+    const synthesisStart = y;
+    if (matrix.showAxes) {
+      y = Math.max(y, gridTop + 32) + 16;
+      const axisX = margin + 4;
+      const xStart = summary.height && grid.boxes.length ? synthesisX + 24 : axisX;
+      const labelX = Math.max(xStart, gridX);
+      const axis = boardText('xAxis', WIDTH - margin - labelX, { ...axisStyle, align: 'right' });
+      markup += connector(ctx, [[axisX, y], [axisX, gridTop - 2]], p.primary);
+      markup += connector(ctx, [[xStart, y], [WIDTH - margin, y]], p.primary);
+      markup += axis.draw(labelX, y + 7);
+      y += axis.height + 7;
+    }
+    if (summary.height) {
+      y += grid.boxes.length ? 28 : 12;
+      if (grid.boxes.length) markup += connector(ctx, [[synthesisX, synthesisStart], [synthesisX, y]], p.primary);
+      const artwork = card(ctx, inner, summary, {}, { pad, fill: p.tint, stroke: p.primary });
+      markup += artwork.draw(margin, y);
+      y += artwork.height;
+    }
+    return { markup, y };
+  }
+
+  function compareEngine(ctx, y) {
+    const { board, palette: p, margin, inner, space } = ctx;
+    const { compare } = board;
+    const columns = compare.layout === 'columns';
+    const channel = columns ? 44 : 36;
+    const width = (inner - channel) / 2;
+    const rightX = margin + width + channel;
+    const pad = space(12);
+    const titleChannel = 144;
+    const titleWidth = (inner - titleChannel) / 2;
+    const headerText = (key, span, style) => field(ctx, compare[key], 'compare.' + key, board.id, 'compare', span, style);
+    const headerStyle = { ...headingStyle, color: p.paper, align: 'center' };
+    const left = headerText('leftHeader', titleWidth - pad * 2, headerStyle);
+    const right = headerText('rightHeader', titleWidth - pad * 2, headerStyle);
+    const arrow = headerText('arrowLabel', titleChannel - pad * 3, { color: p.primary, align: 'center', weight: 750 });
+    const headerHeight = Math.max(left.height, right.height, arrow.height) + pad * 2;
+    const headerCard = (label, x) => label.height ? surface(ctx, x, y, titleWidth, headerHeight, { fill: p.primary, stroke: p.primary }) +
+      label.draw(x + pad, y + (headerHeight - label.height) / 2) : '';
+    let markup = headerCard(left, margin) + headerCard(right, WIDTH - margin - titleWidth);
+    if (arrow.height) {
+      const x = margin + titleWidth + pad / 2;
+      const top = y + (headerHeight - arrow.height) / 2;
+      markup += rect(x, top - 4, titleChannel - pad, arrow.height + 8, { fill: p.tint, rx: 10 }) +
+        arrow.draw(x + pad, top);
+    }
+    y += headerHeight + 12;
+    const bodyTop = y;
+    const rows = [];
+    for (const [index, pair] of compare.pairs.entries()) {
+      const inset = columns ? 6 : 0;
+      const cardWidth = width - inset * 2;
+      const path = 'compare.pairs.' + index;
+      const text = fieldGetter(ctx, pair, path, 'compare', cardWidth - pad * 2);
+      const flagged = isCheck(pair) && ctx.checks;
+      const tone = flagged ? p.checkInk : p.primary;
+      const category = text('category', { optional: true, color: tone, weight: 750 });
+      const badge = text('badge', { optional: true, align: 'right', color: tone, weight: 750 });
+      const metaHeight = Math.max(category.height, badge.height);
+      if (metaHeight) {
+        rows.push(category.draw(margin + inset + pad, y), badge.draw(rightX + inset + pad, y));
+        y += metaHeight + 4;
+      }
+      const leftCard = card(ctx, cardWidth, compose([
+        text('leftTitle', headingStyle), text('leftDesc', subStyle(ctx))
+      ], space(4)), pair, { pad, fill: p.paper });
+      const rightCard = card(ctx, cardWidth, compose([
+        text('rightTitle', { ...headingStyle, color: tone }), text('rightDesc', subStyle(ctx, { color: flagged ? tone : p.muted }))
+      ], space(4)), pair, { pad, stroke: pair.status === 'highlight' ? p.primary : undefined });
+      const height = Math.max(leftCard.height, rightCard.height);
+      const mid = y + height / 2;
+      rows.push(leftCard.draw(margin + inset, y, height), rightCard.draw(rightX + inset, y, height),
+        connector(ctx, [[margin + width + 2, mid], [rightX - 2, mid]], p.primary));
+      y += height + 12;
+    }
+    if (compare.pairs.length) {
+      y -= 12;
+      if (columns) {
+        const height = y - bodyTop + 12;
+        markup += surface(ctx, margin, bodyTop - 6, width, height, { fill: p.tint }) +
+          surface(ctx, rightX, bodyTop - 6, width, height, { fill: p.tint });
+        y += 6;
+      }
+    }
+    return { markup: markup + rows.join(''), y };
+  }
+
+  function cycleNodeCard(ctx, item, index, width) {
+    const { palette: p, space } = ctx;
+    const pad = space(11);
+    const text = fieldGetter(ctx, item, 'cycle.nodes.' + index, 'cycle', width - pad * 2);
+    const color = isCheck(item) && ctx.checks ? p.checkInk : p.primary;
+    return card(ctx, width, compose([
+      text('code', { weight: 750, color, optional: true }),
+      text('title', { ...headingStyle, color }),
+      text('desc', subStyle(ctx))
+    ], space(3)), item, { pad });
+  }
+
+  function cycleCenter(ctx, width, dark) {
+    const { board, palette: p, space } = ctx;
+    const pad = space(12);
+    const text = (key, style) => field(ctx, board.cycle[key], 'cycle.' + key, board.id, 'cycle', width - pad * 2,
+      { align: 'center', color: dark ? p.paper : p.primary, optional: !dark, ...style });
+    const content = compose([text('centerTitle', headingStyle), text('centerSub', {})], space(3));
+    return content.height || dark ? card(ctx, width, content, {},
+      { pad, fill: dark ? p.primary : p.tint, stroke: p.primary }) : null;
+  }
+
+  function hubEngine(ctx, y) {
+    const { board, palette: p, margin, inner } = ctx;
+    const { arrowDir, nodes } = board.cycle;
+    const split = Math.ceil(nodes.length / 2);
+    const gap = 32;
+    const upperCols = Math.min(3, Math.max(1, split));
+    const lowerCols = Math.min(3, Math.max(1, nodes.length - split));
+    const create = (node, index, width) => cycleNodeCard(ctx, node, index, width);
+    const upper = drawGrid(nodes.slice(0, split), upperCols, margin, y, inner, gap, create);
+    const top = upper.y + (split ? gap : 0);
+    const hub = cycleCenter(ctx, inner - 44, true);
+    const base = top + hub.height;
+    const lower = drawGrid(nodes.slice(split), lowerCols, margin, base + (nodes.length > split ? gap : 0), inner, gap,
+      (node, index, width) => create(node, index + split, width));
+    let markup = upper.markup + hub.draw(margin + 22, top) + lower.markup;
+    const arrow = { out: 'end', in: 'start', both: 'both' }[arrowDir];
+    for (const [index, box] of upper.boxes.entries()) {
+      const below = upper.boxes[index + upperCols];
+      const [x, end] = port(box, 's');
+      markup += connector(ctx, [[x, below?.y ?? top], [x, end]], p.primary, 'solid', arrow);
+    }
+    for (const [index, box] of lower.boxes.entries()) {
+      const above = lower.boxes[index - lowerCols];
+      const [x, end] = port(box, 'n');
+      markup += connector(ctx, [[x, above ? above.y + above.height : base], [x, end]], p.primary, 'solid', arrow);
+    }
+    return { markup, y: lower.y };
+  }
+
+  function cycleEngine(ctx, y) {
+    const { board, palette: p, margin, inner } = ctx;
+    const { mode, nodes } = board.cycle;
+    if (mode === 'hub') return hubEngine(ctx, y);
+    const gap = 32;
+    const side = 18;
+    const width = (inner - side * 2 - gap) / 2;
+    const centerWidth = 216;
+    const badge = cycleCenter(ctx, centerWidth, false);
+    const odd = nodes.length % 2 !== 0;
+    const badgeAbove = odd || nodes.length < 4;
+    const boxes = [];
+    let markup = '';
+    if (badge && badgeAbove) {
+      markup += badge.draw((WIDTH - centerWidth) / 2, y);
+      y += badge.height + (nodes.length ? 16 : 0);
+    }
+    for (const [row, entries] of rowsOf(nodes, 2).entries()) {
+      const cards = entries.map((item, index) => cycleNodeCard(ctx, item, row * 2 + index, width));
+      const height = Math.max(...cards.map(card => card.height));
+      if (row === 1 && badge && !badgeAbove) {
+        markup += badge.draw((WIDTH - centerWidth) / 2, y);
+        y += badge.height + gap;
+      }
+      cards.forEach((card, index) => {
+        const column = row % 2 ? 1 - index : index;
+        const x = margin + side + column * (width + gap);
+        boxes.push(geometry(x, y, width, height));
+        markup += card.draw(x, y, height);
+      });
+      y += height + gap;
+    }
+    if (boxes.length) y -= gap;
+    for (const [index, to] of boxes.slice(1).entries()) {
+      const from = boxes[index];
+      const [a, b] = from.y !== to.y ? ['s', 'n'] : from.x < to.x ? ['e', 'w'] : ['w', 'e'];
+      markup += connector(ctx, [port(from, a), port(to, b)], p.primary);
+    }
+    if (boxes.length === 4) {
+      markup += connector(ctx, [port(boxes[3], 'n'), port(boxes[0], 's')], p.primary);
+    } else if (boxes.length > 1) {
+      const first = port(boxes[0], 'w');
+      const last = boxes.at(-1);
+      const [x, bottom] = port(last, 's');
+      y = bottom + gap / 2;
+      markup += connector(ctx, [[x, bottom], [x, y], [margin, y], [margin, first[1]], first], p.primary);
     }
     return { markup, y };
   }
@@ -399,7 +647,7 @@
               surface(ctx, x, y, width, h, { fill, check: isCheck(item) });
             if (editorial && isCheck(item) && (ctx.checks || !ctx.forExport)) {
               content += tag('g', { class: 'check-overlay', display: ctx.checks ? undefined : 'none' },
-                strokePath('M' + round(x) + ',' + round(y) + 'h' + round(width), p.checkBorder, 'dash', 2.2));
+                strokePath('M' + round(x) + ',' + round(y) + 'h' + round(width), p.checkBorder, '6 4', 2.2));
             }
             if (mono) {
               content += rect(x + xPad, y + space(12), monoWidth, mono.height, { rx: editorial ? 0 : 4, fill: dark ? p.secondary : p.accent });
@@ -430,7 +678,7 @@
     const { hybrid } = ctx.board;
     const { space } = ctx;
     const title = section(ctx, hybrid.diagramTitle, 'hybrid.diagramTitle', x, y, width);
-    const grid = drawGrid(hybrid.diagramNodes, columns, x, title.y, width, space(17), (item, index, cell) => {
+    const grid = drawGrid(hybrid.diagramNodes, columns, x, title.y, width, 22, (item, index, cell) => {
       const pad = space(10);
       const text = fieldGetter(ctx, item, 'hybrid.diagramNodes.' + index, 'hybrid', cell - pad * 2);
       return card(ctx, cell, compose([text('title', headingStyle), text('sub', subStyle(ctx))], space(4)), item, { pad });
@@ -440,7 +688,7 @@
       const a = grid.boxes[index];
       const sameRow = a.y === b.y;
       const bottom = a.y + a.height;
-      const color = ctx.palette.accent;
+      const color = ctx.palette.primary;
       if (sameRow) {
         const mid = a.y + a.height / 2;
         markup += connector(ctx, [[a.x + a.width + 1, mid], [b.x - 2, mid]], color);
@@ -532,7 +780,7 @@
     const pad = space(11);
     const textGap = space(4);
     const gap = space(9);
-    const cycleGap = 12;
+    const cycleGap = 22;
     const standard = (item, path, width) => {
       const text = fieldGetter(ctx, item, path, 'kpi', width - pad * 2);
       return card(ctx, width, compose([text('title', { heading: true }), text('sub', subStyle(ctx))], textGap), item, { pad });
@@ -563,12 +811,12 @@
       const prior = cycles.boxes[index];
       if (prior.y === box.y) {
         const mid = box.y + box.height / 2;
-        markup += connector(ctx, [[prior.x + prior.width, mid], [box.x - 1, mid]], p.accent);
+        markup += connector(ctx, [[prior.x + prior.width, mid], [box.x - 1, mid]], p.primary);
       } else {
         const from = prior.x + prior.width / 2;
         const to = box.x + box.width / 2;
         const cross = box.y - cycleGap / 2;
-        markup += connector(ctx, [[from, prior.y + prior.height], [from, cross], [to, cross], [to, box.y - 1]], p.accent);
+        markup += connector(ctx, [[from, prior.y + prior.height], [from, cross], [to, cross], [to, box.y - 1]], p.primary);
       }
     }
     const afterPanels = Math.max(notes.y, rightGrid.y);
@@ -662,10 +910,13 @@
         y += bandHeight + 58;
       }
     } else {
+      const pyramid = direction === 'pyramid';
+      const minShare = levels.length >= 4 ? .44 : .54;
       for (const [level, entries] of levels.entries()) {
         for (const row of rowsOf(entries, 4)) {
           const gap = 18;
-          const rowWidth = direction === 'pyramid' ? inner * Math.min(1, .53 + level * .2) : inner;
+          const share = levels.length <= 1 ? 1 : minShare + (1 - minShare) * level / (levels.length - 1);
+          const rowWidth = pyramid ? inner * share : inner;
           const maxWidth = (rowWidth - (row.length - 1) * gap) / row.length;
           const blocks = row.map(entry => {
             const width = direction === 'pyramid' && row.length === 1 ? maxWidth : bound(entry.node.w, Math.min(102, maxWidth), maxWidth);
@@ -679,7 +930,7 @@
             place(entry, x, y, width, artwork, height);
             x += width + gap;
           }
-          y += height + 52;
+          y += height + (pyramid ? 28 : 52);
         }
       }
     }
@@ -774,16 +1025,18 @@
     const indexed = new Map(boxes.map(box => [box.node.id, box]));
     const p = ctx.palette;
     let wires = '';
+    let bottom = Math.max(y, ...boxes.map(box => box.y + box.height));
     for (const box of boxes) {
       const parent = indexed.get(box.node.parent);
       if (!parent) continue;
       const right = direction === 'right' && parent.x + parent.width < box.x;
       const source = right ? 'e' : 's';
       const target = right ? 'w' : 'n';
-      wires += connector(ctx, elbowPath(parent, box, source, target, boxes, ctx.margin), p.border, 'solid', 'none');
+      const points = elbowPath(parent, box, source, target, boxes, ctx.margin);
+      wires += connector(ctx, points, p.secondary);
+      bottom = Math.max(bottom, ...points.map(point => point[1]));
     }
     let labels = '';
-    let bottom = Math.max(y, ...boxes.map(box => box.y + box.height));
     const occupied = [...boxes];
     for (const [index, edge] of edges.entries()) {
       const from = indexed.get(edge.from);
@@ -805,14 +1058,17 @@
     return { markup: wires + nodes + labels, y: bottom };
   }
 
-  const engines = { process: processEngine, bento: bentoEngine, hybrid: hybridEngine, hierarchy: hierarchyEngine, kpi: kpiEngine };
+  const engines = {
+    process: processEngine, matrix: matrixEngine, compare: compareEngine, cycle: cycleEngine,
+    hierarchy: hierarchyEngine, hybrid: hybridEngine, kpi: kpiEngine, bento: bentoEngine
+  };
 
   function renderBoardSVG(board, options = {}) {
     const ctx = context(board, options);
     const head = header(ctx);
     const body = engines[board.kind](ctx, head.y);
     const height = Math.ceil(body.y + ctx.margin);
-    const backdrop = options.forExport ? rect(0, 0, WIDTH, height, { fill: '#ffffff' }) : '';
+    const backdrop = rect(0, 0, WIDTH, height, { fill: '#ffffff' });
     const title = ctx.checks ? board.title : board.title.replaceAll(MARK, '').trim() || '도식';
     const kicker = ctx.checks ? board.kicker : board.kicker.replaceAll(MARK, '').trim();
     const view = tag('svg', {

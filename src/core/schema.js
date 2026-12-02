@@ -1,6 +1,6 @@
 (function (root) {
   'use strict';
-  const Core = (root.DiffStudioCore = root.DiffStudioCore || {});
+  const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
 
   const fallback = '"Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   const pretendard = '"Pretendard Variable", Pretendard, Freesentation, ' + fallback;
@@ -17,7 +17,7 @@
   const PALETTES = {
     cobalt: {
       label: 'diff. 코발트', primary: '#002F8D', secondary: '#2452b3', accent: '#0f766e',
-      tint: '#edf2fc', paper: '#ffffff', ink: '#121c2d', muted: '#52627a', border: '#c4d2e8',
+      tint: '#edf2fc', paper: '#ffffff', ink: '#121c2d', muted: '#52627a', border: '#9fb5d6',
       checkBg: '#fff8ea', checkBorder: '#b76a25', checkInk: '#7f4412'
     },
     navy: { label: '네이비', primary: '#264565', secondary: '#183956', accent: '#246b64', tint: '#e7f1fc', paper: '#ffffff', ink: '#172b3f', muted: '#435871', border: '#738da8', ...checkColors },
@@ -26,8 +26,9 @@
     mono: { label: '흑백 대비', primary: '#222222', secondary: '#353535', accent: '#444444', tint: '#eeeeee', paper: '#ffffff', ink: '#191919', muted: '#444444', border: '#666666', checkBg: '#f4f4f4', checkBorder: '#555555', checkInk: '#252525' }
   };
   const BOARD_KINDS = {
-    process: '절차도(1줄/2줄)', bento: '벤토 그리드', hybrid: '도식+표 결합',
-    hierarchy: '위계·피라미드', kpi: '고도화·성과판'
+    process: '절차도(1줄/2줄)', matrix: '2×2 매트릭스·SWOT', compare: '전후 비교·매핑',
+    cycle: '순환·허브 방사', hierarchy: '위계·피라미드', hybrid: '도식+표 결합',
+    kpi: '고도화·성과판', bento: '벤토 그리드'
   };
 
   const statuses = ['normal', 'highlight', 'check'];
@@ -94,12 +95,21 @@
     return { ok: hits.length === 0, hits };
   }
 
+  function newEngineDefaults() {
+    return {
+      matrix: { showAxes: true, xAxis: '실행 용이성', yAxis: '전략적 중요도', quadrants: [], summaryTitle: '', summary: '' },
+      compare: { layout: 'rows', leftHeader: '기존 방식', rightHeader: '개선 방향', arrowLabel: '개선 전환', pairs: [] },
+      cycle: { mode: 'cycle', centerTitle: '', centerSub: '', arrowDir: 'both', nodes: [] }
+    };
+  }
+
   function createEmptyBoard(kind = 'bento', title = '새 도식') {
     return {
       id: nextId(), kicker: '도식', title: named(title) ? title : '새 도식',
       revision: 1, brief: '', kind: own(BOARD_KINDS, kind) ? kind : 'bento',
       mm: 160, dpi: 300, face: 'reportPair', palette: 'cobalt', scaleMode: 'normal', showChecks: true,
       process: { cols: 3, steps: [], feedback: { enabled: false, fromIndex: 3, toIndex: 0, label: '' }, pillarsTitle: '', pillars: [] },
+      ...newEngineDefaults(),
       bento: { skin: 'cards', cols: 2, groups: [] },
       hybrid: { arrangement: 'stack', diagramTitle: '', diagramNodes: [], tableTitle: '', columns: [], rows: [] },
       hierarchy: { direction: 'right', nodes: [], edges: [] },
@@ -120,6 +130,20 @@
     cols: oneOf([2, 3, 4, 6]), steps: items({ code: string, title: string, items: strings, badge: string, status }),
     feedback: value => fields(value, { enabled: boolean, fromIndex: nonnegative, toIndex: nonnegative, label: string }),
     pillarsTitle: string, pillars: items({ title: string, metric: string, desc: string, status })
+  };
+  const newEngineFields = {
+    matrix: {
+      showAxes: boolean, xAxis: string, yAxis: string, summaryTitle: string, summary: string,
+      quadrants: items({ code: string, title: string, items: strings, tone: oneOf(tones.slice(1)), status })
+    },
+    compare: {
+      layout: oneOf(['rows', 'columns']), leftHeader: string, rightHeader: string, arrowLabel: string,
+      pairs: items({ category: string, leftTitle: string, leftDesc: string, rightTitle: string, rightDesc: string, badge: string, status })
+    },
+    cycle: {
+      mode: oneOf(['cycle', 'hub']), centerTitle: string, centerSub: string, arrowDir: oneOf(['out', 'both', 'in']),
+      nodes: items({ code: string, title: string, desc: string, status })
+    }
   };
   const bentoFields = {
     skin: oneOf(['cards', 'editorial']), cols: oneOf([2, 3]),
@@ -172,6 +196,9 @@
         nodes: items(hierarchyNode), edges: items(hierarchyEdge)
       })
     })) return false;
+    for (const [kind, checks] of Object.entries(newEngineFields)) {
+      if ((board.kind === kind || own(board, kind)) && !fields(board[kind], checks)) return false;
+    }
     if (own(board, 'scaleMode') && !['normal', 'compact'].includes(board.scaleMode)) return false;
     if (!validParents(board.hierarchy.nodes) || !validLinks(board.hierarchy.nodes, board.hierarchy.edges)) return false;
     if (board.legacyV4 !== undefined && !readLegacy(board.legacyV4)) return false;
@@ -184,7 +211,7 @@
   function withoutMail(board) {
     const { brief, mailBase, mailDraft, ...snapshot } = board;
     if (snapshot.legacyV4) snapshot.legacyV4 = { ...snapshot.legacyV4, brief: '' };
-    return clone({ ...snapshot, scaleMode: snapshot.scaleMode ?? 'normal' });
+    return clone({ ...newEngineDefaults(), ...snapshot, scaleMode: snapshot.scaleMode ?? 'normal' });
   }
 
   function validateProject(raw) {
@@ -192,6 +219,7 @@
         !raw.boards.length || byId(raw.boards).size !== raw.boards.length || !raw.boards.some(board => board.id === raw.activeBoardId)) return null;
     try {
       const boards = raw.boards.map(board => ({
+        ...newEngineDefaults(),
         ...clone(board),
         scaleMode: board.scaleMode ?? 'normal',
         mailBase: board.mailBase == null ? null : withoutMail(board.mailBase)
@@ -480,6 +508,37 @@
         edges.push({ from: steps[feedback.fromIndex], to: steps[feedback.toIndex], label: feedback.label, fromPort: 's', toPort: 's', style: lineDefaults(true) });
       }
       section(process.pillarsTitle, process.pillars.map(item => lines(item.title, item.metric, item.desc)));
+    } else if (board.kind === 'matrix') {
+      const { showAxes, xAxis, yAxis, quadrants, summaryTitle, summary } = board.matrix;
+      if (showAxes) section('매트릭스 기준', [yAxis, xAxis].filter(Boolean));
+      for (const item of quadrants) {
+        add(rootId, lines([item.code, item.title].filter(Boolean).join(' '), item.items), { tone: exportTone(item.tone) });
+      }
+      if (summaryTitle || summary) add(rootId, lines(summaryTitle, summary));
+    } else if (board.kind === 'compare') {
+      const { leftHeader, rightHeader, arrowLabel, pairs } = board.compare;
+      const left = section(leftHeader || '기존', pairs.map(pair => lines(pair.category, pair.leftTitle, pair.leftDesc)));
+      const right = section(rightHeader || '개선', pairs.map(pair => lines(pair.category, pair.rightTitle, pair.rightDesc, pair.badge)));
+      left.forEach((from, index) => edges.push({
+        from, to: right[index], label: arrowLabel, fromPort: 'e', toPort: 'w',
+        style: { ...lineDefaults(true), dash: 'solid' }
+      }));
+    } else if (board.kind === 'cycle') {
+      const { mode, centerTitle, centerSub, arrowDir, nodes: entries } = board.cycle;
+      const center = centerTitle || centerSub || mode === 'hub' ? add(rootId, lines(centerTitle || '중심', centerSub)) : rootId;
+      const links = entries.map(item => add(center, lines([item.code, item.title].filter(Boolean).join(' '), item.desc)));
+      if (mode === 'hub') {
+        links.forEach(to => edges.push({
+          from: center, to, label: '', fromPort: 's', toPort: 'n',
+          style: { ...lineDefaults(true), dash: 'solid', arrow: { out: 'end', both: 'both', in: 'start' }[arrowDir] }
+        }));
+      } else if (links.length > 1) {
+        connectSteps(links);
+        edges.push({
+          from: links.at(-1), to: links[0], label: '', fromPort: 's', toPort: 's',
+          style: { ...lineDefaults(true), dash: 'solid' }
+        });
+      }
     } else if (board.kind === 'hybrid') {
       const hybrid = board.hybrid;
       connectSteps(section(hybrid.diagramTitle, hybrid.diagramNodes.map(item => lines(item.title, item.sub))));
@@ -550,10 +609,22 @@
       cells.map(cell => cell.trim()) : null;
   }
 
+  function compareTableKeys(columns) {
+    const firstIsCategory = /^(구분|분류|항목|범주|유형|category)$/i.test(columns[0] || '');
+    const lastIsBadge = /^(비고|상태|배지|badge)$/i.test(columns.at(-1) || '');
+    if (columns.length === 2) return ['leftTitle', 'rightTitle'];
+    if (columns.length === 3) return lastIsBadge ? ['leftTitle', 'rightTitle', 'badge'] : ['category', 'leftTitle', 'rightTitle'];
+    if (columns.length === 4 && firstIsCategory) return ['category', 'leftTitle', 'rightTitle', lastIsBadge ? 'badge' : 'rightDesc'];
+    const keys = ['leftTitle', 'leftDesc', 'rightTitle', 'rightDesc'];
+    if (columns.length >= 6 || (columns.length === 5 && !lastIsBadge)) keys.unshift('category');
+    if (columns.length >= 6 || (columns.length === 5 && lastIsBadge)) keys.push('badge');
+    return keys;
+  }
+
   function parseOutlineToBoard(text, options = {}) {
     const base = options.baseBoard;
     const kind = own(BOARD_KINDS, options.kind) ? options.kind : base?.kind || 'bento';
-    const board = base ? clone(base) : createEmptyBoard(kind, options.title);
+    const board = base ? clone({ ...newEngineDefaults(), ...base }) : createEmptyBoard(kind, options.title);
     board.kind = kind;
     if (named(options.title)) board.title = options.title.trim();
     if (own(PALETTES, options.palette)) board.palette = options.palette;
@@ -600,6 +671,58 @@
       board.process.steps = top.map((entry, index) => ({
         id: label(entry, 's'), code: entry.code || sequence(index), title: entry.text,
         items: summary(entry), badge: '', status: statusesFor(entry)
+      }));
+    } else if (kind === 'matrix' || kind === 'cycle') {
+      const prefix = kind === 'matrix' ? 'q' : 'n';
+      const parsed = top.map((entry, index) => {
+        const tagged = entry.text.match(/^(?:\[([A-Za-z0-9]{1,4})\]|([A-Za-z]{1,4}))[:.\s]+(.+)$/);
+        const title = tagged ? tagged[3] : entry.text;
+        const code = entry.code || tagged?.[1] || tagged?.[2] || sequence(index);
+        const detail = summary(entry);
+        return { id: label(entry, prefix), code, title, detail, status: statusesFor(entry) };
+      });
+      if (kind === 'matrix') {
+        board.matrix.quadrants = parsed.map(({ detail, ...entry }, index) => ({
+          ...entry, items: detail, tone: entry.status === 'check' ? 'check' : ['navy', 'blue', 'mint', 'white'][index % 4]
+        }));
+      } else {
+        board.cycle.nodes = parsed.map(({ detail, ...entry }) => ({ ...entry, desc: detail.join('\n') }));
+      }
+    } else if (kind === 'compare') {
+      const pairs = [];
+      for (const entry of entries.filter(entry => !entry.parent && !entry.preceding)) {
+        const right = entries[entry.index + 1];
+        const linked = right?.preceding === entry;
+        const leftDesc = summary(entry);
+        const rightDesc = [];
+        if (linked) {
+          let paired = right;
+          while (entries[paired.index + 1]?.preceding === paired) paired = entries[paired.index + 1];
+          for (const child of descendants(paired)) {
+            if (child.preceding || child.text === '') continue;
+            const next = entries[child.index + 1];
+            const side = child.text.match(/^(좌측|왼쪽|기존|우측|오른쪽|개선|left|right)\s*[:：]\s*(.+)$/i);
+            if (next?.preceding === child) {
+              leftDesc.push(child.text);
+              rightDesc.push(next.text);
+            } else if (side && /^(좌측|왼쪽|기존|left)$/i.test(side[1])) {
+              leftDesc.push(side[2]);
+            } else rightDesc.push(side ? side[2] : child.text);
+          }
+          pairs.push({ leftTitle: entry.text, leftDesc: leftDesc.join('\n'), rightTitle: right.text, rightDesc: [
+            ...entries.slice(right.index + 1, paired.index + 1).map(part => part.text), ...rightDesc
+          ].join('\n') });
+        } else pairs.push({ leftTitle: entry.text, leftDesc: leftDesc.join('\n'), rightTitle: '', rightDesc: '' });
+      }
+      if (columns.length >= 2) {
+        const keys = compareTableKeys(columns);
+        board.compare.leftHeader = columns[keys.indexOf('leftTitle')];
+        board.compare.rightHeader = columns[keys.indexOf('rightTitle')];
+        for (const row of table) pairs.push(Object.fromEntries(keys.map((key, index) => [key, row[index] || ''])));
+      }
+      board.compare.pairs = pairs.map((entry, index) => ({
+        id: 'p' + (index + 1), category: '', leftTitle: '', leftDesc: '', rightTitle: '', rightDesc: '', badge: '',
+        ...entry, status: textStatus(...Object.values(entry))
       }));
     } else if (kind === 'bento') {
       board.bento.groups = top.map((entry, index) => ({
@@ -669,14 +792,18 @@
     if (oldBoard.dpi !== newBoard.dpi) changes.push('PNG 해상도를 ' + newBoard.dpi + ' ppi로 변경했습니다.');
     const listings = {
       process: { steps: '절차 단계', pillars: '업무 원칙' },
+      matrix: { quadrants: '매트릭스 구획' },
+      compare: { pairs: '비교 항목' },
+      cycle: { nodes: '순환 항목' },
       bento: { groups: '카드 묶음' },
       hybrid: { diagramNodes: '관계도 항목', columns: '표 열', rows: '표 행' },
       hierarchy: { nodes: '위계 항목', edges: '연결선' },
       kpi: { pillars: '추진 영역', leftSteps: '점검 단계', leftNotes: '확인 항목', rightBlocks: '점검 항목', kpis: '성과 지표' }
     };
+    const defaults = newEngineDefaults();
     for (const [kind, lists] of Object.entries(listings)) {
-      const before = oldBoard[kind];
-      const after = newBoard[kind];
+      const before = oldBoard[kind] ?? defaults[kind];
+      const after = newBoard[kind] ?? defaults[kind];
       for (const [key, description] of Object.entries(lists)) {
         summarizeItems(before[key], after[key], description, changes, key === 'columns' ? 'key' : 'id');
       }
@@ -703,11 +830,14 @@
   }
 
   function getVariantComparison(board) {
-    const boardA = clone(board);
-    const boardB = clone(board);
+    const boardA = clone({ ...newEngineDefaults(), ...board });
+    const boardB = clone(boardA);
     const original = board[board.kind];
     const variants = {
       process: ['cols', 6, 3, '1줄 6칸', '2줄 3칸 인쇄 권장'],
+      matrix: ['showAxes', true, false, '축 표시', '구획 강조'],
+      compare: ['layout', 'rows', 'columns', '항목별 비교', '열별 비교'],
+      cycle: ['mode', 'cycle', 'hub', '단계 순환', '중심 허브'],
       bento: ['skin', 'cards', 'editorial', '카드형', '에디토리얼 라인'],
       hybrid: ['arrangement', 'stack', 'side', '상하 병치', '좌우 병치'],
       hierarchy: ['direction', original.direction === 'pyramid' ? 'pyramid' : 'right', 'down',
@@ -746,10 +876,11 @@
   }
 
   function sampleBoard(id, kind, title) {
-    return { ...createEmptyBoard(kind, title), id, kicker: '도식 ' + id.slice(1) };
+    return { ...createEmptyBoard(kind, title), id, kicker: /^b\d$/.test(id) ? '도식 ' + id.slice(1) : '도식' };
   }
 
   const workPlan = sampleBoard('b1', 'process', '연간 사업 추진 절차');
+  workPlan.process.feedback = { enabled: true, fromIndex: 5, toIndex: 0, label: '결과 환류 · 차기 계획 반영' };
   workPlan.process.steps = [
     ['목표 설정', '범위 확정'],
     ['계획 수립', '일정 배정'],
@@ -768,7 +899,7 @@
     id: 'p' + (index + 1), title, metric, desc: '', status: 'normal'
   }));
 
-  const performance = sampleBoard('b2', 'kpi', '핵심 성과 지표판');
+  const performance = sampleBoard('b6', 'kpi', '핵심 성과 지표판');
   const captions = (prefix, entries) => entries.map(([title, sub], index) => ({
     id: prefix + (index + 1), title, sub, status: 'normal'
   }));
@@ -791,7 +922,7 @@
     ]
   });
 
-  const results = sampleBoard('b3', 'hybrid', '도식·실적표 결합 예시');
+  const results = sampleBoard('b5', 'hybrid', '도식·실적표 결합 예시');
   results.palette = 'navy';
   Object.assign(results.hybrid, {
     diagramTitle: '업무 흐름',
@@ -809,7 +940,7 @@
     ]
   });
 
-  const structure = sampleBoard('b4', 'hierarchy', '부서·업무 위계 체계');
+  const structure = sampleBoard('b7', 'hierarchy', '부서·업무 위계 체계');
   structure.palette = 'forest';
   structure.hierarchy.direction = 'down';
   structure.hierarchy.nodes = [
@@ -826,11 +957,125 @@
     { id: 'e1', from: 'n5', to: 'n2', label: '결과 환류', fromPort: 'w', toPort: 's', dash: 'dash', arrow: 'end' }
   ];
 
-  const INITIAL_PROJECT = { version: 5, name: '보고서 도식 예시', activeBoardId: workPlan.id,
-    boards: [workPlan, performance, results, structure] };
+  const shortPlan = sampleBoard('b8', 'process', '업무 처리 절차');
+  shortPlan.process.cols = 4;
+  shortPlan.process.steps = [
+    ['접수', '요건 확인'], ['검토', '기준 적용'], ['처리', '결과 작성'], ['완료', '결과 공유']
+  ].map(([title, detail], index) => ({
+    id: 's' + (index + 1), code: sequence(index), title, items: [detail], badge: '', status: 'normal'
+  }));
+
+  const quadrants = entries => entries.map(([code, title, items], index) => ({
+    id: 'q' + (index + 1), code, title, items, tone: ['navy', 'blue', 'mint', 'white'][index], status: 'normal'
+  }));
+  const strategy = sampleBoard('b2', 'matrix', 'SWOT 전략 분석');
+  Object.assign(strategy.matrix, {
+    showAxes: false,
+    quadrants: quadrants([
+      ['S', '강점', ['운영 경험', '협력 기반']],
+      ['W', '약점', ['인력 부족', '절차 분산']],
+      ['O', '기회', ['수요 증가', '연계 확대']],
+      ['T', '위협', ['일정 변동', '비용 증가']]
+    ]),
+    summaryTitle: '전략 방향', summary: '협력 확대 · 절차 표준화'
+  });
+  const priority = sampleBoard('b9', 'matrix', '과제 우선순위');
+  Object.assign(priority.matrix, {
+    quadrants: quadrants([
+      ['02', '계획 수립', ['자원 배정']],
+      ['01', '즉시 실행', ['담당 지정']],
+      ['04', '보류', ['여건 점검']],
+      ['03', '단계 추진', ['일정 조정']]
+    ]),
+    summaryTitle: '실행 순서', summary: '즉시 과제부터 착수'
+  });
+
+  const comparisons = entries => entries.map(([category, leftTitle, leftDesc, rightTitle, rightDesc, badge = ''], index) => ({
+    id: 'p' + (index + 1), category, leftTitle, leftDesc, rightTitle, rightDesc, badge,
+    status: index === 0 ? 'highlight' : 'normal'
+  }));
+  const improvement = sampleBoard('b3', 'compare', '업무 방식 개선');
+  improvement.compare.pairs = comparisons([
+    ['접수', '개별 접수', '채널 분산', '통합 접수', '단일 창구'],
+    ['관리', '수기 기록', '건별 정리', '공동 기록', '진척 공유'],
+    ['보고', '수시 보고', '형식 혼재', '정기 보고', '양식 통일']
+  ]);
+  const mapping = sampleBoard('ba', 'compare', '과제별 담당 부서');
+  Object.assign(mapping.compare, {
+    leftHeader: '추진 과제', rightHeader: '담당 부서', arrowLabel: '업무 배정',
+    pairs: comparisons([
+      ['준비', '목표 수립', '범위 검토', '기획팀', '일정 확정', '주관'],
+      ['운영', '실적 집계', '자료 취합', '운영팀', '진척 점검'],
+      ['지원', '자원 조정', '요청 확인', '지원팀', '배정 관리']
+    ])
+  });
+
+  const cycleNodes = entries => entries.map(([code, title, desc], index) => ({
+    id: 'n' + (index + 1), code, title, desc, status: 'normal'
+  }));
+  const pdca = sampleBoard('b4', 'cycle', 'PDCA 개선 순환');
+  Object.assign(pdca.cycle, {
+    centerTitle: '지속 개선', centerSub: '결과를 계획에 반영',
+    nodes: cycleNodes([['P', '계획', '목표 설정'], ['D', '실행', '과제 수행'], ['C', '점검', '성과 확인'], ['A', '개선', '후속 반영']])
+  });
+  const network = sampleBoard('bb', 'cycle', '협력 네트워크');
+  Object.assign(network.cycle, {
+    mode: 'hub', centerTitle: '사업 조정', centerSub: '계획 공유 · 자원 배분',
+    nodes: cycleNodes([
+      ['01', '기획', '일정 조율'], ['02', '운영', '현장 관리'], ['03', '지원', '자원 배정'],
+      ['04', '점검', '성과 확인'], ['05', '자문', '기준 검토'], ['06', '협력', '의견 공유']
+    ])
+  });
+
+  const pyramid = sampleBoard('bc', 'hierarchy', '비전과 실행 체계');
+  pyramid.hierarchy.direction = 'pyramid';
+  pyramid.hierarchy.nodes = [
+    ['비전', '공동의 방향', 'navy'],
+    ['목표', '성과 기준', 'blue'],
+    ['전략', '우선 과제', 'mint'],
+    ['실행', '세부 일정', 'white'],
+    ['점검', '결과 환류', 'white']
+  ].map(([label, desc, tone], index) => ({
+    id: 'n' + (index + 1), parent: index ? 'n' + index : null, label, desc, tone,
+    w: 184, font: 18, offset: { right: [0, 0], down: [0, 0] }
+  }));
+
+  const sideResults = clone(results);
+  sideResults.hybrid.arrangement = 'side';
+
+  const editorial = sampleBoard('bd', 'bento', '사업 계획 요약');
+  editorial.bento.skin = 'editorial';
+  editorial.bento.groups = [
+    ['목표', '사업 범위', '대상 확정'],
+    ['일정', '추진 단계', '분기별 점검'],
+    ['자원', '담당 배정', '역할 공유'],
+    ['성과', '결과 정리', '개선 반영']
+  ].map(([title, text, sub], index) => ({
+    id: 'g' + (index + 1), title, mono: sequence(index), span: 1, tone: 'blue',
+    items: [{ id: 'i1', text, sub, status: 'normal' }]
+  }));
+
+  const DIAGRAM_TEMPLATES = [
+    ['tpl-process-6', '6단계 추진 절차', '절차도', '두 줄에 단계와 결과 환류 배치', workPlan],
+    ['tpl-process-4', '4단계 업무 처리', '절차도', '업무 흐름을 한 줄로 요약', shortPlan],
+    ['tpl-matrix-swot', 'SWOT 전략 분석', '매트릭스', '네 가지 요인에서 전략 방향 도출', strategy],
+    ['tpl-matrix-priority', '과제 우선순위', '매트릭스', '중요도와 실행 용이성 기준', priority],
+    ['tpl-compare-as-is', '업무 방식 개선', '비교', '기존 방식과 개선안 비교', improvement],
+    ['tpl-compare-mapping', '과제별 담당 부서', '비교', '추진 과제와 담당 부서 연결', mapping],
+    ['tpl-cycle-pdca', 'PDCA 개선 순환', '순환·허브', '계획부터 개선까지 네 단계', pdca],
+    ['tpl-cycle-hub', '협력 네트워크', '순환·허브', '중앙 조정과 협력 역할 연결', network],
+    ['tpl-hierarchy-pyramid', '비전과 실행 체계', '위계', '비전부터 점검까지 다섯 층', pyramid],
+    ['tpl-hierarchy-tree', '부서·업무 위계', '위계', '업무 분담과 결과 환류 표시', structure],
+    ['tpl-hybrid-side', '흐름도와 실적표', '도식·표', '업무 흐름과 실적표 좌우 배치', sideResults],
+    ['tpl-kpi-board', '핵심 성과 지표판', '성과판', '추진 영역과 대표 지표 요약', performance],
+    ['tpl-bento-editorial', '사업 계획 요약', '벤토', '주제별 핵심 내용을 카드로 구성', editorial]
+  ].map(([id, name, category, desc, board]) => ({ id, name, category, desc, board: clone(board) }));
+
+  const INITIAL_PROJECT = { version: 5, name: 'diff.plate 도식 예시', activeBoardId: workPlan.id,
+    boards: [workPlan, strategy, improvement, pdca, results] };
 
   Object.assign(Core, {
-    FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, hasPrivate, screenProject, clone, createEmptyBoard,
+    FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES, hasPrivate, screenProject, clone, createEmptyBoard, withoutMail,
     validateProject, isV4Drawing: raw => readV4(raw) !== null, importV4Drawing, exportBoardToV4,
     parseOutlineToBoard, diffBoards, buildRevisionMail, getVariantComparison, getValueAtPath, setValueAtPath
   });
