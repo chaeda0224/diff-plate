@@ -16,7 +16,7 @@ body[data-theme="light"]{background:#f5f7fa;color:#172334;color-scheme:light}
 [data-theme="dark"] .wordmark-light{display:none}[data-theme="dark"] .wordmark-dark{display:block}
 [data-theme="light"] .wordmark-light{display:block}[data-theme="light"] .wordmark-dark{display:none}
 body[data-theme="dark"] select,body[data-theme="dark"] option{background:#131922;color:#edf2f8}
-.canvas-area{color-scheme:light!important;background-color:#eef1f5!important;background-image:radial-gradient(#cbd4df 1px,transparent 1px)!important;background-size:16px 16px;color:#172334!important}
+.canvas-area{touch-action:pan-x pan-y;color-scheme:light!important;background-color:#eef1f5!important;background-image:radial-gradient(#cbd4df 1px,transparent 1px)!important;background-size:16px 16px;color:#172334!important}
 .canvas-area .canvas-label{color:#47586b!important}
 .canvas-area .a4-sheet,.canvas-area .paper-wrap{background:#ffffff!important;color:#172334!important;color-scheme:light!important}
 .inline-editor-wrap textarea,.tpl-preview{background:#ffffff!important;color:#172334!important;color-scheme:light!important}
