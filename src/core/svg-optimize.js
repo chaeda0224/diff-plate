@@ -166,6 +166,7 @@
     measureUtf8Bytes,
     extractUsedFontWeights,
     optimizeSvgMarkup,
+    optimizeSVGForExport: optimizeSvgMarkup,
     analyzeSvgProfiles
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

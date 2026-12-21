@@ -106,7 +106,7 @@ for (const [suffix, box, size, colors] of [
     assert.equal(elements.filter(el => el.name === 'path').length, 9);
   }
 }
-console.log('브랜드 에셋 — SVG XML·뷰박스·색상·외부 URL 0건 통과');
+console.log('브랜드 에셋 : SVG XML·뷰박스·색상·외부 URL 0건 통과');
 
 function checkPublicFiles(directory) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -227,7 +227,7 @@ assert.deepEqual({ ...normalizedLegacy, mailBase: null }, processBoard);
 assert.deepEqual(normalizedLegacy.mailBase, C.withoutMail(processBoard));
 assert.deepEqual(C.diffBoards(legacyProjectBoard, processBoard), []);
 assert.deepEqual(C.diffBoards(legacyProjectBoard, normalizedLegacy), []);
-console.log('프로젝트 — 엔진 11종, 6분류 36종 카탈로그, 10대 아키타입, 기존 v5 호환 통과');
+console.log('프로젝트 : 엔진 11종, 6분류 36종 카탈로그, 10대 아키타입, 기존 v5 호환 통과');
 
 const cardBoard = C.createEmptyBoard('process', '카드 인쇄 예시');
 cardBoard.scene = C.createScene();
@@ -303,7 +303,7 @@ for (const { id, board } of fixtures) {
   assert.match(exportedGray, /data-grayscale="true"/, id + ' grayscale attr');
   assert.match(exportedGray, /filter="url\(#dp-grayscale\)"/, id + ' grayscale wrap');
 }
-console.log('렌더러 — 엔진 11종과 36종 카탈로그, 75, 90, 120, 160 mm, 흑백 출력·폰트 임베딩 통과');
+console.log('렌더러 : 엔진 11종과 36종 카탈로그, 75, 90, 120, 160 mm, 흑백 출력·폰트 임베딩 통과');
 
 // Bake template -> scene across all 11 engines
 const onePerEngine = Object.keys(C.BOARD_KINDS).map(kind => C.DIAGRAM_TEMPLATES.find(t => t.kind === kind));
@@ -321,7 +321,7 @@ for (const { id, board } of onePerEngine) {
   const bakedExport = C.serializeSVGForExport(baked);
   assert.match(bakedExport, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg /);
 }
-console.log('템플릿→자유배치 변환 — 11종 전 엔진 bakeBoardToScene 및 노드 보존 통과');
+console.log('템플릿→자유배치 변환 : 11종 전 엔진 bakeBoardToScene 및 노드 보존 통과');
 
 // Local SVG importer + sanitization + edit + re-render roundtrip
 const syntheticSvg = `<?xml version="1.0" encoding="UTF-8"?>
@@ -357,7 +357,7 @@ const svgRerender = C.renderBoardSVG(svgBoard, { asString: true, editing: true }
 assert.match(svgRerender, /수정된 계획/);
 assert.match(svgRerender, /#173F38/);
 assert.doesNotMatch(svgRerender, /<script|onclick|evil|alert/i);
-console.log('로컬 SVG 임포터 — 합성 SVG 파싱·악성요소 제거·문구/색상 수정·재렌더 라운드트립 통과');
+console.log('로컬 SVG 임포터 : 합성 SVG 파싱·악성요소 제거·문구/색상 수정·재렌더 라운드트립 통과');
 
 // Unified ingestDiagramPayload across all 4 formats + v4 styleOverrides + protectOriginal
 const ingestSvg = C.ingestDiagramPayload(syntheticSvg, { filename: 'report.svg' });
@@ -426,7 +426,7 @@ for (const { id, board } of fixtures) {
   assert.ok(C.isV4Drawing(v4), id);
   assert.equal(C.hasPrivate(JSON.stringify(v4)), false, id);
 }
-console.log('통합 인입·이전 형식 — 4종 포맷 자동 감지, v4 스타일 보존·원본 보호, 11종 v4 재내보내기 통과');
+console.log('통합 인입·이전 형식 : 4종 포맷 자동 감지, v4 스타일 보존·원본 보호, 11종 v4 재내보내기 통과');
 
 // Semantic IR cross-engine conversion across all 11 engines
 const allKinds = Object.keys(C.BOARD_KINDS);
@@ -441,7 +441,7 @@ for (const srcKind of ['process', 'compare', 'timeline', 'swimlane', 'layers']) 
     assert.match(svg, /^<svg\b/, srcKind + '->' + dstKind + ' render');
   }
 }
-console.log('Semantic IR 전환기 — 11종 엔진 교차 변환 및 렌더링 통과');
+console.log('Semantic IR 전환기 : 11종 엔진 교차 변환 및 렌더링 통과');
 
 // Revisions timeline (locked v0 + cap 20) & computeBoardDiff
 const revBoard = C.clone(processBoard);
@@ -513,7 +513,7 @@ assert.ok(normalizeBoard(slOutline));
 const lyOutline = C.parseOutlineToBoard('응용 계층\n  서비스\n인프라 계층\n  클라우드', { kind: 'layers' });
 assert.equal(lyOutline.layers.tiers.length, 2);
 assert.ok(normalizeBoard(lyOutline));
-console.log('개요 파서 — 11종 엔진(timeline·swimlane·layers 포함) 통과');
+console.log('개요 파서 : 11종 엔진(timeline·swimlane·layers 포함) 통과');
 
 // Layer SVG Spec v1 prompt helper, synthetic pilot import, group move edge follow, roundtrip & AI preflight
 assert.ok(typeof C.LAYER_SVG_SPEC_PROMPT === 'string' && C.LAYER_SVG_SPEC_PROMPT.includes('layer-connectors'));
@@ -1011,7 +1011,7 @@ assert.equal(blockedPng.ok, false);
 assert.equal(blockedPng.blocked, true);
 assert.equal(blockedPng.embedded, false);
 assert.equal(blockedPng.addedBytes, 0);
-console.log('스마트 라운드트립 — SVG/PNG iTXt 왕복 일치·CRC32 무결성·5KB 미만(' + pngInjected.addedBytes + 'B)·PII 차단 통과');
+console.log('스마트 라운드트립 : SVG/PNG iTXt 왕복 일치·CRC32 무결성·5KB 미만(' + pngInjected.addedBytes + 'B)·PII 차단 통과');
 
 // 3) Local Text-to-Plate: 4 patterns + edge cases -> 3 distinct engines, zero exceptions, clean render
 assert.equal(C.TEXT_TO_PLATE_EXAMPLES.length, 4);
@@ -1047,7 +1047,7 @@ for (const edgeText of [
     assert.match(C.renderBoardSVG(p.board, { asString: true }), /^<svg\b/);
   }
 }
-console.log('로컬 Text-to-Plate — 4종 패턴(흐름/계층/대비/표) + 엣지 케이스 3안 생성·렌더 무오류 통과');
+console.log('로컬 Text-to-Plate : 4종 패턴(흐름/계층/대비/표) + 엣지 케이스 3안 생성·렌더 무오류 통과');
 
 // 4) IR-Preserving Layout Morphing: multi-hop chain preserves 100% original text & count
 const flowProposal = C.proposeDiagramsFromText(C.TEXT_TO_PLATE_EXAMPLES[0].text).proposals[0].board;
@@ -1080,7 +1080,7 @@ const reMorphed = C.morphBoardEngine(editedAfterMorph, 'pyramid').board;
 const backToProcess = C.morphBoardEngine(reMorphed, 'process').board;
 assert.equal(backToProcess.process.steps[0].title, '수정된 1단계 진단');
 assert.equal(backToProcess.process.steps[3].title, originalSteps[3].title);
-console.log('Layout Morphing — 11연속 엔진 전환(process→pyramid→compare→grid→…→process) 문구 100% 보존 통과');
+console.log('Layout Morphing : 11연속 엔진 전환(process→pyramid→compare→grid→…→process) 문구 100% 보존 통과');
 
 // =========================================================================
 // Phase 2: 75mm Print Responsive Reflow + BW Toner Contrast + SVG Diet 3-Profiles
@@ -1125,7 +1125,7 @@ for (const [label, origBoard] of reflowCases) {
   assert.equal(back160.bento.cols, origBoard.bento.cols);
   assert.equal(back160.hybrid.arrangement, origBoard.hybrid.arrangement);
 }
-console.log('75mm 인쇄 폭 반응형 리플로우 — 6대 구조 ON/OFF 비교·최소 7.5pt+ 보호·160mm 무손실 원복 통과');
+console.log('75mm 인쇄 폭 반응형 리플로우 : 6대 구조 ON/OFF 비교·최소 7.5pt+ 보호·160mm 무손실 원복 통과');
 
 // 3) Black-and-White Toner Contrast Audit (high-contrast pass vs intentional low-contrast warning)
 const highContrastBoard = { ...C.clone(processBoard), palette: 'navy' };
@@ -1141,7 +1141,7 @@ const bwLow = C.auditBwContrast(lowContrastScene);
 assert.equal(bwLow.ok, false, 'intentional low-contrast text must be flagged');
 assert.ok(bwLow.issueCount >= 1);
 assert.ok(bwLow.minRatio < 3.0);
-console.log('흑백 토너 명도차 검수 — 고대비 통과 및 저대비(<3.0:1) 경고 검출 통과');
+console.log('흑백 토너 명도차 검수 : 고대비 통과 및 저대비(<3.0:1) 경고 검출 통과');
 
 // 4) SVG 3-Profile Ultra-Light Optimization (real vendor WOFF2 font payloads + roundtrip preservation)
 const realFontPayloads = Object.fromEntries([400, 500, 600, 700, 800].map(w => [
@@ -1173,7 +1173,7 @@ for (const pid of ['full-embed', 'used-weights', 'hwpx-lite']) {
 }
 // Restore lightweight test stubs after real font measurement
 C.installEditorialFonts({ 400: 'AAAA', 500: 'BBBB', 600: 'CCCC', 700: 'DDDD', 800: 'EEEE' });
-console.log(`초경량 SVG 3단 최적화 — full(${Math.round(fullBytes / 1024)}KB) → used(${Math.round(usedBytes / 1024)}KB) → hwpx-lite(${(liteBytes / 1024).toFixed(1)}KB, -${dietAnalysis.profiles['hwpx-lite'].savingsVsFullPct}%) + IR 100% 라운드트립 통과`);
+console.log(`초경량 SVG 3단 최적화 : full(${Math.round(fullBytes / 1024)}KB) → used(${Math.round(usedBytes / 1024)}KB) → hwpx-lite(${(liteBytes / 1024).toFixed(1)}KB, -${dietAnalysis.profiles['hwpx-lite'].savingsVsFullPct}%) + IR 100% 라운드트립 통과`);
 
 // =========================================================================
 // Phase 3: Master Design Tokens + Pattern C + Paperlogy + Pure-JS ZIP + AI Bridge + Text Balance
@@ -1243,7 +1243,7 @@ for (const b of syncRes.project.boards) {
 const dash = C.evaluateWorkspacePreflight(syncRes.project, { svgProfile: 'hwpx-lite', screeningMode: 'strict' });
 assert.equal(dash.total, syncRes.project.boards.length);
 assert.equal(dash.red, 0, 'clean workspace must have 0 red boards');
-console.log('마스터 디자인 토큰 — Pattern C HEX·Paperlogy+Freesentation·직각(2px)·전체 보드 동기화 및 대시보드 통과');
+console.log('마스터 디자인 토큰 : Pattern C HEX·Paperlogy+Freesentation·직각(2px)·전체 보드 동기화 및 대시보드 통과');
 
 // 2) Pure-JS Zero-Dependency ZIP Bundle (STORE + IEEE CRC32 + UTF-8 Korean filenames + IR roundtrip inside ZIP)
 const zipDelivery = C.buildWorkspaceDeliveryZip(syncRes.project, {
@@ -1288,7 +1288,7 @@ piiZipProj.boards[0].title = '문의 user' + String.fromCharCode(64) + 'example.
 const blockedZip = C.buildWorkspaceDeliveryZip(piiZipProj, { screeningMode: 'strict' });
 assert.equal(blockedZip.ok, false);
 assert.equal(blockedZip.blocked, true);
-console.log(`순수 JS ZIP 일괄 납품 — ${parsedZip.entryCount}파일(${(zipDelivery.totalBytes / 1024).toFixed(1)}KB)·CRC32·한글파일명·내부 SVG IR 복원·PII 차단 통과`);
+console.log(`순수 JS ZIP 일괄 납품 : ${parsedZip.entryCount}파일(${(zipDelivery.totalBytes / 1024).toFixed(1)}KB)·CRC32·한글파일명·내부 SVG IR 복원·PII 차단 통과`);
 
 // 3) AI Ping-Pong Brief & Patch Diff (Accept / Reject lossless, PII zero)
 const piiSourceBoard = C.clone(processBoard);
@@ -1327,7 +1327,7 @@ assert.ok(C.validBoard(parsedPatch.candidateBoard), 'accepted candidate must pas
 const piiPatch = C.parseAiPatchInput(JSON.stringify({ patch: { title: 'admin' + String.fromCharCode(64) + 'example.test' } }), baseForPatch);
 assert.equal(piiPatch.ok, false);
 assert.equal(piiPatch.blocked, true);
-console.log('AI 핑퐁 패치 — 경량 브리프 PII 자동 마스킹·JSON 패치 Diff 분석·수락/거절 무손실·PII 차단 통과');
+console.log('AI 핑퐁 패치 : 경량 브리프 PII 자동 마스킹·JSON 패치 Diff 분석·수락/거절 무손실·PII 차단 통과');
 
 // 4) Per-Slot Text Balance & Safe Margin Guidance Tip (detect -> shorten -> immediately clear)
 for (const cleanInitBoard of project.boards) {
@@ -1354,4 +1354,49 @@ unbalancedBoard.process.steps[1].items = ['일정 배정 · 담당 확정'];
 const fixedBal = C.auditTextBalance(unbalancedBoard);
 assert.equal(fixedBal.ok, true, 'shortening text must immediately clear balance warning');
 assert.equal(fixedBal.issueCount, 0);
-console.log('칸별 글자 수 균형·안전여백 가이드 — 불균형/여백 초과 한글 위치·수정 팁 검출 및 축소 시 즉시 해소 통과');
+console.log('칸별 글자 수 균형·안전여백 가이드 : 불균형/여백 초과 한글 위치·수정 팁 검출 및 축소 시 즉시 해소 통과');
+
+// =========================================================================
+// Hotfix: exportArtwork screeningMode forwarding & year-pair non-false-positive
+// =========================================================================
+for (const safeYearText of [
+  '2024·2025년 추진 실적',
+  '(2024·2025) 중기 계획',
+  '2025·2026 단계별 목표',
+  '2025~2026 사업 기간',
+  '2025-2026 연계 추진',
+  '2025/2026 회계 비교',
+  '2024, 2025 성과 요약'
+]) {
+  assert.equal(C.hasPrivate(safeYearText, { mode: 'strict' }), false, 'strict hasPrivate must allow year pair: ' + safeYearText);
+  assert.equal(C.screenPII(safeYearText, { mode: 'strict' }).ok, true, 'strict screenPII must allow year pair: ' + safeYearText);
+  assert.equal(C.screenPII(safeYearText, { mode: 'working' }).ok, true, 'working screenPII must allow year pair: ' + safeYearText);
+}
+
+// True 7+ digits, phone numbers, and emails must remain strictly blocked
+const sampleDigits = '2024' + '5678';
+const samplePhone = ['010', '2024', '2025'].join('-');
+const sampleEmail = 'notice' + String.fromCharCode(64) + 'example.test';
+assert.equal(C.hasPrivate(sampleDigits, { mode: 'strict' }), true, '8-digit continuous number must stay blocked');
+assert.equal(C.screenPII(sampleDigits, { mode: 'strict' }).ok, false);
+assert.equal(C.hasPrivate(samplePhone, { mode: 'strict' }), true, 'phone number must stay blocked');
+assert.equal(C.screenPII(samplePhone, { mode: 'working' }).ok, false, 'phone number blocked even in working mode');
+assert.equal(C.hasPrivate(sampleEmail, { mode: 'strict' }), true, 'email must stay blocked');
+assert.equal(C.screenPII(sampleEmail, { mode: 'working' }).ok, false, 'email blocked even in working mode');
+
+// Year-pair board exports cleanly even in strict mode
+const yearPairBoard = C.clone(processBoard);
+yearPairBoard.title = '2024·2025년 추진 절차';
+yearPairBoard.process.steps[0].title = '2025~2026 계획';
+const yearPairSvg = C.serializeSVGForExport(yearPairBoard, null, { screeningMode: 'strict', svgProfile: 'hwpx-lite' });
+assert.match(yearPairSvg, /2024·2025년 추진 절차/);
+
+// exportArtwork / serializeSVGForExport forwards screeningMode='working' for report date/unit numbers while strict blocks
+const workingDateBoard = C.clone(processBoard);
+workingDateBoard.process.steps[0].badge = '기준일 ' + ['2025', '03', '15'].join('.');
+assert.throws(() => C.serializeSVGForExport(workingDateBoard, null, { screeningMode: 'strict' }), /개인정보/);
+const workingExportSvg = C.serializeSVGForExport(workingDateBoard, null, { screeningMode: 'working', svgProfile: 'hwpx-lite' });
+assert.match(workingExportSvg, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg /);
+assert.equal(typeof C.optimizeSVGForExport, 'function');
+assert.equal(typeof C.analyzeTextBalance, 'function');
+console.log('핫픽스 검증 : 연도 쌍 비오탐 통과·실제 7자리+ 숫자/전화/이메일 차단·exportArtwork screeningMode 전달 통과');

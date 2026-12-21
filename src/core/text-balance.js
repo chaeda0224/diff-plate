@@ -217,6 +217,7 @@
   }
 
   Object.assign(Core, {
-    auditTextBalance
+    auditTextBalance,
+    analyzeTextBalance: auditTextBalance
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -104,7 +104,7 @@
   const fontAdvances = {
     pretendard: {
       hangul: .864, dot: .264,
-      punctuation: { '「': .357, '」': .357, '–': .474, '—': .960, '•': .495 },
+      punctuation: { '「': .357, '」': .357, '–': .474, '\u2014': .960, '•': .495 },
       ascii: [
         244, 273, 378, 607, 614, 895, 622, 200, 357, 357, 494, 636, 268, 438, 264, 347,
         617, 448, 595, 624, 635, 606, 623, 560, 618, 623, 264, 264, 636, 636, 636, 499,
@@ -116,7 +116,7 @@
     },
     pretendardBold: {
       hangul: .864, dot: .282,
-      punctuation: { '「': .390, '」': .390, '–': .479, '—': .966, '•': .465 },
+      punctuation: { '「': .390, '」': .390, '–': .479, '\u2014': .966, '•': .465 },
       ascii: [
         230, 307, 376, 624, 630, 960, 648, 197, 390, 390, 539, 653, 287, 449, 282, 371,
         660, 469, 610, 639, 657, 627, 643, 575, 644, 643, 282, 282, 653, 653, 653, 538,
@@ -128,7 +128,7 @@
     },
     freesentation: {
       hangul: .750, dot: .375,
-      punctuation: { '「': .375, '」': .375, '–': .750, '—': .750, '•': .375 },
+      punctuation: { '「': .375, '」': .375, '–': .750, '\u2014': .750, '•': .375 },
       ascii: [
         186, 250, 375, 750, 750, 860, 622, 250, 375, 375, 500, 750, 250, 375, 250, 375,
         550, 550, 550, 550, 550, 550, 550, 550, 550, 550, 375, 375, 750, 750, 750, 500,
@@ -140,7 +140,7 @@
     },
     freesentationBold: {
       hangul: .764, dot: .382,
-      punctuation: { '「': .382, '」': .382, '–': .764, '—': .764, '•': .382 },
+      punctuation: { '「': .382, '」': .382, '–': .764, '\u2014': .764, '•': .382 },
       ascii: [
         190, 255, 382, 764, 764, 860, 653, 255, 382, 382, 510, 764, 255, 382, 255, 382,
         565, 565, 565, 565, 565, 565, 565, 565, 565, 565, 382, 382, 764, 764, 764, 510,
@@ -191,9 +191,9 @@
   const closingPunctuation = /^[\p{Pe}\p{Pf}.,:;!?%…·、。。，！？；：]+$/u;
   const stagePrefix = /^(?:\d{1,2}(?:[.)]|차|단계)?|[①-⑳])$/u;
   const datePart = /^(?:\d{1,4}[년월일]?|\d{1,4}(?:[./-]\d{1,2}){1,2}\.?|\d{1,2}(?:차|단계))$/u;
-  const rangeOnly = /^[~～〜–—-]$/u;
-  const rangeStart = /^[~～〜–—-]/u;
-  const rangeEnd = /[~～〜–—-]$/u;
+  const rangeOnly = /^[~～〜–\u2014-]$/u;
+  const rangeStart = /^[~～〜–\u2014-]/u;
+  const rangeEnd = /[~～〜–\u2014-]$/u;
 
   function wordGroups(paragraph) {
     const words = paragraph.match(/\S+/gu) || [];
@@ -3281,7 +3281,8 @@
   }
 
   function exportArtwork(board, svgEl, options = {}) {
-    if (!Core.screenProject({ boards: [board] }).ok) {
+    const screeningMode = options.screeningMode === 'working' ? 'working' : 'strict';
+    if (!Core.screenProject({ boards: [board] }, { mode: screeningMode }).ok) {
       throw new Error('도식에 개인정보 형식 후보가 있습니다. 내용을 확인하세요.');
     }
     const showChecks = attribute(svgEl, 'data-show-checks');

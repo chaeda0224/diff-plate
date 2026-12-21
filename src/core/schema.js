@@ -106,8 +106,10 @@
   const phonePattern = /(?:01[016789]|02|0[3-6][1-5]|070)[\s.-]*\d{3,4}[\s.-]*\d{4}/g;
   const longNumberPattern = /(?:\d[\s().\/+·_-]*){7,}/g;
   const reportUnitSuffix = /^\s*(?:원|만원|천원|억원|조원|달러|%p|%|건|명|개|회|시간|일|개월|년|mm|cm|m|km|px|pt|dpi|ppi|톤|kg)(?![A-Za-z가-힣])/i;
-  const dateLikeToken = /^\d{4}[./-]\d{1,2}(?:[./-]\d{1,2})?(?:\s*[~～〜–—-]\s*\d{2,4}(?:[./-]\d{1,2}){0,2})?$/;
-  const yearRangeToken = /^\d{4}\s*[~～〜–—-]\s*\d{4}$/;
+  const dateLikeToken = /^\d{4}[./-]\d{1,2}(?:[./-]\d{1,2})?(?:\s*[~～〜–\u2014-]\s*\d{2,4}(?:[./-]\d{1,2}){0,2})?$/;
+  const yearRangeToken = /^\d{4}\s*[~～〜–\u2014-]\s*\d{4}$/;
+  const yearPairToken = /^(?:19|20)\d{2}\s*[·,/~～〜–\u2014-]\s*(?:19|20)\d{2}$/;
+  const isYearPair = raw => yearPairToken.test(String(raw || '').replace(/^[\s()]+|[\s().\/+·_-]+$/g, ''));
 
   function classifyPrivate(text, mode = 'strict') {
     if (!string(text) || !text) return [];
@@ -123,6 +125,7 @@
     for (const m of normalized.matchAll(alphaNumIdPattern)) addMatch('alphanum-id', m[0], m.index, 'error');
     for (const m of normalized.matchAll(longNumberPattern)) {
       const raw = m[0].trim();
+      if (isYearPair(raw)) continue;
       const tail = normalized.slice(m.index + m[0].length, m.index + m[0].length + 12);
       const isPhone = new RegExp('^' + phonePattern.source + '$').test(raw);
       if (isPhone) {
@@ -141,7 +144,14 @@
     const mode = options.mode === 'working' ? 'working' : 'strict';
     if (mode === 'strict') {
       const normalized = text.normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g, '');
-      return /\x40|[A-Z]\s*[\d][A-Z\d][\d\s-]{6,}|(?:\d[\s().\/+·_-]*){7,}|(?:주민등록번호|외국인등록번호|여권번호|계좌번호|보험번호|면허번호|카드번호|전화번호|연락처)\s*[:：]?\s*[A-Z\d]/i.test(normalized);
+      if (/\x40|[A-Z]\s*[\d][A-Z\d][\d\s-]{6,}|(?:주민등록번호|외국인등록번호|여권번호|계좌번호|보험번호|면허번호|카드번호|전화번호|연락처)\s*[:：]?\s*[A-Z\d]/i.test(normalized)) {
+        return true;
+      }
+      for (const m of normalized.matchAll(longNumberPattern)) {
+        if (isYearPair(m[0].trim())) continue;
+        return true;
+      }
+      return false;
     }
     return classifyPrivate(text, mode).some(entry => entry.severity === 'error');
   }
@@ -226,6 +236,7 @@
     out = out.replace(alphaNumIdPattern, () => { count++; return maskText; });
     out = out.replace(longNumberPattern, (match, offset, full) => {
       const raw = match.trim();
+      if (isYearPair(raw)) return match;
       const tail = full.slice(offset + match.length, offset + match.length + 12);
       const isPhone = new RegExp('^' + phonePattern.source + '$').test(raw);
       if (!isPhone && mode === 'working' && !includeWarnings &&

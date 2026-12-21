@@ -2314,8 +2314,10 @@ p { margin: 5px 0; line-height: 1.45; }
   const phonePattern = /(?:01[016789]|02|0[3-6][1-5]|070)[\s.-]*\d{3,4}[\s.-]*\d{4}/g;
   const longNumberPattern = /(?:\d[\s().\/+·_-]*){7,}/g;
   const reportUnitSuffix = /^\s*(?:원|만원|천원|억원|조원|달러|%p|%|건|명|개|회|시간|일|개월|년|mm|cm|m|km|px|pt|dpi|ppi|톤|kg)(?![A-Za-z가-힣])/i;
-  const dateLikeToken = /^\d{4}[./-]\d{1,2}(?:[./-]\d{1,2})?(?:\s*[~～〜–—-]\s*\d{2,4}(?:[./-]\d{1,2}){0,2})?$/;
-  const yearRangeToken = /^\d{4}\s*[~～〜–—-]\s*\d{4}$/;
+  const dateLikeToken = /^\d{4}[./-]\d{1,2}(?:[./-]\d{1,2})?(?:\s*[~～〜–\u2014-]\s*\d{2,4}(?:[./-]\d{1,2}){0,2})?$/;
+  const yearRangeToken = /^\d{4}\s*[~～〜–\u2014-]\s*\d{4}$/;
+  const yearPairToken = /^(?:19|20)\d{2}\s*[·,/~～〜–\u2014-]\s*(?:19|20)\d{2}$/;
+  const isYearPair = raw => yearPairToken.test(String(raw || '').replace(/^[\s()]+|[\s().\/+·_-]+$/g, ''));
 
   function classifyPrivate(text, mode = 'strict') {
     if (!string(text) || !text) return [];
@@ -2331,6 +2333,7 @@ p { margin: 5px 0; line-height: 1.45; }
     for (const m of normalized.matchAll(alphaNumIdPattern)) addMatch('alphanum-id', m[0], m.index, 'error');
     for (const m of normalized.matchAll(longNumberPattern)) {
       const raw = m[0].trim();
+      if (isYearPair(raw)) continue;
       const tail = normalized.slice(m.index + m[0].length, m.index + m[0].length + 12);
       const isPhone = new RegExp('^' + phonePattern.source + '$').test(raw);
       if (isPhone) {
@@ -2349,7 +2352,14 @@ p { margin: 5px 0; line-height: 1.45; }
     const mode = options.mode === 'working' ? 'working' : 'strict';
     if (mode === 'strict') {
       const normalized = text.normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g, '');
-      return /\x40|[A-Z]\s*[\d][A-Z\d][\d\s-]{6,}|(?:\d[\s().\/+·_-]*){7,}|(?:주민등록번호|외국인등록번호|여권번호|계좌번호|보험번호|면허번호|카드번호|전화번호|연락처)\s*[:：]?\s*[A-Z\d]/i.test(normalized);
+      if (/\x40|[A-Z]\s*[\d][A-Z\d][\d\s-]{6,}|(?:주민등록번호|외국인등록번호|여권번호|계좌번호|보험번호|면허번호|카드번호|전화번호|연락처)\s*[:：]?\s*[A-Z\d]/i.test(normalized)) {
+        return true;
+      }
+      for (const m of normalized.matchAll(longNumberPattern)) {
+        if (isYearPair(m[0].trim())) continue;
+        return true;
+      }
+      return false;
     }
     return classifyPrivate(text, mode).some(entry => entry.severity === 'error');
   }
@@ -2434,6 +2444,7 @@ p { margin: 5px 0; line-height: 1.45; }
     out = out.replace(alphaNumIdPattern, () => { count++; return maskText; });
     out = out.replace(longNumberPattern, (match, offset, full) => {
       const raw = match.trim();
+      if (isYearPair(raw)) return match;
       const tail = full.slice(offset + match.length, offset + match.length + 12);
       const isPhone = new RegExp('^' + phonePattern.source + '$').test(raw);
       if (!isPhone && mode === 'working' && !includeWarnings &&
@@ -8352,6 +8363,7 @@ p { margin: 5px 0; line-height: 1.45; }
     measureUtf8Bytes,
     extractUsedFontWeights,
     optimizeSvgMarkup,
+    optimizeSVGForExport: optimizeSvgMarkup,
     analyzeSvgProfiles
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
@@ -9250,7 +9262,8 @@ p { margin: 5px 0; line-height: 1.45; }
   }
 
   Object.assign(Core, {
-    auditTextBalance
+    auditTextBalance,
+    analyzeTextBalance: auditTextBalance
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script><script>(function (root) {
@@ -10591,7 +10604,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
   const fontAdvances = {
     pretendard: {
       hangul: .864, dot: .264,
-      punctuation: { '「': .357, '」': .357, '–': .474, '—': .960, '•': .495 },
+      punctuation: { '「': .357, '」': .357, '–': .474, '\u2014': .960, '•': .495 },
       ascii: [
         244, 273, 378, 607, 614, 895, 622, 200, 357, 357, 494, 636, 268, 438, 264, 347,
         617, 448, 595, 624, 635, 606, 623, 560, 618, 623, 264, 264, 636, 636, 636, 499,
@@ -10603,7 +10616,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     },
     pretendardBold: {
       hangul: .864, dot: .282,
-      punctuation: { '「': .390, '」': .390, '–': .479, '—': .966, '•': .465 },
+      punctuation: { '「': .390, '」': .390, '–': .479, '\u2014': .966, '•': .465 },
       ascii: [
         230, 307, 376, 624, 630, 960, 648, 197, 390, 390, 539, 653, 287, 449, 282, 371,
         660, 469, 610, 639, 657, 627, 643, 575, 644, 643, 282, 282, 653, 653, 653, 538,
@@ -10615,7 +10628,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     },
     freesentation: {
       hangul: .750, dot: .375,
-      punctuation: { '「': .375, '」': .375, '–': .750, '—': .750, '•': .375 },
+      punctuation: { '「': .375, '」': .375, '–': .750, '\u2014': .750, '•': .375 },
       ascii: [
         186, 250, 375, 750, 750, 860, 622, 250, 375, 375, 500, 750, 250, 375, 250, 375,
         550, 550, 550, 550, 550, 550, 550, 550, 550, 550, 375, 375, 750, 750, 750, 500,
@@ -10627,7 +10640,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     },
     freesentationBold: {
       hangul: .764, dot: .382,
-      punctuation: { '「': .382, '」': .382, '–': .764, '—': .764, '•': .382 },
+      punctuation: { '「': .382, '」': .382, '–': .764, '\u2014': .764, '•': .382 },
       ascii: [
         190, 255, 382, 764, 764, 860, 653, 255, 382, 382, 510, 764, 255, 382, 255, 382,
         565, 565, 565, 565, 565, 565, 565, 565, 565, 565, 382, 382, 764, 764, 764, 510,
@@ -10678,9 +10691,9 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
   const closingPunctuation = /^[\p{Pe}\p{Pf}.,:;!?%…·、。。，！？；：]+$/u;
   const stagePrefix = /^(?:\d{1,2}(?:[.)]|차|단계)?|[①-⑳])$/u;
   const datePart = /^(?:\d{1,4}[년월일]?|\d{1,4}(?:[./-]\d{1,2}){1,2}\.?|\d{1,2}(?:차|단계))$/u;
-  const rangeOnly = /^[~～〜–—-]$/u;
-  const rangeStart = /^[~～〜–—-]/u;
-  const rangeEnd = /[~～〜–—-]$/u;
+  const rangeOnly = /^[~～〜–\u2014-]$/u;
+  const rangeStart = /^[~～〜–\u2014-]/u;
+  const rangeEnd = /[~～〜–\u2014-]$/u;
 
   function wordGroups(paragraph) {
     const words = paragraph.match(/\S+/gu) || [];
@@ -13768,7 +13781,8 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
   }
 
   function exportArtwork(board, svgEl, options = {}) {
-    if (!Core.screenProject({ boards: [board] }).ok) {
+    const screeningMode = options.screeningMode === 'working' ? 'working' : 'strict';
+    if (!Core.screenProject({ boards: [board] }, { mode: screeningMode }).ok) {
       throw new Error('도식에 개인정보 형식 후보가 있습니다. 내용을 확인하세요.');
     }
     const showChecks = attribute(svgEl, 'data-show-checks');
