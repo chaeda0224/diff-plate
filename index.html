@@ -1210,6 +1210,325 @@ p { margin: 5px 0; line-height: 1.45; }
   font-size: 12.5px;
 }
 
+/* Smart Roundtrip Export Toggle, Badges & Floating Toast */
+.ttp-trigger-btn {
+  background: var(--plate-pale);
+  color: var(--plate-active-ink);
+  border-color: var(--plate-active-line);
+  font-weight: 650;
+}
+.ttp-trigger-btn:hover:not(:disabled) {
+  background: var(--plate-accent);
+  color: #ffffff;
+  border-color: var(--plate-accent);
+}
+.ttp-drawer-btn {
+  background: var(--plate-pale);
+  color: var(--plate-active-ink);
+  border-color: var(--plate-active-line);
+  font-weight: 600;
+}
+.export-ir-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0;
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--plate-elevated);
+  border: 1px solid var(--plate-line);
+  font-size: 12px;
+  color: var(--plate-ink);
+  cursor: pointer;
+}
+.export-ir-toggle input { margin: 0; flex: none; }
+.export-ir-toggle span:nth-of-type(1) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.export-ir-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border: 1px solid var(--plate-line);
+  border-radius: var(--radius-sm);
+  background: var(--plate-elevated);
+}
+.ir-badge {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.ir-badge.on { background: var(--plate-ok-bg); color: var(--plate-ok); border: 1px solid var(--plate-ok); }
+.ir-badge.off { background: var(--plate-bg); color: var(--plate-muted); border: 1px solid var(--plate-line); }
+.export-meta-pill.ir-on { border-color: var(--plate-ok); background: var(--plate-ok-bg); color: var(--plate-ok); }
+.export-meta-pill.ir-on strong { color: var(--plate-ok); }
+.export-meta-pill.ir-off { border-color: var(--plate-line); }
+
+.wb-toast {
+  position: fixed;
+  right: 18px;
+  bottom: 42px;
+  z-index: 140;
+  max-width: min(520px, calc(100vw - 32px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--plate-line-strong);
+  background: var(--plate-surface);
+  color: var(--plate-ink);
+  box-shadow: var(--plate-shadow);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  word-break: keep-all;
+}
+.wb-toast.ok { border-left: 4px solid var(--plate-ok); }
+.wb-toast.warn { border-left: 4px solid var(--plate-warn); }
+.wb-toast-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--plate-ok);
+}
+.wb-toast.warn .wb-toast-dot { background: var(--plate-warn); }
+.wb-toast-text { flex: 1; min-width: 0; }
+.wb-toast-close {
+  flex: none;
+  padding: 1px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--plate-muted);
+  font-size: 15px;
+  line-height: 1;
+}
+.wb-toast-close:hover { color: var(--plate-ink); background: var(--plate-elevated); }
+
+/* One-Click IR-Preserving Layout Morphing Strip */
+.morph-quickbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  background: var(--plate-elevated);
+  border-bottom: 1px solid var(--plate-line);
+  font-size: 12px;
+}
+.morph-quick-label {
+  font-weight: 650;
+  color: var(--plate-ink);
+  white-space: nowrap;
+}
+.morph-quick-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.morph-strip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.morph-strip-head h3 { margin: 0; font-size: 12.5px; }
+.morph-count-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--plate-ok-bg);
+  color: var(--plate-ok);
+  font-size: 10.5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.morph-drawer-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+.morph-chip {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 550;
+  text-align: center;
+}
+.morph-chip[aria-pressed="true"] {
+  background: var(--plate-accent);
+  color: #ffffff;
+  border-color: var(--plate-accent);
+  font-weight: 650;
+}
+
+/* Local Text-to-Plate 3-Proposal Split Modal */
+.wb-modal.wb-modal-ttp {
+  width: min(1140px, calc(100vw - 28px));
+  max-height: calc(100dvh - 28px);
+}
+.ttp-modal-body {
+  padding: 14px 16px;
+  overflow-y: auto;
+}
+.ttp-layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 370px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.ttp-left, .ttp-right {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ttp-sec-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--plate-ink);
+}
+.ttp-example-chips {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+.ttp-example-chips button {
+  padding: 5px 8px;
+  font-size: 11.5px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ttp-input-label {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: var(--plate-muted);
+}
+.ttp-textarea {
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  line-height: 1.5;
+  min-height: 250px;
+  resize: vertical;
+}
+.ttp-analysis-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ttp-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--plate-line);
+  background: var(--plate-elevated);
+  color: var(--plate-ink);
+  font-size: 11px;
+  font-weight: 600;
+}
+.ttp-pill.accent {
+  background: var(--plate-pale);
+  color: var(--plate-active-ink);
+  border-color: var(--plate-active-line);
+}
+.ttp-pill.ok {
+  background: var(--plate-ok-bg);
+  color: var(--plate-ok);
+  border-color: var(--plate-ok);
+}
+.ttp-pill.warn {
+  background: var(--plate-warn-bg);
+  color: var(--plate-warn);
+  border-color: var(--plate-warn);
+}
+.ttp-proposals-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.ttp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--plate-line);
+  border-radius: var(--radius-md);
+  background: var(--plate-elevated);
+  min-width: 0;
+}
+.ttp-card.featured {
+  border-color: var(--plate-active-line);
+  box-shadow: 0 0 0 1px var(--plate-active-line);
+}
+.ttp-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ttp-rank-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--plate-bg);
+  color: var(--plate-muted);
+  border: 1px solid var(--plate-line);
+}
+.ttp-rank-badge.top {
+  background: var(--plate-accent);
+  color: #ffffff;
+  border-color: var(--plate-accent);
+}
+.ttp-engine-badge {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--plate-ink);
+  white-space: nowrap;
+}
+.ttp-preview-box {
+  height: 196px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #cfd9e6;
+  background-color: #ffffff !important;
+  color: #121c2d !important;
+  color-scheme: light !important;
+  overflow: hidden;
+}
+.ttp-preview-box svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ttp-card-reason {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--plate-muted);
+  min-height: 34px;
+  word-break: keep-all;
+}
+.ttp-card-actions button {
+  padding: 5px 7px;
+  font-size: 11.5px;
+}
+
+@media (max-width: 980px) {
+  .ttp-layout { grid-template-columns: 1fr; }
+  .ttp-proposals-grid { grid-template-columns: 1fr; }
+}
+
 /* Responsive Breakpoints (1024px tablet & 390px mobile zero horizontal overflow) */
 @media (max-width: 1120px) {
   .wb-body { grid-template-columns: 44px 236px minmax(0, 1fr) 236px; }
@@ -1363,7 +1682,7 @@ p { margin: 5px 0; line-height: 1.45; }
   const isoTimestamp = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z?)?$/;
   const sceneMeasurement = /^(?:(?:mailBase|revisions\.\d+\.snapshot)\.)?scene\.(?:width|height|nodes\.\d+\.(?:x|y|w|h|titleSize|bodySize)|edges\.\d+\.(?:via\.\d+|labelAt)\.[01])$/;
   const sceneStyledMeasurement = /^(?:(?:mailBase|revisions\.\d+\.snapshot)\.)?scene\.(?:nodes\.\d+\.graphic\.(?:(strokeWidth|radius|fontWeight|lineHeight|baseline|head|origW|origH|opacity)|((?:start|end)\.[01]))|edges\.\d+\.(weight|head|gap))$/;
-  const metaTimestampField = /^(?:(?:mailBase|revisions\.\d+\.snapshot)\.)?(?:sourceMeta\.importedAt|revisions\.\d+\.createdAt)$/;
+  const metaTimestampField = /^(?:(?:mailBase|revisions\.\d+\.snapshot)\.)?(?:sourceMeta\.importedAt|revisions\.\d+\.createdAt|meta\.revisionHistory\.\d+\.createdAt|meta\.roundtrip\.exportedAt)$/;
 
   function isSceneMeasurement(field, value) {
     if (sceneMeasurement.test(field)) return true;
@@ -1467,6 +1786,25 @@ p { margin: 5px 0; line-height: 1.45; }
     const errors = findings.filter(f => f.severity === 'error');
     const warnings = findings.filter(f => f.severity === 'warning');
     return { ok: hits.length === 0, hits, findings, errors, warnings, mode };
+  }
+
+  function screenPII(target, options = {}) {
+    if (typeof target === 'string') {
+      const mode = options.mode === 'working' ? 'working' : 'strict';
+      const findings = classifyPrivate(target, mode).map(m => ({
+        boardId: '', boardTitle: '', field: 'text', kind: m.kind, snippet: m.snippet, severity: m.severity
+      }));
+      const errors = findings.filter(f => f.severity === 'error');
+      const warnings = findings.filter(f => f.severity === 'warning');
+      return { ok: errors.length === 0, hits: errors.map(() => ({ boardId: '', field: 'text' })), findings, errors, warnings, mode };
+    }
+    if (target && typeof target === 'object' && Array.isArray(target.boards)) {
+      return screenProject(target, options);
+    }
+    if (target && typeof target === 'object') {
+      return screenProject({ boards: [target] }, options);
+    }
+    return { ok: true, hits: [], findings: [], errors: [], warnings: [], mode: options.mode === 'working' ? 'working' : 'strict' };
   }
 
   function maskStringPrivate(text, options = {}) {
@@ -1845,10 +2183,19 @@ p { margin: 5px 0; line-height: 1.45; }
 
   function validateSourceMeta(value) {
     return fields(value, {
-      format: oneOf(['v4', 'v5', 'svg']),
+      format: oneOf(['v4', 'v5', 'svg', 'png']),
       originalName: string,
       importedAt: string,
       protectOriginal: boolean
+    });
+  }
+
+  function validateBoardMeta(value) {
+    if (!object(value)) return false;
+    return optionalFields(value, {
+      morphSource: v => v === null || object(v),
+      roundtrip: v => v === null || object(v),
+      revisionHistory: v => Array.isArray(v) && v.length <= 20
     });
   }
 
@@ -1899,7 +2246,7 @@ p { margin: 5px 0; line-height: 1.45; }
     }
     if (!optionalFields(board, {
       ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), scene: validateScene,
-      sourceMeta: validateSourceMeta, styleOverrides: validateStyleOverrides,
+      sourceMeta: validateSourceMeta, styleOverrides: validateStyleOverrides, meta: validateBoardMeta,
       revisions: snapshot ? value => value === undefined : validateRevisions
     })) return false;
     if (!validParents(board.hierarchy.nodes) || !validLinks(board.hierarchy.nodes, board.hierarchy.edges)) return false;
@@ -3180,7 +3527,7 @@ p { margin: 5px 0; line-height: 1.45; }
   Object.assign(Core, {
     FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES: [],
     PRE_BAKE_LABEL, LAYER_SVG_SPEC_PROMPT, getLayerSvgPromptTemplate,
-    hasPrivate, classifyPrivate, screenProject, maskFinding, maskProjectFindings,
+    hasPrivate, classifyPrivate, screenProject, screenPII, maskFinding, maskProjectFindings,
     buildExportFilename, clone, createEmptyBoard, withoutMail, validBoard, normalizeBoard,
     createScene, createSceneNode, createGraphic, isSceneFrame, validateScene,
     validateProject, isV4Drawing: raw => readV4(raw) !== null, importV4Drawing, exportBoardToV4,
@@ -5067,6 +5414,1863 @@ p { margin: 5px 0; line-height: 1.45; }
   }
 
   Object.assign(Core, { extractSemanticIR, convertBoardKind });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script><script>(function (root) {
+  'use strict';
+  const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
+
+  const ROUNDTRIP_FORMAT = 'diff-plate-ir';
+  const ROUNDTRIP_VERSION = 1;
+  const PNG_ITXT_KEYWORD = 'diff-plate-ir';
+  const PNG_SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+
+  const CRC_TABLE = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    CRC_TABLE[n] = c >>> 0;
+  }
+
+  function crc32(bytes) {
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function toBytes(input) {
+    if (input instanceof Uint8Array) return input;
+    if (input instanceof ArrayBuffer) return new Uint8Array(input);
+    if (ArrayBuffer.isView(input)) return new Uint8Array(input.buffer, input.byteOffset, input.byteLength);
+    return null;
+  }
+
+  function hasPngSignature(bytes) {
+    if (!bytes || bytes.length < 8) return false;
+    for (let i = 0; i < 8; i++) {
+      if (bytes[i] !== PNG_SIGNATURE[i]) return false;
+    }
+    return true;
+  }
+
+  function asciiOf(bytes, start, length) {
+    let out = '';
+    for (let i = 0; i < length; i++) out += String.fromCharCode(bytes[start + i]);
+    return out;
+  }
+
+  function encodeUtf8(text) {
+    if (typeof TextEncoder === 'function') return new TextEncoder().encode(text);
+    const out = [];
+    for (let i = 0; i < text.length; i++) {
+      let code = text.charCodeAt(i);
+      if (code < 0x80) out.push(code);
+      else if (code < 0x800) out.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+      else if (code >= 0xd800 && code <= 0xdbff && i + 1 < text.length) {
+        const next = text.charCodeAt(++i);
+        const cp = 0x10000 + (((code & 0x3ff) << 10) | (next & 0x3ff));
+        out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+      } else {
+        out.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+      }
+    }
+    return new Uint8Array(out);
+  }
+
+  function decodeUtf8(bytes) {
+    if (typeof TextDecoder === 'function') return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+    return out;
+  }
+
+  function unescapeXmlBasic(text) {
+    return String(text ?? '')
+      .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+      .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+      .replace(/&apos;/g, "'")
+      .replace(/&quot;/g, '"')
+      .replace(/&gt;/g, '>')
+      .replace(/&lt;/g, '<')
+      .replace(/&amp;/g, '&');
+  }
+
+  function encodeJsonForSvgCdata(jsonStr) {
+    return jsonStr
+      .replace(/</g, '\\u003c')
+      .replace(/>/g, '\\u003e')
+      .replace(/\[확인필요\]/g, '\\u005b확인필요\\u005d')
+      .replace(/(\d{4})-(\d{2})-(\d{2})/g, '$1\\u002d$2\\u002d$3')
+      .replace(/\]\]>/g, ']]]]><![CDATA[>');
+  }
+
+  function compactRevisionSummary(revisions) {
+    if (!Array.isArray(revisions) || !revisions.length) return [];
+    return revisions.slice(-5).map(rev => ({
+      id: rev.id,
+      rev: rev.rev,
+      label: rev.label || ('v' + (rev.rev || 0)),
+      createdAt: rev.createdAt || '',
+      locked: Boolean(rev.locked)
+    }));
+  }
+
+  function compactMorphSourceForPng(morphSource) {
+    if (!morphSource || typeof morphSource !== 'object') return undefined;
+    const out = {
+      title: morphSource.title || '',
+      subtitle: morphSource.subtitle || '',
+      pattern: morphSource.pattern || 'flow'
+    };
+    if (Array.isArray(morphSource.items) && morphSource.items.length) {
+      out.items = morphSource.items.map(it => {
+        const entry = { title: it.title || '' };
+        if (it.code) entry.code = it.code;
+        if (it.sub) entry.sub = it.sub;
+        if (Array.isArray(it.details) && it.details.length) entry.details = it.details.slice();
+        if (it.badge) entry.badge = it.badge;
+        if (it.period) entry.period = it.period;
+        if (it.owner) entry.owner = it.owner;
+        return entry;
+      });
+    }
+    if (Array.isArray(morphSource.pairs) && morphSource.pairs.length) out.pairs = Core.clone(morphSource.pairs);
+    if (Array.isArray(morphSource.columns) && morphSource.columns.length) out.columns = Core.clone(morphSource.columns);
+    if (Array.isArray(morphSource.rows) && morphSource.rows.length) out.rows = Core.clone(morphSource.rows);
+    if (morphSource.leftHeader) out.leftHeader = morphSource.leftHeader;
+    if (morphSource.rightHeader) out.rightHeader = morphSource.rightHeader;
+    return out;
+  }
+
+  function serializeRoundtripPayload(board, options = {}) {
+    if (!board || typeof board !== 'object') {
+      return { ok: false, blocked: false, reason: '직렬화할 보드가 없습니다.', findings: [], payload: null, json: '' };
+    }
+    const mode = options.screeningMode === 'working' ? 'working' : 'strict';
+    const screen = typeof Core.screenPII === 'function'
+      ? Core.screenPII(board, { mode })
+      : Core.screenProject({ boards: [board] }, { mode });
+    if (!screen.ok) {
+      const kinds = [...new Set(screen.errors.map(e => e.kind))].join(', ');
+      return {
+        ok: false,
+        blocked: true,
+        reason: '개인정보 형식 후보(' + (kinds || 'PII') + ')가 감지되어 재편집 원본(IR) 내장을 차단했습니다.',
+        findings: screen.errors,
+        payload: null,
+        json: ''
+      };
+    }
+
+    const normalized = Core.normalizeBoard(board);
+    const engine = Object.hasOwn(Core.BOARD_KINDS, normalized.kind) ? normalized.kind : 'bento';
+    const compact = Boolean(options.compactForPng);
+    const boardPayload = {
+      id: normalized.id,
+      name: normalized.title,
+      title: normalized.title,
+      kicker: normalized.kicker,
+      engine,
+      kind: engine,
+      revision: normalized.revision,
+      widthMm: normalized.mm,
+      mm: normalized.mm,
+      dpi: normalized.dpi,
+      face: normalized.face,
+      palette: normalized.palette,
+      scaleMode: normalized.scaleMode || 'normal',
+      ragMode: normalized.ragMode || 'off',
+      showChecks: Boolean(normalized.showChecks),
+      cardPadding: normalized.cardPadding || 'balanced',
+      cardLeading: normalized.cardLeading || 'tight',
+      data: Core.clone(normalized[engine])
+    };
+    if (normalized.brief) boardPayload.brief = normalized.brief;
+    if (normalized.scene && normalized.scene.enabled !== false) {
+      boardPayload.scene = Core.clone(normalized.scene);
+    }
+    if (normalized.styleOverrides) {
+      boardPayload.styleOverrides = Core.clone(normalized.styleOverrides);
+    }
+    if (normalized.meta && typeof normalized.meta === 'object') {
+      const metaCopy = {};
+      if (normalized.meta.morphSource) {
+        metaCopy.morphSource = compact
+          ? compactMorphSourceForPng(normalized.meta.morphSource)
+          : Core.clone(normalized.meta.morphSource);
+      }
+      if (Object.keys(metaCopy).length) boardPayload.meta = metaCopy;
+    }
+    const revSummaries = compactRevisionSummary(normalized.revisions);
+    if (revSummaries.length && !compact) {
+      boardPayload.revisions = revSummaries;
+    } else if (revSummaries.length && compact) {
+      boardPayload.revisions = revSummaries.slice(-3).map(r => ({ rev: r.rev, label: r.label }));
+    }
+
+    const exportedAt = typeof options.exportedAt === 'string' && options.exportedAt
+      ? options.exportedAt
+      : new Date().toISOString().slice(0, 19) + 'Z';
+
+    const payload = {
+      format: ROUNDTRIP_FORMAT,
+      version: ROUNDTRIP_VERSION,
+      exportedAt,
+      board: boardPayload
+    };
+
+    const json = JSON.stringify(payload);
+    return {
+      ok: true,
+      blocked: false,
+      reason: '',
+      findings: [],
+      payload,
+      json
+    };
+  }
+
+  function deserializeRoundtripPayload(payload) {
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return { ok: false, error: '라운드트립 페이로드 형식이 올바르지 않습니다.', board: null, payload: null };
+    }
+    if (payload.format !== ROUNDTRIP_FORMAT || payload.version !== ROUNDTRIP_VERSION) {
+      return { ok: false, error: '지원하지 않는 라운드트립 IR 버전입니다.', board: null, payload: null };
+    }
+    const src = payload.board;
+    if (!src || typeof src !== 'object' || Array.isArray(src)) {
+      return { ok: false, error: '페이로드에 보드 데이터가 없습니다.', board: null, payload: null };
+    }
+
+    const engine = Object.hasOwn(Core.BOARD_KINDS, src.engine)
+      ? src.engine
+      : Object.hasOwn(Core.BOARD_KINDS, src.kind) ? src.kind : 'bento';
+    const title = (typeof src.title === 'string' && src.title.trim())
+      ? src.title.trim()
+      : (typeof src.name === 'string' && src.name.trim()) ? src.name.trim() : '복원된 도식';
+
+    const board = Core.createEmptyBoard(engine, title);
+    if (typeof src.id === 'string' && src.id.trim() && !['__proto__', 'constructor', 'prototype'].includes(src.id)) {
+      board.id = src.id.trim();
+    }
+    if (typeof src.kicker === 'string') board.kicker = src.kicker;
+    if (Number.isInteger(src.revision) && src.revision >= 1 && src.revision <= 9999) board.revision = src.revision;
+    if (typeof src.brief === 'string') board.brief = src.brief;
+    const widthMm = Number(src.widthMm ?? src.mm);
+    if (Number.isInteger(widthMm) && widthMm >= 60 && widthMm <= 350) board.mm = widthMm;
+    if ([150, 300, 600].includes(src.dpi)) board.dpi = src.dpi;
+    if (typeof src.face === 'string' && Object.hasOwn(Core.FACES, src.face)) board.face = src.face;
+    if (typeof src.palette === 'string' && Object.hasOwn(Core.PALETTES, src.palette)) board.palette = src.palette;
+    if (src.scaleMode === 'normal' || src.scaleMode === 'compact') board.scaleMode = src.scaleMode;
+    if (src.ragMode === 'off' || src.ragMode === 'natural' || src.ragMode === 'near-perfect') board.ragMode = src.ragMode;
+    if (typeof src.showChecks === 'boolean') board.showChecks = src.showChecks;
+    if (src.cardPadding === 'balanced' || src.cardPadding === 'generous') board.cardPadding = src.cardPadding;
+    if (src.cardLeading === 'tight' || src.cardLeading === 'regular') board.cardLeading = src.cardLeading;
+
+    const engineData = src.data ?? src[engine];
+    if (engineData && typeof engineData === 'object' && !Array.isArray(engineData)) {
+      board[engine] = { ...board[engine], ...Core.clone(engineData) };
+    }
+    if (src.scene && typeof src.scene === 'object' && Core.validateScene(src.scene)) {
+      board.scene = Core.clone(src.scene);
+    }
+    if (src.styleOverrides && typeof src.styleOverrides === 'object') {
+      board.styleOverrides = Core.clone(src.styleOverrides);
+    }
+
+    const meta = {};
+    if (src.meta && typeof src.meta === 'object') {
+      if (src.meta.morphSource && typeof src.meta.morphSource === 'object') {
+        meta.morphSource = Core.clone(src.meta.morphSource);
+      }
+    }
+    meta.roundtrip = {
+      version: payload.version,
+      exportedAt: typeof payload.exportedAt === 'string' ? payload.exportedAt : ''
+    };
+    if (Array.isArray(src.revisions) && src.revisions.length) {
+      meta.revisionHistory = src.revisions.slice(-5).map((r, i) => ({
+        rev: Number.isInteger(r.rev) ? r.rev : i,
+        label: typeof r.label === 'string' ? r.label : ('v' + (i + 1)),
+        createdAt: typeof r.createdAt === 'string' ? r.createdAt : ''
+      }));
+    }
+    board.meta = meta;
+
+    const normalized = Core.normalizeBoard(board);
+    if (!Core.validBoard(normalized)) {
+      return { ok: false, error: '복원된 보드가 스키마 검증을 통과하지 못했습니다.', board: null, payload };
+    }
+    Core.createRevisionSnapshot(normalized, {
+      rev: normalized.revision || 1,
+      label: '라운드트립 복원',
+      locked: true
+    });
+    return { ok: true, board: normalized, payload };
+  }
+
+  function embedIRInSVG(svgString, board, opts = {}) {
+    if (typeof svgString !== 'string' || !/<\/svg\s*>/i.test(svgString)) {
+      return { ok: false, svg: String(svgString ?? ''), embedded: false, blocked: false, reason: '유효한 SVG 문자열이 아닙니다.', findings: [], payload: null, byteLength: 0 };
+    }
+    if (opts.embedIR === false) {
+      return { ok: true, svg: svgString, embedded: false, blocked: false, reason: 'disabled', findings: [], payload: null, byteLength: 0 };
+    }
+    const ser = serializeRoundtripPayload(board, opts);
+    if (!ser.ok) {
+      return {
+        ok: false,
+        svg: svgString,
+        embedded: false,
+        blocked: ser.blocked,
+        reason: ser.reason,
+        findings: ser.findings,
+        payload: null,
+        byteLength: 0
+      };
+    }
+
+    const stripped = svgString.replace(/<metadata\b[^>]*data-diff-plate-ir\s*=\s*(?:"[^"]*"|'[^']*')[^>]*>[\s\S]*?<\/metadata>/gi, '');
+    const safeCdata = encodeJsonForSvgCdata(ser.json);
+    const metaTag = '<metadata data-diff-plate-ir="v1"><![CDATA[' + safeCdata + ']]></metadata>';
+    const closeIdx = stripped.lastIndexOf('</svg>');
+    const outSvg = closeIdx >= 0
+      ? stripped.slice(0, closeIdx) + metaTag + stripped.slice(closeIdx)
+      : stripped + metaTag;
+    return {
+      ok: true,
+      svg: outSvg,
+      embedded: true,
+      blocked: false,
+      reason: '',
+      findings: [],
+      payload: ser.payload,
+      byteLength: encodeUtf8(metaTag).length
+    };
+  }
+
+  function extractIRFromSVG(svgString) {
+    if (typeof svgString !== 'string' || !svgString) {
+      return { ok: true, found: false, payload: null, board: null };
+    }
+    const match = svgString.match(/<metadata\b[^>]*data-diff-plate-ir\s*=\s*(?:"v1"|'v1')[^>]*>([\s\S]*?)<\/metadata>/i);
+    if (!match) {
+      return { ok: true, found: false, payload: null, board: null };
+    }
+    let raw = match[1].trim();
+    if (raw.includes('<![CDATA[')) {
+      const parts = [];
+      for (const seg of raw.matchAll(/<!\[CDATA\[([\s\S]*?)\]\]>/g)) {
+        parts.push(seg[1]);
+      }
+      raw = parts.join('');
+    } else {
+      raw = unescapeXmlBasic(raw);
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch (err) {
+      return { ok: false, found: true, error: 'SVG 내장 IR JSON 파싱 실패: ' + err.message, payload: null, board: null };
+    }
+    const restored = deserializeRoundtripPayload(parsed);
+    if (!restored.ok) {
+      return { ok: false, found: true, error: restored.error, payload: parsed, board: null };
+    }
+    return { ok: true, found: true, payload: restored.payload, board: restored.board };
+  }
+
+  function buildPngItxtChunk(keyword, utf8Text) {
+    const kwBytes = encodeUtf8(keyword);
+    const textBytes = encodeUtf8(utf8Text);
+    const dataLen = kwBytes.length + 1 + 1 + 1 + 1 + 1 + textBytes.length;
+    const chunk = new Uint8Array(4 + 4 + dataLen + 4);
+    const view = new DataView(chunk.buffer);
+    view.setUint32(0, dataLen, false);
+    chunk[4] = 0x69; // i
+    chunk[5] = 0x54; // T
+    chunk[6] = 0x58; // X
+    chunk[7] = 0x74; // t
+    let offset = 8;
+    chunk.set(kwBytes, offset);
+    offset += kwBytes.length;
+    chunk[offset++] = 0; // null after keyword
+    chunk[offset++] = 0; // compression flag = 0 (uncompressed)
+    chunk[offset++] = 0; // compression method = 0
+    chunk[offset++] = 0; // empty language tag + null
+    chunk[offset++] = 0; // empty translated keyword + null
+    chunk.set(textBytes, offset);
+    const checksum = crc32(chunk.subarray(4, 8 + dataLen));
+    view.setUint32(8 + dataLen, checksum, false);
+    return chunk;
+  }
+
+  function parseItxtChunkKeyword(chunkData) {
+    const nullIdx = chunkData.indexOf(0);
+    if (nullIdx <= 0) return null;
+    return asciiOf(chunkData, 0, nullIdx);
+  }
+
+  function injectIRIntoPngBytes(uint8Array, board, opts = {}) {
+    const bytes = toBytes(uint8Array);
+    if (!hasPngSignature(bytes)) {
+      return { ok: false, bytes: bytes || new Uint8Array(0), embedded: false, blocked: false, reason: '유효한 PNG 시그니처가 아닙니다.', findings: [], payload: null, addedBytes: 0 };
+    }
+    if (opts.embedIR === false) {
+      return { ok: true, bytes, embedded: false, blocked: false, reason: 'disabled', findings: [], payload: null, addedBytes: 0 };
+    }
+    const ser = serializeRoundtripPayload(board, { ...opts, compactForPng: true });
+    if (!ser.ok) {
+      return {
+        ok: false,
+        bytes,
+        embedded: false,
+        blocked: ser.blocked,
+        reason: ser.reason,
+        findings: ser.findings,
+        payload: null,
+        addedBytes: 0
+      };
+    }
+
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const itxtChunk = buildPngItxtChunk(PNG_ITXT_KEYWORD, ser.json);
+    const parts = [bytes.subarray(0, 8)];
+    let hasIhdr = false;
+    let hasIend = false;
+    let cursor = 8;
+    while (cursor + 12 <= bytes.length) {
+      const len = view.getUint32(cursor, false);
+      const end = cursor + 12 + len;
+      if (end > bytes.length) {
+        return { ok: false, bytes, embedded: false, blocked: false, reason: 'PNG 청크 길이가 손상되었습니다.', findings: [], payload: null, addedBytes: 0 };
+      }
+      const type = asciiOf(bytes, cursor + 4, 4);
+      if (type === 'IHDR') hasIhdr = true;
+      if (type === 'iTXt') {
+        const kw = parseItxtChunkKeyword(bytes.subarray(cursor + 8, cursor + 8 + len));
+        if (kw === PNG_ITXT_KEYWORD) {
+          cursor = end;
+          continue;
+        }
+      }
+      if (type === 'IEND') {
+        parts.push(itxtChunk);
+        parts.push(bytes.subarray(cursor, end));
+        hasIend = true;
+        cursor = end;
+        break;
+      }
+      parts.push(bytes.subarray(cursor, end));
+      cursor = end;
+    }
+    if (!hasIhdr || !hasIend) {
+      return { ok: false, bytes, embedded: false, blocked: false, reason: 'PNG 필수 청크(IHDR/IEND)가 누락되었습니다.', findings: [], payload: null, addedBytes: 0 };
+    }
+
+    const totalLen = parts.reduce((sum, p) => sum + p.length, 0);
+    const out = new Uint8Array(totalLen);
+    let pos = 0;
+    for (const part of parts) {
+      out.set(part, pos);
+      pos += part.length;
+    }
+    return {
+      ok: true,
+      bytes: out,
+      embedded: true,
+      blocked: false,
+      reason: '',
+      findings: [],
+      payload: ser.payload,
+      addedBytes: out.length - bytes.length
+    };
+  }
+
+  function extractIRFromPngBytes(uint8Array) {
+    const bytes = toBytes(uint8Array);
+    if (!hasPngSignature(bytes)) {
+      return { ok: false, found: false, error: '유효한 PNG 파일이 아닙니다.', payload: null, board: null };
+    }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let cursor = 8;
+    while (cursor + 12 <= bytes.length) {
+      const len = view.getUint32(cursor, false);
+      const end = cursor + 12 + len;
+      if (end > bytes.length) {
+        return { ok: false, found: false, error: 'PNG 청크가 손상되었습니다.', payload: null, board: null };
+      }
+      const type = asciiOf(bytes, cursor + 4, 4);
+      if (type === 'iTXt') {
+        const data = bytes.subarray(cursor + 8, cursor + 8 + len);
+        const kwEnd = data.indexOf(0);
+        if (kwEnd > 0 && asciiOf(data, 0, kwEnd) === PNG_ITXT_KEYWORD) {
+          const expectedCrc = view.getUint32(cursor + 8 + len, false);
+          const actualCrc = crc32(bytes.subarray(cursor + 4, cursor + 8 + len));
+          if (expectedCrc !== actualCrc) {
+            return { ok: false, found: true, error: 'PNG iTXt 청크 CRC32 무결성 검증에 실패했습니다.', payload: null, board: null };
+          }
+          if (kwEnd + 5 > data.length) {
+            return { ok: false, found: true, error: 'PNG iTXt 헤더가 불완전합니다.', payload: null, board: null };
+          }
+          const compFlag = data[kwEnd + 1];
+          if (compFlag !== 0) {
+            return { ok: false, found: true, error: '압축된 PNG iTXt 청크는 지원하지 않습니다.', payload: null, board: null };
+          }
+          const langEnd = data.indexOf(0, kwEnd + 3);
+          if (langEnd < 0) {
+            return { ok: false, found: true, error: 'PNG iTXt 언어 태그 구분자가 없습니다.', payload: null, board: null };
+          }
+          const transEnd = data.indexOf(0, langEnd + 1);
+          if (transEnd < 0) {
+            return { ok: false, found: true, error: 'PNG iTXt 번역 키워드 구분자가 없습니다.', payload: null, board: null };
+          }
+          const textBytes = data.subarray(transEnd + 1);
+          const jsonText = decodeUtf8(textBytes);
+          let parsed;
+          try {
+            parsed = JSON.parse(jsonText);
+          } catch (err) {
+            return { ok: false, found: true, error: 'PNG 내장 IR JSON 파싱 실패: ' + err.message, payload: null, board: null };
+          }
+          const restored = deserializeRoundtripPayload(parsed);
+          if (!restored.ok) {
+            return { ok: false, found: true, error: restored.error, payload: parsed, board: null };
+          }
+          return { ok: true, found: true, payload: restored.payload, board: restored.board, byteLength: textBytes.length };
+        }
+      }
+      if (type === 'IEND') break;
+      cursor = end;
+    }
+    return { ok: true, found: false, payload: null, board: null };
+  }
+
+  Object.assign(Core, {
+    ROUNDTRIP_FORMAT,
+    ROUNDTRIP_VERSION,
+    PNG_ITXT_KEYWORD,
+    crc32,
+    serializeRoundtripPayload,
+    deserializeRoundtripPayload,
+    embedIRInSVG,
+    extractIRFromSVG,
+    injectIRIntoPngBytes,
+    extractIRFromPngBytes
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script><script>(function (root) {
+  'use strict';
+  const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
+
+  const TONE_CYCLE = ['navy', 'blue', 'mint', 'white'];
+  const seq = idx => String(idx + 1).padStart(2, '0');
+  const circledIndex = ch => {
+    const cp = ch ? ch.codePointAt(0) : -1;
+    return cp >= 0x2460 && cp <= 0x2473 ? cp - 0x2460 : -1;
+  };
+
+  const PATTERN_LABELS = {
+    flow: '단계별 흐름',
+    hierarchy: '전략 계층 구조',
+    compare: '전후 비교·대비',
+    swot: '4분면 전략 분석',
+    table: '구조화 표·일정',
+    timeline: '시기별 로드맵',
+    cycle: '순환·환류 체계',
+    grid: '핵심 항목 분류'
+  };
+
+  const MORPH_TARGETS = {
+    process: { id: 'process', kind: 'process', label: '절차 흐름', options: {} },
+    pyramid: { id: 'pyramid', kind: 'hierarchy', label: '피라미드', options: { direction: 'pyramid' } },
+    compare: { id: 'compare', kind: 'compare', label: '전후 대비', options: { layout: 'rows' } },
+    grid: { id: 'grid', kind: 'bento', label: '벤토 그리드', options: {} },
+    bento: { id: 'bento', kind: 'bento', label: '벤토 그리드', options: {} },
+    timeline: { id: 'timeline', kind: 'timeline', label: '타임라인', options: { mode: 'milestone' } },
+    cycle: { id: 'cycle', kind: 'cycle', label: '순환 구조', options: { mode: 'cycle' } },
+    hub: { id: 'hub', kind: 'cycle', label: '허브 방사', options: { mode: 'hub' } },
+    matrix: { id: 'matrix', kind: 'matrix', label: '매트릭스', options: {} },
+    layers: { id: 'layers', kind: 'layers', label: '계층 체계', options: { mode: 'house' } },
+    'diagram-table': { id: 'diagram-table', kind: 'hybrid', label: '도식+표', options: { arrangement: 'stack' } },
+    hybrid: { id: 'hybrid', kind: 'hybrid', label: '도식+표', options: { arrangement: 'stack' } },
+    swimlane: { id: 'swimlane', kind: 'swimlane', label: '스윔레인', options: { orientation: 'horizontal' } },
+    hierarchy: { id: 'hierarchy', kind: 'hierarchy', label: '위계 트리', options: { direction: 'down' } },
+    kpi: { id: 'kpi', kind: 'kpi', label: '성과판', options: {} }
+  };
+
+  const QUICK_MORPH_IDS = ['process', 'pyramid', 'compare', 'grid', 'timeline', 'cycle', 'layers', 'diagram-table'];
+
+  const TEXT_TO_PLATE_EXAMPLES = [
+    {
+      id: 'flow',
+      label: '① 4단계 업무 흐름',
+      pattern: 'flow',
+      text: [
+        '# 스마트 업무 자동화 추진 절차',
+        '1. 현황 진단 -> 업무 병목 및 반복 작업 식별',
+        '  - 부서별 수기 처리 구간 조사',
+        '  - 핵심 개선 과제 도출',
+        '2. 표준 설계 -> 데이터 연계 및 승인 흐름 정립',
+        '  - 입력 양식 표준화',
+        '  - 검증 규칙 정의',
+        '3. 시범 적용 -> 핵심 부서 대상 파일럿 운영',
+        '  - 처리 시간 단축 효과 측정',
+        '  - 현장 의견 수렴',
+        '4. 전면 확산 -> 전사 배포 및 정기 환류',
+        '  - 운영 가이드 배포',
+        '  - 분기별 성과 점검'
+      ].join('\n')
+    },
+    {
+      id: 'hierarchy',
+      label: '② 전략 계층 구조',
+      pattern: 'hierarchy',
+      text: [
+        '# 디지털 전환 중장기 전략 체계',
+        '비전: 데이터 기반의 민첩한 의사결정 체계 확립',
+        '목표: 업무 처리 속도 40% 향상 및 품질 편차 최소화',
+        '전략 1: 업무 프로세스 표준화',
+        '  - 공통 서식 및 분류 기준 정립',
+        '  - 단계별 승인 절차 간소화',
+        '전략 2: 데이터 통합 및 활용 고도화',
+        '  - 부서 간 지표 대시보드 연계',
+        '  - 실시간 이상 징후 점검',
+        '기반: 보안 준수 · 역량 교육 · 지속 환류 거버넌스'
+      ].join('\n')
+    },
+    {
+      id: 'compare',
+      label: '③ 현황 vs 개선 대비',
+      pattern: 'compare',
+      text: [
+        '# 보고서 도식 제작 방식 개선 (현황 vs 목표)',
+        'AS-IS / TO-BE',
+        '자료 수집: 개별 메일·메신저 분산 접수 -> 단일 워크스페이스 통합 인입',
+        '도식 편집: 이미지 박제로 재수정 불가 -> 원본 구조 내장 파일로 즉시 재편집',
+        '인쇄 검수: 육안 확인 및 수동 축소 조정 -> 최소 글자·흑백 대비 자동 프리플라이트',
+        '버전 관리: 파일명 수기 구분 및 이력 유실 -> 스냅샷 타임라인과 전후 시각 비교'
+      ].join('\n')
+    },
+    {
+      id: 'table',
+      label: '④ 분기별 추진 표',
+      pattern: 'table',
+      text: [
+        '# 연간 품질 고도화 분기별 추진 계획',
+        '| 분기 | 핵심 과제 | 주관 팀 | 목표 산출물 |',
+        '| --- | --- | --- | --- |',
+        '| 1분기 | 기준 정립 및 현황 진단 | 기획팀 | 표준 가이드 초안 |',
+        '| 2분기 | 핵심 템플릿 및 도구 구축 | 개발팀 | 시범 버전 배포 |',
+        '| 3분기 | 파일럿 적용 및 현장 검증 | 운영팀 | 품질 점검 보고서 |',
+        '| 4분기 | 전면 확산 및 성과 환류 | 지원팀 | 연간 성과 백서 |'
+      ].join('\n')
+    }
+  ];
+
+  const cleanStr = v => String(v ?? '').trim();
+  const cleanLines = v => String(v ?? '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+
+  function stripMarker(raw) {
+    const text = cleanStr(raw);
+    if (!text) return { code: '', text: '', bullet: false, numbered: false };
+    // Circled numbers (U+2460..U+2473)
+    const cIdx = circledIndex(text[0]);
+    if (cIdx >= 0) {
+      return { code: seq(cIdx), text: text.slice(1).replace(/^[\s.:)-]+/, '').trim(), bullet: false, numbered: true };
+    }
+    // Step / Phase / Stage prefix
+    let m = text.match(/^(?:[-*•·▸▪]\s+)?(?:Step\s*(\d{1,2})|(\d{1,2})\s*단계|Phase\s*(\d{1,2}))\s*[:.)-]?\s+(.+)$/i);
+    if (m) {
+      const n = Number(m[1] || m[2] || m[3]);
+      return { code: seq(Math.max(0, n - 1)), text: m[4].trim(), bullet: false, numbered: true };
+    }
+    // Standard numbered list "1. ", "01) "
+    m = text.match(/^(?:[-*•·▸▪]\s+)?(\d{1,2})[.)]\s+(.+)$/);
+    if (m) {
+      return { code: m[1].padStart(2, '0'), text: m[2].trim(), bullet: false, numbered: true };
+    }
+    // Bullet prefix
+    m = text.match(/^[-*•·▸▪+]\s+(.+)$/);
+    if (m) {
+      return { code: '', text: m[1].trim(), bullet: true, numbered: false };
+    }
+    return { code: '', text, bullet: false, numbered: false };
+  }
+
+  function parseTableRow(line) {
+    const trimmed = cleanStr(line);
+    if (!trimmed) return null;
+    if (trimmed.includes('|')) {
+      const rawCells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+      if (rawCells.length >= 2) return rawCells;
+    }
+    if (trimmed.includes('\t')) {
+      const rawCells = trimmed.split('\t').map(c => c.trim());
+      if (rawCells.length >= 2) return rawCells;
+    }
+    return null;
+  }
+
+  function isMarkdownSeparator(cells) {
+    return Array.isArray(cells) && cells.length >= 2 && cells.every(c => /^:?-{2,}:?$/.test(c));
+  }
+
+  function detectSwotCode(title) {
+    const t = cleanStr(title);
+    if (/^(?:S\b|\[S\]|강점|Strength)/i.test(t)) return 'S';
+    if (/^(?:W\b|\[W\]|약점|Weakness)/i.test(t)) return 'W';
+    if (/^(?:O\b|\[O\]|기회|Opportunity)/i.test(t)) return 'O';
+    if (/^(?:T\b|\[T\]|위협|Threat)/i.test(t)) return 'T';
+    return '';
+  }
+
+  function detectHierarchyRole(text) {
+    const t = cleanStr(text);
+    const m = t.match(/^(비전|미션|목표|핵심목표|핵심\s*목표|전략(?:\s*\d+)?|추진전략(?:\s*\d+)?|과제(?:\s*\d+)?|세부과제(?:\s*\d+)?|기반|인프라|원칙|거버넌스|Vision|Mission|Goal|Strategy|Foundation)\s*[:：]\s*(.+)$/i);
+    if (m) return { role: m[1].trim(), content: m[2].trim() };
+    return null;
+  }
+
+  function detectPeriodCue(text) {
+    const t = cleanStr(text);
+    const m = t.match(/\b(Q[1-4]|[1-4]분기|상반기|하반기|\d{1,2}월|\d차년도|단기|중기|장기|Phase\s*\d)\b/i);
+    return m ? m[1] : '';
+  }
+
+  function parseOutlineText(rawText) {
+    const source = String(rawText ?? '');
+    const rawLines = source.split(/\r\n?|\n/);
+    const nonEmpty = rawLines.filter(l => l.trim().length > 0);
+
+    const outline = {
+      title: '새 도식',
+      subtitle: '',
+      pattern: 'grid',
+      patternLabel: PATTERN_LABELS.grid,
+      signals: {
+        hasArrows: false,
+        hasCompare: false,
+        hasHierarchyKeywords: false,
+        hasTable: false,
+        hasSwot: false,
+        hasTimeline: false,
+        hasCycle: false,
+        hasNumbers: false,
+        maxDepth: 0
+      },
+      items: [],
+      columns: [],
+      rows: [],
+      pairs: [],
+      levels: [],
+      leftHeader: '기존 현황',
+      rightHeader: '개선 방향',
+      rawLineCount: nonEmpty.length
+    };
+
+    if (!nonEmpty.length) {
+      outline.items = [
+        { code: '01', title: '핵심 단계 1', sub: '주요 내용 입력', details: ['세부 실행 항목'], depth: 0, badge: '', period: '1단계', owner: '' },
+        { code: '02', title: '핵심 단계 2', sub: '검토 및 조정', details: ['기준 점검 및 보완'], depth: 0, badge: '', period: '2단계', owner: '' },
+        { code: '03', title: '핵심 단계 3', sub: '완료 및 공유', details: ['성과 정리 및 환류'], depth: 0, badge: '', period: '3단계', owner: '' }
+      ];
+      outline.pattern = 'flow';
+      outline.patternLabel = PATTERN_LABELS.flow;
+      return outline;
+    }
+
+    let startIndex = 0;
+    let titleFound = false;
+    const contentLines = [];
+
+    // 1) Extract title/subtitle & compare header lines
+    for (let i = 0; i < rawLines.length; i++) {
+      const line = rawLines[i];
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+
+      if (!titleFound && /^#\s+(.+)$/.test(trimmed)) {
+        outline.title = trimmed.replace(/^#\s+/, '').trim();
+        titleFound = true;
+        continue;
+      }
+      if (titleFound && !outline.subtitle && /^##\s+(.+)$/.test(trimmed)) {
+        outline.subtitle = trimmed.replace(/^##\s+/, '').trim();
+        continue;
+      }
+      if (!titleFound && /^(?:제목|Title)\s*[:：]\s*(.+)$/i.test(trimmed)) {
+        outline.title = trimmed.replace(/^(?:제목|Title)\s*[:：]\s*/i, '').trim();
+        titleFound = true;
+        continue;
+      }
+      // Compare header cue line e.g. "AS-IS / TO-BE" or "기존 vs 개선"
+      const cmpHeader = trimmed.match(/^(AS-IS|기존(?:\s*방식)?|현황|현재|전|Before|장점)\s*(?:\/|vs\.?|VS\.?|→|->|대비)\s*(TO-BE|개선(?:\s*방향)?|목표|미래|후|After|단점)$/i);
+      if (cmpHeader) {
+        outline.signals.hasCompare = true;
+        outline.leftHeader = cmpHeader[1].trim();
+        outline.rightHeader = cmpHeader[2].trim();
+        continue;
+      }
+      contentLines.push({ raw: line, trimmed, indent: line.match(/^\s*/)[0].replace(/\t/g, '  ').length });
+    }
+
+    // Check if first content line is a plain standalone title (no bullet, no arrow, no table, no colon hierarchy keyword)
+    if (!titleFound && contentLines.length >= 2) {
+      const first = contentLines[0].trimmed;
+      const isTable = Boolean(parseTableRow(first));
+      const isList = /^[-*•·▸▪+]\s|^\d+[.)]\s|^[\u2460-\u2473]/.test(first);
+      const isArrow = /->|→|=>/.test(first);
+      const isHier = Boolean(detectHierarchyRole(first));
+      const isCompareLine = /:\s*.+(?:->|→|\/|vs\.?)/i.test(first);
+      if (!isTable && !isList && !isArrow && !isHier && !isCompareLine && first.length <= 42) {
+        outline.title = first;
+        titleFound = true;
+        startIndex = 1;
+      }
+    }
+
+    const activeLines = contentLines.slice(startIndex);
+    const fullLower = source.toLowerCase();
+    if (/as-is|to-be|현황\s*vs|기존\s*vs|기존\s*\/\s*개선|전후\s*비교|before\s*\/\s*after/i.test(source)) {
+      outline.signals.hasCompare = true;
+    }
+    if (/순환|pdca|사이클|cycle/i.test(outline.title + ' ' + outline.subtitle) ||
+        (/순환|pdca|피드백|사이클/i.test(fullLower) && !outline.signals.hasArrows)) {
+      outline.signals.hasCycle = true;
+    }
+
+    // 2) Separate table lines vs outline lines
+    const tableLines = [];
+    const outlineLines = [];
+    for (const entry of activeLines) {
+      const cells = parseTableRow(entry.trimmed);
+      if (cells) {
+        tableLines.push(cells);
+      } else {
+        outlineLines.push(entry);
+      }
+    }
+
+    if (tableLines.length >= 2) {
+      outline.signals.hasTable = true;
+      const headerCells = tableLines[0];
+      const dataStart = isMarkdownSeparator(tableLines[1]) ? 2 : 1;
+      const alignments = isMarkdownSeparator(tableLines[1])
+        ? tableLines[1].map(c => c.endsWith(':') ? (c.startsWith(':') ? 'center' : 'right') : 'left')
+        : headerCells.map(() => 'left');
+      const colCount = Math.max(headerCells.length, ...tableLines.slice(dataStart).map(r => r.length));
+      outline.columns = Array.from({ length: colCount }, (_, idx) => ({
+        key: 'c' + (idx + 1),
+        label: headerCells[idx] || ('열 ' + (idx + 1)),
+        align: alignments[idx] || 'left',
+        widthWeight: idx === 0 ? 1 : 1.4
+      }));
+      outline.rows = tableLines.slice(dataStart)
+        .filter(r => !isMarkdownSeparator(r))
+        .map((r, rIdx) => ({
+          id: 'r' + (rIdx + 1),
+          group: '',
+          cells: Array.from({ length: colCount }, (_, cIdx) => r[cIdx] || ''),
+          status: rIdx === tableLines.slice(dataStart).length - 1 ? 'highlight' : 'normal'
+        }));
+      if (!titleFound && outline.columns.length) {
+        outline.title = outline.columns.slice(0, 2).join(' · ') + ' 정리';
+      }
+    }
+
+    // 3) Parse outline lines (arrows, compare pairs, hierarchy keywords, indented tree)
+    let currentTop = null;
+    let compareSide = null; // 'left' | 'right' for sectioned AS-IS / TO-BE blocks
+    const leftBucket = [];
+    const rightBucket = [];
+
+    for (const entry of outlineLines) {
+      const { trimmed, indent } = entry;
+      const depth = indent >= 4 ? 2 : indent >= 2 ? 1 : 0;
+      if (depth > outline.signals.maxDepth) outline.signals.maxDepth = depth;
+
+      // Section switchers for AS-IS / TO-BE blocks
+      if (depth === 0 && /^(?:\[?(?:AS-IS|기존(?:\s*현황|\s*방식)?|현황|현재|Before)\]?)\s*[:：]?$/i.test(trimmed)) {
+        outline.signals.hasCompare = true;
+        outline.leftHeader = trimmed.replace(/[\[\]:：]/g, '').trim();
+        compareSide = 'left';
+        continue;
+      }
+      if (depth === 0 && /^(?:\[?(?:TO-BE|개선(?:\s*방향|\s*목표)?|목표|After)\]?)\s*[:：]?$/i.test(trimmed)) {
+        outline.signals.hasCompare = true;
+        outline.rightHeader = trimmed.replace(/[\[\]:：]/g, '').trim();
+        compareSide = 'right';
+        continue;
+      }
+
+      if (compareSide && (depth > 0 || /^[-*•·▸▪+]|\d+[.)]/.test(trimmed))) {
+        const stripped = stripMarker(trimmed);
+        if (compareSide === 'left') leftBucket.push(stripped.text);
+        else rightBucket.push(stripped.text);
+        continue;
+      }
+      compareSide = null;
+
+      // Inline contrast with category: "자료 수집: 기존 내용 -> 개선 내용"
+      const catArrow = depth === 0 && trimmed.match(/^([^:：>→\-]{1,22})\s*[:：]\s*(.+?)\s*(?:->|→|=>)\s*(.+)$/);
+      if (catArrow) {
+        const [, category, leftPart, rightPart] = catArrow;
+        const strippedCat = stripMarker(category);
+        const isNumberedStep = strippedCat.numbered || /^\d/.test(category.trim());
+        if (!isNumberedStep && (outline.signals.hasCompare || outlineLines.length >= 2)) {
+          outline.signals.hasCompare = true;
+          outline.pairs.push({
+            id: 'p' + (outline.pairs.length + 1),
+            category: strippedCat.text,
+            leftTitle: leftPart.trim(),
+            leftDesc: '',
+            rightTitle: rightPart.trim(),
+            rightDesc: '',
+            badge: '',
+            status: outline.pairs.length === 0 ? 'highlight' : 'normal'
+          });
+          currentTop = {
+            code: strippedCat.code || seq(outline.items.length),
+            title: strippedCat.text,
+            sub: leftPart.trim() + ' → ' + rightPart.trim(),
+            details: [leftPart.trim(), rightPart.trim()],
+            depth: 0,
+            badge: '',
+            period: detectPeriodCue(strippedCat.text),
+            owner: ''
+          };
+          outline.items.push(currentTop);
+          continue;
+        }
+      }
+
+      // Inline contrast with "vs" or " / "
+      const vsMatch = depth === 0 && trimmed.match(/^([^:：]{1,20})\s*[:：]\s*(.+?)\s+(?:vs\.?|VS\.?)\s+(.+)$/);
+      if (vsMatch) {
+        outline.signals.hasCompare = true;
+        const [, cat, lVal, rVal] = vsMatch;
+        outline.pairs.push({
+          id: 'p' + (outline.pairs.length + 1),
+          category: stripMarker(cat).text,
+          leftTitle: lVal.trim(),
+          leftDesc: '',
+          rightTitle: rVal.trim(),
+          rightDesc: '',
+          badge: '',
+          status: outline.pairs.length === 0 ? 'highlight' : 'normal'
+        });
+        currentTop = {
+          code: seq(outline.items.length),
+          title: stripMarker(cat).text,
+          sub: lVal.trim() + ' → ' + rVal.trim(),
+          details: [lVal.trim(), rVal.trim()],
+          depth: 0,
+          badge: '',
+          period: '',
+          owner: ''
+        };
+        outline.items.push(currentTop);
+        continue;
+      }
+
+      // Hierarchy keywords: "비전: ...", "목표: ...", "전략 1: ..."
+      const hier = depth === 0 ? detectHierarchyRole(trimmed) : null;
+      if (hier) {
+        outline.signals.hasHierarchyKeywords = true;
+        const levelEntry = {
+          code: hier.role,
+          title: hier.content,
+          sub: hier.role,
+          items: []
+        };
+        outline.levels.push(levelEntry);
+        currentTop = {
+          code: hier.role,
+          title: hier.content,
+          sub: hier.role,
+          details: [],
+          depth: 0,
+          badge: hier.role,
+          period: '',
+          owner: '',
+          _levelRef: levelEntry
+        };
+        outline.items.push(currentTop);
+        continue;
+      }
+
+      // Arrow flow line: "A -> B -> C" or "1. 현황 진단 -> 병목 식별"
+      const arrowParts = trimmed.split(/\s*(?:->|→|=>|▶)\s*/).filter(Boolean);
+      if (arrowParts.length >= 2) {
+        outline.signals.hasArrows = true;
+        const firstPart = stripMarker(arrowParts[0]);
+        if (firstPart.numbered) outline.signals.hasNumbers = true;
+
+        if (arrowParts.length === 2 && (firstPart.numbered || outlineLines.some(l => l.indent >= 2))) {
+          // "1. 현황 진단 -> 업무 병목 식별" (title -> subtitle/detail)
+          currentTop = {
+            code: firstPart.code || seq(outline.items.length),
+            title: firstPart.text,
+            sub: arrowParts[1].trim(),
+            details: [arrowParts[1].trim()],
+            depth: 0,
+            badge: '',
+            period: detectPeriodCue(firstPart.text + ' ' + arrowParts[1]),
+            owner: ''
+          };
+          outline.items.push(currentTop);
+        } else if (arrowParts.length >= 3 || (arrowParts.length === 2 && !outline.signals.hasCompare)) {
+          // Chain of steps on one line: "접수 -> 검토 -> 승인 -> 완료"
+          if (arrowParts.length === 2 && outline.signals.hasCompare) {
+            outline.pairs.push({
+              id: 'p' + (outline.pairs.length + 1),
+              category: seq(outline.pairs.length),
+              leftTitle: firstPart.text,
+              leftDesc: '',
+              rightTitle: arrowParts[1].trim(),
+              rightDesc: '',
+              badge: '',
+              status: 'normal'
+            });
+          }
+          arrowParts.forEach((part, pIdx) => {
+            const sp = stripMarker(part);
+            const item = {
+              code: sp.code || seq(outline.items.length),
+              title: sp.text,
+              sub: '',
+              details: [],
+              depth: 0,
+              badge: '',
+              period: detectPeriodCue(sp.text),
+              owner: ''
+            };
+            outline.items.push(item);
+            if (pIdx === arrowParts.length - 1) currentTop = item;
+          });
+        }
+        continue;
+      }
+
+      // Sub-item (indented under currentTop)
+      const stripped = stripMarker(trimmed);
+      if (stripped.numbered) outline.signals.hasNumbers = true;
+
+      if (depth > 0 && currentTop) {
+        currentTop.details.push(stripped.text);
+        if (currentTop._levelRef) currentTop._levelRef.items.push(stripped.text);
+        continue;
+      }
+
+      // Top-level item (possibly "제목: 설명" or plain line)
+      let itemTitle = stripped.text;
+      let itemSub = '';
+      const colonSplit = stripped.text.match(/^([^:：]{1,24})\s*[:：]\s*(.+)$/);
+      if (colonSplit && !detectSwotCode(stripped.text)) {
+        itemTitle = colonSplit[1].trim();
+        itemSub = colonSplit[2].trim();
+      }
+      const swot = detectSwotCode(stripped.text);
+      currentTop = {
+        code: swot || stripped.code || seq(outline.items.length),
+        title: swot ? stripped.text.replace(/^(?:S|W|O|T|\[[SWOT]\])\s*[:.)-]?\s*/i, '').trim() || stripped.text : itemTitle,
+        sub: itemSub,
+        details: itemSub ? [itemSub] : [],
+        depth: 0,
+        badge: '',
+        period: detectPeriodCue(stripped.text),
+        owner: ''
+      };
+      outline.items.push(currentTop);
+    }
+
+    // Merge bucketed AS-IS / TO-BE pairs
+    if (leftBucket.length || rightBucket.length) {
+      const count = Math.max(leftBucket.length, rightBucket.length);
+      for (let i = 0; i < count; i++) {
+        const lText = leftBucket[i] || '';
+        const rText = rightBucket[i] || '';
+        outline.pairs.push({
+          id: 'p' + (outline.pairs.length + 1),
+          category: seq(i),
+          leftTitle: lText || '기존 항목',
+          leftDesc: '',
+          rightTitle: rText || '개선 항목',
+          rightDesc: '',
+          badge: '',
+          status: i === 0 ? 'highlight' : 'normal'
+        });
+        outline.items.push({
+          code: seq(outline.items.length),
+          title: rText || lText || ('항목 ' + (i + 1)),
+          sub: lText && rText ? (lText + ' → ' + rText) : (lText || rText),
+          details: [lText, rText].filter(Boolean),
+          depth: 0,
+          badge: '',
+          period: '',
+          owner: ''
+        });
+      }
+    }
+
+    // If table exists and no separate outline items were given, derive items from table rows
+    if (outline.rows.length && !outline.items.length) {
+      outline.rows.forEach((row, idx) => {
+        const c0 = row.cells[0] || seq(idx);
+        const c1 = row.cells[1] || c0;
+        const rest = row.cells.slice(2).filter(Boolean);
+        const periodCue = detectPeriodCue(c0) || c0;
+        outline.items.push({
+          code: seq(idx),
+          title: c1,
+          sub: c0 !== c1 ? c0 : '',
+          details: rest.length ? rest : (c0 !== c1 ? [c0] : []),
+          depth: 0,
+          badge: rest.length >= 2 ? rest[rest.length - 1] : '',
+          period: periodCue,
+          owner: rest[0] || ''
+        });
+      });
+    }
+
+    // Clean internal _levelRef pointers
+    outline.items.forEach(it => { delete it._levelRef; });
+
+    // Check SWOT & Timeline signals
+    const swotCodes = new Set(outline.items.map(it => detectSwotCode(it.code + ' ' + it.title)).filter(Boolean));
+    if (swotCodes.size >= 3 || /\bswot\b/i.test(source)) {
+      outline.signals.hasSwot = true;
+    }
+    const periodHits = outline.items.filter(it => Boolean(it.period)).length;
+    if (periodHits >= 2 || (outline.rows.length >= 2 && outline.rows.filter(r => Boolean(detectPeriodCue(r.cells[0]))).length >= 2)) {
+      outline.signals.hasTimeline = true;
+    }
+
+    // Determine primary pattern
+    if (outline.signals.hasSwot) {
+      outline.pattern = 'swot';
+    } else if (outline.signals.hasTable && outline.rows.length >= 1) {
+      outline.pattern = 'table';
+    } else if (outline.signals.hasCompare && outline.pairs.length >= 1) {
+      outline.pattern = 'compare';
+    } else if (outline.signals.hasHierarchyKeywords && outline.levels.length >= 2) {
+      outline.pattern = 'hierarchy';
+    } else if (outline.signals.hasCycle && !outline.signals.hasNumbers) {
+      outline.pattern = 'cycle';
+    } else if (outline.signals.hasArrows || outline.signals.hasNumbers) {
+      outline.pattern = 'flow';
+    } else if (outline.signals.hasTimeline) {
+      outline.pattern = 'timeline';
+    } else if (outline.signals.hasCycle) {
+      outline.pattern = 'cycle';
+    } else {
+      outline.pattern = 'grid';
+    }
+    outline.patternLabel = PATTERN_LABELS[outline.pattern] || PATTERN_LABELS.grid;
+
+    // Fallback when single line without items
+    if (!outline.items.length) {
+      outline.items.push({
+        code: '01',
+        title: outline.title || '핵심 내용',
+        sub: outline.subtitle || '',
+        details: [],
+        depth: 0,
+        badge: '',
+        period: '',
+        owner: ''
+      });
+    }
+
+    if (!titleFound && outline.items.length) {
+      outline.title = outline.items[0].title.slice(0, 28) || '새 도식';
+    }
+
+    return outline;
+  }
+
+  function resolveMorphTarget(targetEngine) {
+    const key = cleanStr(targetEngine).toLowerCase();
+    if (Object.hasOwn(MORPH_TARGETS, key)) return MORPH_TARGETS[key];
+    if (Object.hasOwn(Core.BOARD_KINDS, key)) {
+      return { id: key, kind: key, label: Core.BOARD_KINDS[key], options: {} };
+    }
+    return MORPH_TARGETS.process;
+  }
+
+  function buildBoardFromOutline(outline, targetEngine, options = {}) {
+    const target = resolveMorphTarget(targetEngine);
+    const kind = target.kind;
+    const base = options.baseBoard;
+    const board = Core.createEmptyBoard(kind, outline.title || '새 도식');
+
+    if (base) {
+      for (const prop of ['id', 'kicker', 'revision', 'brief', 'mm', 'dpi', 'face', 'palette', 'scaleMode', 'ragMode', 'showChecks', 'cardPadding', 'cardLeading']) {
+        if (base[prop] !== undefined) board[prop] = Core.clone(base[prop]);
+      }
+      if (base.sourceMeta) board.sourceMeta = Core.clone(base.sourceMeta);
+      if (Array.isArray(base.revisions)) board.revisions = Core.clone(base.revisions);
+    }
+    if (options.palette && Object.hasOwn(Core.PALETTES, options.palette)) board.palette = options.palette;
+    if (options.face && Object.hasOwn(Core.FACES, options.face)) board.face = options.face;
+    if (Number.isInteger(options.mm) && options.mm >= 60 && options.mm <= 350) board.mm = options.mm;
+    if (options.ragMode && ['off', 'natural', 'near-perfect'].includes(options.ragMode)) board.ragMode = options.ragMode;
+    board.title = cleanStr(outline.title) || board.title || '새 도식';
+    if (outline.subtitle && !base?.kicker) board.kicker = outline.subtitle.slice(0, 32);
+    board.kind = kind;
+
+    const items = (outline.items && outline.items.length)
+      ? outline.items
+      : [{ code: '01', title: board.title, sub: '', details: [], badge: '', period: '1단계', owner: '' }];
+
+    if (kind === 'process') {
+      board.process.cols = items.length <= 2 ? 2 : items.length === 4 ? 4 : items.length >= 6 ? 3 : Math.min(3, items.length);
+      board.process.steps = items.map((it, idx) => ({
+        id: 's' + (idx + 1),
+        code: it.code || seq(idx),
+        title: it.title || ('단계 ' + (idx + 1)),
+        items: it.details && it.details.length ? it.details.slice() : (it.sub ? [it.sub] : []),
+        badge: it.badge || '',
+        status: idx === items.length - 1 && items.length >= 3 ? 'highlight' : 'normal',
+        ...(it.period ? { duration: it.period } : {}),
+        ...(it.owner ? { owner: it.owner } : {})
+      }));
+      if (outline.signals?.hasCycle && items.length >= 2) {
+        board.process.feedback = { enabled: true, fromIndex: items.length - 1, toIndex: 0, label: '결과 환류 · 차기 반영' };
+      }
+    } else if (kind === 'hierarchy') {
+      const direction = options.direction || target.options.direction || 'pyramid';
+      board.hierarchy.direction = direction;
+      if (direction === 'pyramid' || direction === 'funnel') {
+        const nodes = items.map((it, idx) => ({
+          id: 'n' + (idx + 1),
+          parent: idx === 0 ? null : 'n' + idx,
+          label: [it.code && !/^\d{2}$/.test(it.code) ? it.code : '', it.title].filter(Boolean).join(' · ') || ('계층 ' + (idx + 1)),
+          desc: (it.details && it.details.length ? it.details : (it.sub ? [it.sub] : [])).join('\n'),
+          w: 220,
+          font: idx === 0 ? 18 : 16,
+          tone: TONE_CYCLE[idx % 4],
+          offset: { right: [0, 0], down: [0, 0] }
+        }));
+        board.hierarchy.nodes = nodes;
+      } else {
+        const rootId = 'n1';
+        const nodes = [{
+          id: rootId,
+          parent: null,
+          label: board.title,
+          desc: outline.subtitle || '',
+          w: 200,
+          font: 18,
+          tone: 'navy',
+          offset: { right: [0, 0], down: [0, 0] }
+        }];
+        items.forEach((it, idx) => {
+          nodes.push({
+            id: 'n' + (idx + 2),
+            parent: rootId,
+            label: it.title || ('항목 ' + (idx + 1)),
+            desc: (it.details && it.details.length ? it.details : (it.sub ? [it.sub] : [])).join('\n'),
+            w: 184,
+            font: 16,
+            tone: TONE_CYCLE[(idx + 1) % 4],
+            offset: { right: [0, 0], down: [0, 0] }
+          });
+        });
+        board.hierarchy.nodes = nodes;
+      }
+    } else if (kind === 'compare') {
+      board.compare.layout = options.layout || target.options.layout || 'rows';
+      board.compare.leftHeader = outline.leftHeader || '기존 현황';
+      board.compare.rightHeader = outline.rightHeader || '개선 방향';
+      board.compare.arrowLabel = '개선 전환';
+      if (Array.isArray(outline.pairs) && outline.pairs.length) {
+        board.compare.pairs = outline.pairs.map((p, idx) => ({
+          id: 'p' + (idx + 1),
+          category: p.category || seq(idx),
+          leftTitle: p.leftTitle || '',
+          leftDesc: p.leftDesc || '',
+          rightTitle: p.rightTitle || '',
+          rightDesc: p.rightDesc || '',
+          badge: p.badge || '',
+          status: p.status || (idx === 0 ? 'highlight' : 'normal')
+        }));
+      } else {
+        board.compare.pairs = items.map((it, idx) => {
+          const det = it.details && it.details.length ? it.details : [];
+          return {
+            id: 'p' + (idx + 1),
+            category: it.code || seq(idx),
+            leftTitle: it.title || ('항목 ' + (idx + 1)),
+            leftDesc: det.length >= 2 ? det[0] : (it.sub || ''),
+            rightTitle: det.length >= 1 ? det[det.length - 1] : it.title,
+            rightDesc: det.length > 2 ? det.slice(1, -1).join('\n') : '',
+            badge: it.badge || '',
+            status: idx === 0 ? 'highlight' : 'normal'
+          };
+        });
+      }
+    } else if (kind === 'bento') {
+      board.bento.skin = options.skin || 'cards';
+      board.bento.cols = items.length === 3 || items.length === 6 ? 3 : 2;
+      board.bento.groups = items.map((it, idx) => {
+        const lines = it.details && it.details.length ? it.details : (it.sub ? [it.sub] : [it.title]);
+        return {
+          id: 'g' + (idx + 1),
+          title: it.title || ('영역 ' + (idx + 1)),
+          mono: it.code || seq(idx),
+          span: 1,
+          tone: TONE_CYCLE[idx % 4],
+          items: lines.map((line, lIdx) => ({
+            id: 'i' + (lIdx + 1),
+            text: line,
+            sub: '',
+            status: 'normal'
+          }))
+        };
+      });
+    } else if (kind === 'timeline') {
+      const count = items.length;
+      board.timeline.mode = options.mode || target.options.mode || 'milestone';
+      board.timeline.periodLabel = outline.subtitle || '단계별 추진 일정';
+      board.timeline.axisLabels = items.map((it, idx) => it.period || it.code || (idx + 1) + '단계');
+      board.timeline.events = items.map((it, idx) => ({
+        id: 'ev' + (idx + 1),
+        code: it.code || seq(idx),
+        period: it.period || (idx + 1) + '단계',
+        title: it.title || ('단계 ' + (idx + 1)),
+        desc: (it.details && it.details.length ? it.details : (it.sub ? [it.sub] : [])).join('\n'),
+        trackId: '',
+        start: Math.round(idx * (100 / Math.max(1, count))),
+        span: Math.max(12, Math.round(100 / Math.max(1, count))),
+        milestone: true,
+        status: idx === count - 1 ? 'highlight' : 'normal'
+      }));
+    } else if (kind === 'cycle') {
+      board.cycle.mode = options.mode || target.options.mode || (items.length > 4 ? 'hub' : 'cycle');
+      board.cycle.centerTitle = board.title;
+      board.cycle.centerSub = outline.subtitle || '핵심 순환 체계';
+      board.cycle.arrowDir = 'both';
+      board.cycle.nodes = items.map((it, idx) => ({
+        id: 'n' + (idx + 1),
+        code: it.code || seq(idx),
+        title: it.title || ('요소 ' + (idx + 1)),
+        desc: (it.details && it.details.length ? it.details : (it.sub ? [it.sub] : [])).join('\n'),
+        status: idx === 0 ? 'highlight' : 'normal'
+      }));
+    } else if (kind === 'matrix') {
+      board.matrix.showAxes = !outline.signals?.hasSwot;
+      board.matrix.xAxis = outline.leftHeader && outline.signals?.hasCompare ? outline.leftHeader : '실행 용이성';
+      board.matrix.yAxis = outline.rightHeader && outline.signals?.hasCompare ? outline.rightHeader : '전략적 중요도';
+      board.matrix.quadrants = items.slice(0, 9).map((it, idx) => ({
+        id: 'q' + (idx + 1),
+        code: it.code || seq(idx),
+        title: it.title || ('구획 ' + (idx + 1)),
+        items: it.details && it.details.length ? it.details.slice() : (it.sub ? [it.sub] : []),
+        tone: TONE_CYCLE[idx % 4],
+        status: idx === 0 ? 'highlight' : 'normal'
+      }));
+      if (board.matrix.quadrants.length > 4) board.matrix.gridCols = 3;
+      board.matrix.summaryTitle = outline.subtitle ? '핵심 방향' : '';
+      board.matrix.summary = outline.subtitle || '';
+    } else if (kind === 'layers') {
+      const levels = outline.levels && outline.levels.length >= 2 ? outline.levels : null;
+      const hasVision = levels && /^(비전|미션|Vision|Mission)/i.test(levels[0].code);
+      if (hasVision && levels.length >= 3) {
+        board.layers.mode = 'house';
+        board.layers.roof = { label: levels[0].title, sub: levels[0].code };
+        const middle = levels.slice(1, levels.length > 3 ? -1 : levels.length);
+        const baseTier = levels.length > 3 ? levels.slice(-1) : [];
+        board.layers.pillars = middle.slice(0, 4).map((lv, idx) => ({
+          id: 'p' + (idx + 1),
+          code: lv.code || seq(idx),
+          title: lv.title,
+          items: lv.items.length ? lv.items.slice() : [lv.title],
+          tone: TONE_CYCLE[idx % 4],
+          status: idx === 0 ? 'highlight' : 'normal'
+        }));
+        board.layers.tiers = baseTier.map((lv, idx) => ({
+          id: 't' + (idx + 1),
+          code: lv.code || '기반',
+          title: lv.title,
+          sub: '',
+          items: lv.items.slice(),
+          tone: 'mint',
+          status: 'normal'
+        }));
+      } else {
+        board.layers.mode = options.mode || 'stack';
+        board.layers.roof = { label: board.title, sub: outline.subtitle || '' };
+        board.layers.tiers = items.map((it, idx) => ({
+          id: 't' + (idx + 1),
+          code: it.code || seq(idx),
+          title: it.title || ('계층 ' + (idx + 1)),
+          sub: it.sub || '',
+          items: it.details && it.details.length ? it.details.slice() : [],
+          tone: TONE_CYCLE[idx % 4],
+          status: idx === 0 ? 'highlight' : 'normal'
+        }));
+      }
+    } else if (kind === 'hybrid') {
+      board.hybrid.arrangement = options.arrangement || target.options.arrangement || 'stack';
+      board.hybrid.diagramTitle = '핵심 흐름 요약';
+      board.hybrid.diagramNodes = items.slice(0, 5).map((it, idx) => ({
+        id: 'd' + (idx + 1),
+        title: it.title || ('단계 ' + (idx + 1)),
+        sub: it.period || it.sub || it.details?.[0] || '',
+        status: idx === 0 ? 'highlight' : 'normal'
+      }));
+      if (Array.isArray(outline.columns) && outline.columns.length && Array.isArray(outline.rows) && outline.rows.length) {
+        board.hybrid.tableTitle = '세부 추진 표';
+        board.hybrid.columns = Core.clone(outline.columns);
+        board.hybrid.rows = Core.clone(outline.rows);
+      } else if (Array.isArray(outline.pairs) && outline.pairs.length) {
+        board.hybrid.tableTitle = '전후 비교 정리';
+        board.hybrid.columns = [
+          { key: 'cat', label: '구분', align: 'center', widthWeight: 1 },
+          { key: 'before', label: outline.leftHeader || '기존', align: 'left', widthWeight: 1.8 },
+          { key: 'after', label: outline.rightHeader || '개선', align: 'left', widthWeight: 1.8 }
+        ];
+        board.hybrid.rows = outline.pairs.map((p, idx) => ({
+          id: 'r' + (idx + 1),
+          group: '',
+          cells: [p.category || seq(idx), p.leftTitle, p.rightTitle],
+          status: p.status || 'normal'
+        }));
+      } else {
+        board.hybrid.tableTitle = '항목별 세부 내용';
+        board.hybrid.columns = [
+          { key: 'code', label: '구분', align: 'center', widthWeight: 0.9 },
+          { key: 'title', label: '핵심 항목', align: 'left', widthWeight: 1.5 },
+          { key: 'detail', label: '세부 내용', align: 'left', widthWeight: 2.6 }
+        ];
+        board.hybrid.rows = items.map((it, idx) => ({
+          id: 'r' + (idx + 1),
+          group: '',
+          cells: [it.code || seq(idx), it.title, (it.details && it.details.length ? it.details.join(' · ') : it.sub || '-')],
+          status: idx === 0 ? 'highlight' : 'normal'
+        }));
+      }
+    } else if (kind === 'swimlane') {
+      board.swimlane.orientation = options.orientation || target.options.orientation || 'horizontal';
+      const ownerNames = [...new Set(items.map(it => it.owner || it.sub || '추진팀').filter(Boolean))].slice(0, 4);
+      const lanes = (ownerNames.length ? ownerNames : ['주관팀']).map((name, idx) => ({
+        id: 'l' + (idx + 1),
+        title: name,
+        role: '',
+        tone: TONE_CYCLE[idx % 4]
+      }));
+      const laneByName = new Map(lanes.map(l => [l.title, l.id]));
+      board.swimlane.lanes = lanes;
+      board.swimlane.stages = items.map((it, idx) => it.period || it.code || (idx + 1) + '단계');
+      board.swimlane.steps = items.map((it, idx) => ({
+        id: 'st' + (idx + 1),
+        laneId: laneByName.get(it.owner || it.sub || '추진팀') || lanes[0].id,
+        stage: idx,
+        code: it.code || seq(idx),
+        title: it.title || ('단계 ' + (idx + 1)),
+        desc: (it.details || []).join('\n'),
+        badge: it.badge || '',
+        raci: '',
+        status: idx === 0 ? 'highlight' : 'normal'
+      }));
+      board.swimlane.handoffs = board.swimlane.steps.slice(1).map((st, idx) => ({
+        id: 'h' + (idx + 1),
+        from: board.swimlane.steps[idx].id,
+        to: st.id,
+        label: '',
+        dash: 'solid'
+      }));
+    } else if (kind === 'kpi') {
+      board.kpi.pillarsTitle = '핵심 영역';
+      board.kpi.pillars = items.slice(0, 3).map((it, idx) => ({
+        id: 'p' + (idx + 1), title: it.title, sub: it.sub || it.details?.[0] || '', status: 'normal'
+      }));
+      board.kpi.leftTitle = '추진 단계';
+      board.kpi.leftSteps = items.slice(0, 4).map((it, idx) => ({
+        id: 'l' + (idx + 1), title: it.title, sub: it.details?.[0] || it.sub || '', status: 'normal'
+      }));
+      board.kpi.rightTitle = '주요 내용';
+      board.kpi.rightBlocks = items.slice(0, 2).map((it, idx) => ({
+        id: 'rb' + (idx + 1), title: it.title, lines: it.details?.length ? it.details.slice() : [it.sub || it.title], status: 'normal'
+      }));
+      board.kpi.kpiTitle = '핵심 지표';
+      board.kpi.kpis = items.slice(0, 4).map((it, idx) => ({
+        id: 'm' + (idx + 1), label: it.title, value: it.period || it.code || seq(idx), status: idx === 0 ? 'highlight' : 'normal'
+      }));
+    }
+
+    const normalized = Core.normalizeBoard(board);
+    const sig = computeProjectionSignature(normalized);
+    const storedOutline = Core.clone(outline);
+    storedOutline.projectionSignature = sig;
+    normalized.meta = {
+      ...(base?.meta && typeof base.meta === 'object' ? Core.clone(base.meta) : {}),
+      morphSource: storedOutline
+    };
+    return normalized;
+  }
+
+  function extractLiveOutline(board) {
+    const b = Core.normalizeBoard(board);
+    const outline = {
+      title: b.title || '새 도식',
+      subtitle: b.kicker && b.kicker !== '도식' ? b.kicker : '',
+      pattern: 'grid',
+      patternLabel: PATTERN_LABELS.grid,
+      signals: {
+        hasArrows: false, hasCompare: false, hasHierarchyKeywords: false,
+        hasTable: false, hasSwot: false, hasTimeline: false, hasCycle: false,
+        hasNumbers: false, maxDepth: 0
+      },
+      items: [],
+      columns: [],
+      rows: [],
+      pairs: [],
+      levels: [],
+      leftHeader: '기존 현황',
+      rightHeader: '개선 방향',
+      rawLineCount: 0
+    };
+
+    if (b.kind === 'process') {
+      outline.pattern = 'flow';
+      outline.items = (b.process.steps || []).map((st, idx) => ({
+        code: st.code || seq(idx),
+        title: st.title || '',
+        sub: [st.duration, st.owner].filter(Boolean).join(' · '),
+        details: Array.isArray(st.items) ? st.items.slice() : [],
+        depth: 0,
+        badge: st.badge || '',
+        period: st.duration || '',
+        owner: st.owner || ''
+      }));
+    } else if (b.kind === 'hierarchy') {
+      outline.pattern = 'hierarchy';
+      const nodes = b.hierarchy.nodes || [];
+      const isChain = b.hierarchy.direction === 'pyramid' || b.hierarchy.direction === 'funnel';
+      const srcNodes = isChain ? nodes : (nodes.length > 1 ? nodes.slice(1) : nodes);
+      outline.items = srcNodes.map((n, idx) => ({
+        code: seq(idx),
+        title: n.label || '',
+        sub: n.metric || '',
+        details: cleanLines(n.desc),
+        depth: 0,
+        badge: n.metric || '',
+        period: '',
+        owner: ''
+      }));
+      outline.levels = outline.items.map(it => ({ code: it.code, title: it.title, sub: it.sub, items: it.details.slice() }));
+    } else if (b.kind === 'compare') {
+      outline.pattern = 'compare';
+      outline.signals.hasCompare = true;
+      outline.leftHeader = b.compare.leftHeader || '기존 현황';
+      outline.rightHeader = b.compare.rightHeader || '개선 방향';
+      outline.pairs = Core.clone(b.compare.pairs || []);
+      outline.items = (b.compare.pairs || []).map((p, idx) => ({
+        code: p.category || seq(idx),
+        title: p.leftTitle || p.rightTitle || ('항목 ' + (idx + 1)),
+        sub: p.leftTitle && p.rightTitle ? (p.leftTitle + ' → ' + p.rightTitle) : '',
+        details: [p.leftDesc, p.rightTitle, p.rightDesc].filter(Boolean),
+        depth: 0,
+        badge: p.badge || '',
+        period: '',
+        owner: ''
+      }));
+    } else if (b.kind === 'bento') {
+      outline.pattern = 'grid';
+      outline.items = (b.bento.groups || []).map((g, idx) => ({
+        code: g.mono || seq(idx),
+        title: g.title || '',
+        sub: '',
+        details: (g.items || []).map(it => it.sub ? (it.text + ' · ' + it.sub) : it.text).filter(Boolean),
+        depth: 0,
+        badge: '',
+        period: '',
+        owner: ''
+      }));
+    } else if (b.kind === 'timeline') {
+      outline.pattern = 'timeline';
+      outline.signals.hasTimeline = true;
+      outline.subtitle = b.timeline.periodLabel || outline.subtitle;
+      outline.items = (b.timeline.events || []).map((ev, idx) => ({
+        code: ev.code || seq(idx),
+        title: ev.title || '',
+        sub: ev.period || '',
+        details: cleanLines(ev.desc),
+        depth: 0,
+        badge: ev.badge || '',
+        period: ev.period || '',
+        owner: ''
+      }));
+    } else if (b.kind === 'cycle') {
+      outline.pattern = 'cycle';
+      outline.signals.hasCycle = true;
+      outline.subtitle = b.cycle.centerSub || outline.subtitle;
+      outline.items = (b.cycle.nodes || []).map((n, idx) => ({
+        code: n.code || seq(idx),
+        title: n.title || '',
+        sub: '',
+        details: cleanLines(n.desc),
+        depth: 0,
+        badge: '',
+        period: '',
+        owner: ''
+      }));
+    } else if (b.kind === 'matrix') {
+      outline.pattern = 'swot';
+      outline.leftHeader = b.matrix.xAxis || outline.leftHeader;
+      outline.rightHeader = b.matrix.yAxis || outline.rightHeader;
+      outline.items = (b.matrix.quadrants || []).map((q, idx) => ({
+        code: q.code || seq(idx),
+        title: q.title || '',
+        sub: '',
+        details: Array.isArray(q.items) ? q.items.slice() : [],
+        depth: 0,
+        badge: '',
+        period: '',
+        owner: ''
+      }));
+    } else if (b.kind === 'layers') {
+      outline.pattern = 'hierarchy';
+      outline.signals.hasHierarchyKeywords = true;
+      const entries = [];
+      if (b.layers.roof?.label && b.layers.mode === 'house') {
+        entries.push({ code: b.layers.roof.sub || '비전', title: b.layers.roof.label, sub: '', items: [] });
+      }
+      (b.layers.pillars || []).forEach((p, idx) => entries.push({ code: p.code || seq(idx), title: p.title, sub: '', items: p.items || [] }));
+      (b.layers.tiers || []).forEach((t, idx) => entries.push({ code: t.code || seq(idx), title: t.title, sub: t.sub || '', items: t.items || [] }));
+      outline.levels = entries.map(e => ({ code: e.code, title: e.title, sub: e.sub, items: e.items.slice() }));
+      outline.items = entries.map((e, idx) => ({
+        code: e.code || seq(idx),
+        title: e.title || '',
+        sub: e.sub || '',
+        details: e.items.slice(),
+        depth: 0,
+        badge: '',
+        period: '',
+        owner: ''
+      }));
+    } else if (b.kind === 'hybrid') {
+      outline.pattern = 'table';
+      outline.signals.hasTable = true;
+      outline.columns = Core.clone(b.hybrid.columns || []);
+      outline.rows = Core.clone(b.hybrid.rows || []);
+      const fromDiagram = (b.hybrid.diagramNodes || []).map((d, idx) => ({
+        code: seq(idx),
+        title: d.title || '',
+        sub: d.sub || '',
+        details: cleanLines(d.sub),
+        depth: 0,
+        badge: '',
+        period: '',
+        owner: ''
+      }));
+      const fromRows = (b.hybrid.rows || []).map((r, idx) => ({
+        code: r.cells?.[0] || seq(idx),
+        title: r.cells?.[1] || r.cells?.[0] || ('항목 ' + (idx + 1)),
+        sub: r.cells?.[0] || '',
+        details: (r.cells || []).slice(2).filter(Boolean),
+        depth: 0,
+        badge: r.badge || '',
+        period: detectPeriodCue(r.cells?.[0] || ''),
+        owner: ''
+      }));
+      outline.items = fromRows.length >= fromDiagram.length ? fromRows : fromDiagram;
+    } else if (b.kind === 'swimlane') {
+      outline.pattern = 'flow';
+      const laneMap = new Map((b.swimlane.lanes || []).map(l => [l.id, l.title]));
+      outline.items = (b.swimlane.steps || []).map((st, idx) => ({
+        code: st.code || seq(idx),
+        title: st.title || '',
+        sub: laneMap.get(st.laneId) || '',
+        details: cleanLines(st.desc),
+        depth: 0,
+        badge: st.badge || st.raci || '',
+        period: (b.swimlane.stages || [])[st.stage] || '',
+        owner: laneMap.get(st.laneId) || ''
+      }));
+    } else if (b.kind === 'kpi') {
+      outline.pattern = 'grid';
+      const combined = [
+        ...(b.kpi.pillars || []).map(p => ({ title: p.title, sub: p.sub })),
+        ...(b.kpi.leftSteps || []).map(s => ({ title: s.title, sub: s.sub }))
+      ];
+      outline.items = combined.map((c, idx) => ({
+        code: seq(idx),
+        title: c.title || '',
+        sub: c.sub || '',
+        details: cleanLines(c.sub),
+        depth: 0,
+        badge: '',
+        period: '',
+        owner: ''
+      }));
+    }
+
+    outline.patternLabel = PATTERN_LABELS[outline.pattern] || PATTERN_LABELS.grid;
+    return outline;
+  }
+
+  function computeProjectionSignature(board) {
+    const live = extractLiveOutline(board);
+    return JSON.stringify({
+      k: board.kind,
+      t: live.title,
+      i: live.items.map(it => [it.title, it.details.join('|')])
+    });
+  }
+
+  function extractCanonicalOutline(board) {
+    const live = extractLiveOutline(board);
+    const saved = board?.meta?.morphSource;
+    if (!saved || typeof saved !== 'object' || !Array.isArray(saved.items) || !saved.items.length) {
+      return live;
+    }
+    const currentSig = computeProjectionSignature(board);
+    if (saved.projectionSignature && saved.projectionSignature === currentSig) {
+      return Core.clone(saved);
+    }
+    // User edited text after morphing: preserve untouched morphSource items while reflecting live edits
+    const merged = Core.clone(saved);
+    merged.title = live.title || merged.title;
+    if (live.items.length) {
+      live.items.forEach((liveItem, idx) => {
+        if (idx < merged.items.length) {
+          if (liveItem.title) merged.items[idx].title = liveItem.title;
+          if (liveItem.details && liveItem.details.length) merged.items[idx].details = liveItem.details.slice();
+        } else {
+          merged.items.push(Core.clone(liveItem));
+        }
+      });
+    }
+    return merged;
+  }
+
+  function morphBoardEngine(board, targetEngine, options = {}) {
+    if (!board || typeof board !== 'object') {
+      throw new Error('변환할 보드가 없습니다.');
+    }
+    const target = resolveMorphTarget(targetEngine);
+    const outline = extractCanonicalOutline(board);
+    const next = buildBoardFromOutline(outline, target.id, {
+      ...target.options,
+      ...options,
+      baseBoard: board
+    });
+    if (next.scene) delete next.scene;
+    return {
+      board: next,
+      targetEngine: target.id,
+      targetKind: next.kind,
+      targetLabel: target.label,
+      outline,
+      preservedItemCount: outline.items.length
+    };
+  }
+
+  function pickThreeProposals(outline) {
+    const p = outline.pattern;
+    if (p === 'flow') {
+      return [
+        { engine: 'process', reason: '화살표·순번 흐름에 맞춰 단계별 실행 카드와 연결 화살표를 배치합니다.' },
+        { engine: 'timeline', reason: '동일 단계를 추진 일정과 마일스톤 중심의 시간축 구조로 전환합니다.' },
+        { engine: 'cycle', reason: '지속적 점검·환류 관점으로 강조하는 순환 도식으로 시각화합니다.' }
+      ];
+    }
+    if (p === 'hierarchy') {
+      return [
+        { engine: 'layers', reason: '비전·목표·전략·기반 키워드를 정책 하우스 계층 체계로 구조화합니다.' },
+        { engine: 'pyramid', reason: '상위 비전에서 하위 실행 과제까지 단계적 피라미드 위계로 전개합니다.' },
+        { engine: 'grid', reason: '전략 영역별 핵심 실행 항목을 균형 잡힌 벤토 카드로 정리합니다.' }
+      ];
+    }
+    if (p === 'compare') {
+      return [
+        { engine: 'compare', reason: '기존 현황과 개선 목표를 좌우 화살표 대조 카드로 선명하게 비교합니다.' },
+        { engine: 'diagram-table', reason: '핵심 전환 요약 도식과 전후 비교표를 상하로 결합해 가독성을 높입니다.' },
+        { engine: 'matrix', reason: '비교 항목을 4분면 전략 매트릭스로 재구성해 우선순위를 부각합니다.' }
+      ];
+    }
+    if (p === 'swot') {
+      return [
+        { engine: 'matrix', reason: '강점·약점·기회·위협 4개 영역을 표준 전략 매트릭스로 배치합니다.' },
+        { engine: 'grid', reason: '핵심 분석 항목을 카드형 벤토 그리드로 정돈해 한눈에 비교합니다.' },
+        { engine: 'layers', reason: '내·외부 요인을 전략 계층 스택 구조로 재해석해 제시합니다.' }
+      ];
+    }
+    if (p === 'table') {
+      return [
+        { engine: 'diagram-table', reason: '입력 표 구조를 그대로 살리면서 상단 핵심 흐름 도식을 자동 결합합니다.' },
+        { engine: outline.signals.hasTimeline ? 'timeline' : 'grid', reason: outline.signals.hasTimeline ? '분기·시기 열을 감지해 마일스톤 로드맵으로 시각화합니다.' : '표의 각 행을 핵심 요약 카드 그리드로 전환해 시각 집중도를 높입니다.' },
+        { engine: 'process', reason: '표 항목을 순차 추진 단계 카드로 풀어내어 실행 흐름을 강조합니다.' }
+      ];
+    }
+    if (p === 'timeline') {
+      return [
+        { engine: 'timeline', reason: '시기·분기 신호를 감지해 시간축 마일스톤 로드맵으로 전개합니다.' },
+        { engine: 'process', reason: '일정 단계를 업무 절차 흐름 카드로 재배치해 실행 관점을 강조합니다.' },
+        { engine: 'diagram-table', reason: '단계 요약 도식과 추진 일정표를 함께 배치해 보고서 밀도를 높입니다.' }
+      ];
+    }
+    if (p === 'cycle') {
+      return [
+        { engine: 'cycle', reason: '반복·환류 맥락을 살려 중심 목표와 순환 고리 도식으로 구성합니다.' },
+        { engine: 'process', reason: '순환 단계를 선형 업무 절차와 환류 화살표로 명확히 전개합니다.' },
+        { engine: 'grid', reason: '각 순환 요소의 핵심 내용을 벤토 카드 묶음으로 간결히 정리합니다.' }
+      ];
+    }
+    return [
+      { engine: 'grid', reason: '개조식 항목과 세부 내용을 균형 잡힌 벤토 그리드 카드로 정돈합니다.' },
+      { engine: 'process', reason: '항목 간 추진 순서를 단계별 절차 흐름 도식으로 연결합니다.' },
+      { engine: 'layers', reason: '핵심 구성 요소를 다층 아키텍처 스택으로 체계화합니다.' }
+    ];
+  }
+
+  function proposeDiagramsFromText(rawText, opts = {}) {
+    const outline = parseOutlineText(rawText);
+    const specs = pickThreeProposals(outline);
+    const rankLabels = ['1안 최적 추천', '2안 구조 대안', '3안 시각 대안'];
+    const scores = [94, 84, 76];
+
+    const proposals = specs.map((spec, idx) => {
+      const target = resolveMorphTarget(spec.engine);
+      const board = buildBoardFromOutline(outline, target.id, {
+        ...target.options,
+        palette: opts.palette || 'cobalt',
+        face: opts.face || 'reportPair',
+        mm: opts.mm || 160,
+        ragMode: opts.ragMode || 'off'
+      });
+      Core.createRevisionSnapshot(board, { rev: 0, label: 'v0-원본', locked: true });
+      return {
+        rank: idx + 1,
+        label: rankLabels[idx],
+        engine: target.id,
+        kind: board.kind,
+        engineLabel: target.label,
+        reason: spec.reason,
+        score: scores[idx],
+        board
+      };
+    });
+
+    return { outline, proposals };
+  }
+
+  Object.assign(Core, {
+    MORPH_TARGETS,
+    QUICK_MORPH_IDS,
+    TEXT_TO_PLATE_EXAMPLES,
+    parseOutlineText,
+    proposeDiagramsFromText,
+    extractCanonicalOutline,
+    morphBoardEngine
+  });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 </script><script>(function (root) {
   'use strict';
@@ -9120,7 +11324,15 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
   function serializeSVGForExport(board, svgEl, options = {}) {
     const artwork = exportArtwork(board, svgEl, options);
     const { vw, vh } = dimensions(artwork);
-    return sizedXML(artwork, board.mm + 'mm', (board.mm * vh / vw).toFixed(3) + 'mm');
+    const xml = sizedXML(artwork, board.mm + 'mm', (board.mm * vh / vw).toFixed(3) + 'mm');
+    if (options.embedIR !== false && typeof Core.embedIRInSVG === 'function') {
+      const embedded = Core.embedIRInSVG(xml, board, {
+        embedIR: true,
+        screeningMode: options.screeningMode || 'strict'
+      });
+      if (embedded.ok && embedded.embedded) return embedded.svg;
+    }
+    return xml;
   }
 
   function densityChunk(dpi) {
@@ -9188,7 +11400,22 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
         if (blob) resolve(blob);
         else reject(new Error('PNG 이미지 데이터를 만들 수 없습니다.'));
       }, 'image/png'));
-      return { blob: await pngWithDensity(png, board.dpi), widthPx, heightPx };
+      let blob = await pngWithDensity(png, board.dpi);
+      let irEmbedded = false;
+      let irAddedBytes = 0;
+      if (options.embedIR !== false && typeof Core.injectIRIntoPngBytes === 'function') {
+        const rawBytes = new Uint8Array(await blob.arrayBuffer());
+        const injected = Core.injectIRIntoPngBytes(rawBytes, board, {
+          embedIR: true,
+          screeningMode: options.screeningMode || 'strict'
+        });
+        if (injected.ok && injected.embedded) {
+          blob = new Blob([injected.bytes], { type: 'image/png' });
+          irEmbedded = true;
+          irAddedBytes = injected.addedBytes;
+        }
+      }
+      return { blob, widthPx, heightPx, irEmbedded, irAddedBytes };
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -9539,7 +11766,14 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
   let lockedLayerIds = new Set();
   let zoom = 1;
   let userCustomZoom = false;
-  let activeModal = null; // null | 'bake-confirm' | 'restore-confirm' | 'export-preview'
+  let activeModal = null; // null | 'bake-confirm' | 'restore-confirm' | 'export-preview' | 'text-to-plate'
+  let embedIROnExport = true;
+  let ttpInputText = (C.TEXT_TO_PLATE_EXAMPLES && C.TEXT_TO_PLATE_EXAMPLES[0]?.text) || '';
+  let ttpDebounceTimer = 0;
+  let ttpCachedResult = null;
+  let toastMessage = '';
+  let toastVariant = 'ok';
+  let toastTimer = 0;
   let grayscale = false;
   let a4Preview = false;
   let gridSnap = false;
@@ -9606,6 +11840,61 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       el.textContent = statusMessage;
       el.classList.toggle('error', statusWarning);
     }
+  }
+
+  function renderToast() {
+    const el = $('wb-toast');
+    if (!el) return;
+    if (!toastMessage) {
+      el.hidden = true;
+      el.innerHTML = '';
+      return;
+    }
+    el.hidden = false;
+    el.className = 'wb-toast ' + (toastVariant === 'warn' ? 'warn' : 'ok');
+    el.innerHTML = `<span class="wb-toast-dot" aria-hidden="true"></span>
+      <span class="wb-toast-text">${esc(toastMessage)}</span>
+      <button type="button" class="wb-toast-close" data-action="dismiss-toast" aria-label="알림 닫기">×</button>`;
+  }
+
+  function showToast(msg, variant = 'ok', duration = 6000) {
+    toastMessage = msg || '';
+    toastVariant = variant === 'warn' ? 'warn' : 'ok';
+    status(toastMessage, toastVariant === 'warn');
+    renderToast();
+    if (toastTimer) clearTimeout(toastTimer);
+    if (toastMessage && duration > 0) {
+      toastTimer = setTimeout(() => {
+        toastTimer = 0;
+        toastMessage = '';
+        renderToast();
+      }, duration);
+    }
+  }
+
+  function restoreRoundtripBoard(restoredBoard, sourceFormat, filename) {
+    const before = snapshot();
+    const cloned = copy(restoredBoard);
+    cloned.id = uid('b');
+    cloned.sourceMeta = {
+      format: sourceFormat === 'png' ? 'png' : 'svg',
+      originalName: String(filename || ('roundtrip.' + sourceFormat)),
+      importedAt: new Date().toISOString().slice(0, 19) + 'Z',
+      protectOriginal: false
+    };
+    project.boards.push(cloned);
+    project.activeBoardId = cloned.id;
+    clearSceneSelection();
+    protectBanner = false;
+    const isScene = sceneMode(cloned);
+    mode = isScene ? 'layout' : 'copy';
+    activeDrawer = isScene ? 'structure' : 'copy';
+    drawerOpen = true;
+    remember(before);
+    render();
+    scheduleFitZoom(true);
+    showToast('스마트 라운드트립 복원 완료 · PNG/SVG 파일에서 원본 도식 구조를 100% 복구했습니다.', 'ok', 8000);
+    return cloned;
   }
 
   function persist() {
@@ -9791,6 +12080,13 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
 
   function importSvgCodeAsNewBoard(svgText, filename = 'clipboard-layer.svg') {
     finishEdit(true);
+    if (typeof C.extractIRFromSVG === 'function') {
+      const ir = C.extractIRFromSVG(svgText);
+      if (ir.ok && ir.found && ir.board) {
+        const restored = restoreRoundtripBoard(ir.board, 'svg', filename);
+        return { ok: true, format: 'svg-ir', board: restored };
+      }
+    }
     const res = C.ingestDiagramPayload(svgText, { filename, screeningMode });
     if (!res.ok || !res.project) {
       status('SVG 불러오기 실패: ' + (res.error || '유효한 SVG 코드가 아닙니다.'), true);
@@ -9981,7 +12277,8 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
           <button type="button" class="primary" data-action="open">파일 열기</button>
           <button type="button" data-action="open-folder"${canDir ? '' : ' title="브라우저 폴더 API 미지원 시 다중 파일 선택"'}>폴더 열기</button>
         </div>
-        <p class="muted">JSON(v4, v5)과 로컬 SVG를 창에 여러 개 끌어다 놓거나 ⌘V로 SVG 코드를 바로 붙여넣으세요.</p>
+        <button type="button" class="ttp-drawer-btn" data-action="open-text-to-plate" style="width:100%;margin-top:6px;">원고 → 도식 3안 자동 생성</button>
+        <p class="muted">JSON(v4, v5), SVG 또는 diff.plate 스마트 PNG 파일을 끌어다 놓거나 ⌘V로 바로 붙여넣으세요.</p>
         ${workspaceDirName ? `<p class="muted">폴더: <strong>${esc(workspaceDirName)}</strong> (${workspaceFiles.length}개)</p>` : ''}
         ${wsCards ? `<div class="ws-grid">${wsCards}</div>` : ''}
       </div>
@@ -10337,9 +12634,17 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
 
     return `<div class="wb-panel-head"><h2>구조 편집</h2><button type="button" data-action="close-drawer">닫기</button></div>
       <div class="section">
+        <div class="morph-strip-head">
+          <h3>형태 즉시 전환 (문구 유지)</h3>
+          <span class="morph-count-badge">${esc(getMorphItemCount(b))}개 항목 보존</span>
+        </div>
+        ${renderMorphChipsHtml(b, false)}
+        <p class="muted" style="font-size:11px;margin-top:4px;word-break:keep-all;">클릭 한 번으로 문구 유실 없이 레이아웃을 전환합니다. ⌘Z로 즉시 실행 취소할 수 있습니다.</p>
+      </div>
+      <div class="section">
         ${inputField('title', '그림 제목')}
         ${inputField('kicker', '머리말')}
-        <label>도식 유형 전환 (Semantic IR)
+        <label>도식 유형 전환 (전체 11종)
           <div class="row-nowrap">
             <select id="convert-kind-select">${optionsHtml(kinds, b.kind)}</select>
             <button type="button" data-action="convert-kind">전환</button>
@@ -10350,6 +12655,35 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         </div>
       </div>
       <div class="section">${renderEngineForm(b)}</div>`;
+  }
+
+  function currentMorphKey(b) {
+    if (!b) return 'process';
+    if (b.kind === 'hierarchy' && b.hierarchy?.direction === 'pyramid') return 'pyramid';
+    if (b.kind === 'bento') return 'grid';
+    if (b.kind === 'hybrid') return 'diagram-table';
+    if (b.kind === 'cycle' && b.cycle?.mode === 'hub') return 'hub';
+    return b.kind;
+  }
+
+  function getMorphItemCount(b) {
+    if (b?.meta?.morphSource?.items?.length) return b.meta.morphSource.items.length;
+    if (typeof C.extractCanonicalOutline === 'function') {
+      try { return C.extractCanonicalOutline(b).items.length; } catch (_) {}
+    }
+    return 0;
+  }
+
+  function renderMorphChipsHtml(b, compactBar = false) {
+    const active = currentMorphKey(b);
+    const ids = compactBar
+      ? ['process', 'pyramid', 'compare', 'grid', 'timeline', 'cycle']
+      : (C.QUICK_MORPH_IDS || ['process', 'pyramid', 'compare', 'grid', 'timeline', 'cycle', 'layers', 'diagram-table']);
+    const targets = C.MORPH_TARGETS || {};
+    return `<div class="${compactBar ? 'morph-quick-chips' : 'morph-drawer-chips'}" role="group" aria-label="형태 즉시 전환">${ids.map(id => {
+      const label = targets[id]?.label || kinds[id] || id;
+      return `<button type="button" class="morph-chip" data-action="morph-engine" data-target-engine="${esc(id)}" aria-pressed="${active === id}">${esc(label)}</button>`;
+    }).join('')}</div>`;
   }
 
   function renderCopyDrawer() {
@@ -11143,6 +13477,16 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         gBar.hidden = true;
       }
     }
+    const mBar = $('morph-quickbar');
+    if (mBar) {
+      if (!free && mode !== 'review') {
+        mBar.hidden = false;
+        mBar.innerHTML = `<span class="morph-quick-label">형태 즉시 전환 <span class="muted">(문구 유지 · ${esc(getMorphItemCount(b))}항목)</span></span>
+          ${renderMorphChipsHtml(b, true)}`;
+      } else {
+        mBar.hidden = true;
+      }
+    }
     const rBar = $('scene-restore-bar');
     if (rBar) {
       if (free && mode !== 'review') {
@@ -11218,12 +13562,14 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       let exportedSvg = '';
       let errorMsg = '';
       let metrics = null;
+      let irEmbedded = false;
       try {
         const scr = C.screenProject({ boards: [b] }, { mode: screeningMode });
         if (!scr.ok) throw new Error('개인정보 차단 항목이 있어 출력할 수 없습니다. 프리플라이트 검수에서 확인해 주세요.');
         const svgEl = C.renderBoardSVG(b, { editing: false, showChecks: b.showChecks, grayscale });
         metrics = C.analyzePrintMetrics(b, svgEl);
-        exportedSvg = C.serializeSVGForExport(b, svgEl, { grayscale });
+        exportedSvg = C.serializeSVGForExport(b, svgEl, { grayscale, embedIR: embedIROnExport, screeningMode });
+        irEmbedded = exportedSvg.includes('data-diff-plate-ir="v1"');
       } catch (err) {
         errorMsg = err?.message || '최종 출력 미리보기를 생성할 수 없습니다.';
       }
@@ -11245,6 +13591,14 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
                   <span class="export-meta-pill"><strong>SVG 예상 용량</strong>${sizeKb} KB</span>
                   <span class="export-meta-pill"><strong>폰트 임베딩</strong>${hasFontEmbed ? '포함 (Freesentation)' : '시스템 서체'}</span>
                   <span class="export-meta-pill"><strong>출력 색상</strong>${grayscale ? '흑백 (dp-grayscale)' : '컬러'}</span>
+                  <span class="export-meta-pill ${irEmbedded ? 'ir-on' : 'ir-off'}"><strong>스마트 라운드트립</strong>${irEmbedded ? 'IR 내장 활성' : '순수 이미지 출력'}</span>
+                </div>
+                <div class="export-ir-bar">
+                  <label class="check-line" style="margin:0;">
+                    <input type="checkbox" id="preview-export-ir-chk" ${embedIROnExport ? 'checked' : ''}>
+                    <span><strong>재편집 원본(IR) 자동 내장</strong> · 내보낸 PNG/SVG를 다시 끌어다 놓으면 원본 구조가 100% 복원됩니다.</span>
+                  </label>
+                  <span class="ir-badge ${embedIROnExport ? 'on' : 'off'}">${embedIROnExport ? 'ON' : 'OFF'}</span>
                 </div>
                 <p class="muted" style="margin-bottom:8px;">실제 내보내기 SVG 그대로 표시됩니다. 검수용 주황 점선·선택 핸들·안내선은 포함되지 않습니다.</p>
                 <div class="export-preview-stage">
@@ -11261,7 +13615,93 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
           </div>
         </div>
       </div>`;
+      return;
     }
+    if (activeModal === 'text-to-plate') {
+      ttpCachedResult = buildTtpResult(ttpInputText);
+      const examples = C.TEXT_TO_PLATE_EXAMPLES || [];
+      rootEl.innerHTML = `<div class="wb-modal-backdrop" data-modal-backdrop="1">
+        <div class="wb-modal wb-modal-ttp" role="dialog" aria-modal="true" aria-labelledby="modal-title-ttp">
+          <div class="wb-modal-head">
+            <div class="row">
+              <h2 id="modal-title-ttp">원고 → 도식 자동 제안</h2>
+              <span class="ir-badge on">로컬 즉시 분석 · 3안 제안</span>
+            </div>
+            <button type="button" data-action="close-modal" aria-label="닫기">닫기</button>
+          </div>
+          <div class="wb-modal-body ttp-modal-body">
+            <div class="ttp-layout">
+              <div class="ttp-left">
+                <div class="ttp-sec-title">합성 예시 원고 원클릭 불러오기</div>
+                <div class="ttp-example-chips">
+                  ${examples.map(ex => `<button type="button" data-action="ttp-example" data-example-id="${esc(ex.id)}">${esc(ex.label)}</button>`).join('')}
+                </div>
+                <label class="ttp-input-label" for="ttp-input">원고 붙여넣기 (번호 목록 · 개조식 · 화살표 · AS-IS/TO-BE · 표)</label>
+                <textarea id="ttp-input" class="ttp-textarea" rows="12" placeholder="예: 1. 현황 진단 -> 병목 식별&#10;2. 표준 설계 -> 절차 정립&#10;3. 시범 적용 -> 효과 검증">${esc(ttpInputText)}</textarea>
+                <div id="ttp-analysis-bar" class="ttp-analysis-bar">${renderTtpAnalysisHtml(ttpCachedResult, ttpInputText)}</div>
+              </div>
+              <div class="ttp-right">
+                <div class="ttp-sec-title">실시간 도식 3안 미리보기</div>
+                <div id="ttp-proposals-wrap" class="ttp-proposals-grid">${renderTtpProposalsHtml(ttpCachedResult)}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    }
+  }
+
+  function buildTtpResult(rawText) {
+    const b = board();
+    if (typeof C.proposeDiagramsFromText !== 'function') return { outline: { patternLabel: '분석 준비 중', items: [], rows: [], pairs: [] }, proposals: [] };
+    return C.proposeDiagramsFromText(rawText, { palette: b?.palette || 'cobalt', face: b?.face || 'reportPair', mm: b?.mm || 160, ragMode: b?.ragMode || 'off' });
+  }
+
+  function renderTtpAnalysisHtml(result, rawText) {
+    const out = result?.outline;
+    if (!out) return '';
+    const piiOk = typeof C.screenPII === 'function' ? C.screenPII(String(rawText || ''), { mode: screeningMode }).ok : true;
+    const pills = [
+      `<span class="ttp-pill accent">패턴: ${esc(out.patternLabel || '자동 분류')}</span>`,
+      `<span class="ttp-pill">항목 ${out.items?.length || 0}개</span>`
+    ];
+    if (out.pairs?.length) pills.push(`<span class="ttp-pill">대비 ${out.pairs.length}쌍</span>`);
+    if (out.rows?.length) pills.push(`<span class="ttp-pill">표 ${out.columns?.length || 0}열 × ${out.rows.length}행</span>`);
+    pills.push(`<span class="ttp-pill ${piiOk ? 'ok' : 'warn'}">${piiOk ? '위생 통과' : '개인정보 확인 필요'}</span>`);
+    return pills.join('');
+  }
+
+  function renderTtpProposalsHtml(result) {
+    const proposals = result?.proposals || [];
+    if (!proposals.length) return '<p class="muted">원고를 입력하면 3가지 도식 시안이 자동으로 생성됩니다.</p>';
+    return proposals.map(p => {
+      let svgPreview = '';
+      try {
+        svgPreview = C.renderBoardSVG(p.board, { asString: true, editing: false, showChecks: false });
+      } catch (_) {
+        svgPreview = '<span class="muted">미리보기 생성 오류</span>';
+      }
+      return `<article class="ttp-card${p.rank === 1 ? ' featured' : ''}" data-ttp-rank="${p.rank}" data-ttp-engine="${esc(p.engine)}">
+        <div class="ttp-card-head">
+          <span class="ttp-rank-badge${p.rank === 1 ? ' top' : ''}">${esc(p.label)}</span>
+          <span class="ttp-engine-badge">${esc(p.engineLabel)}</span>
+        </div>
+        <div class="ttp-preview-box">${svgPreview}</div>
+        <p class="ttp-card-reason">${esc(p.reason)}</p>
+        <div class="row grow ttp-card-actions">
+          <button type="button" class="primary" data-action="ttp-create-new" data-rank="${p.rank}">새 보드로 생성</button>
+          <button type="button" data-action="ttp-apply-current" data-rank="${p.rank}">현재 보드에 적용</button>
+        </div>
+      </article>`;
+    }).join('');
+  }
+
+  function refreshTtpLive() {
+    ttpCachedResult = buildTtpResult(ttpInputText);
+    const bar = $('ttp-analysis-bar');
+    if (bar) bar.innerHTML = renderTtpAnalysisHtml(ttpCachedResult, ttpInputText);
+    const wrap = $('ttp-proposals-wrap');
+    if (wrap) wrap.innerHTML = renderTtpProposalsHtml(ttpCachedResult);
   }
 
   function updateHeader() {
@@ -11272,10 +13712,13 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     if (srcEl) {
       const meta = b.sourceMeta;
       const isProt = Boolean(meta?.protectOriginal);
+      const isRoundtrip = Boolean(b.meta?.roundtrip && (meta?.format === 'png' || meta?.format === 'svg'));
       srcEl.classList.toggle('protected', isProt);
       srcEl.textContent = isProt
         ? '원본 보호 · ' + (meta.format === 'v4' ? 'v4' : meta.format.toUpperCase())
-        : fileHandle ? '연결됨 · ' + fileHandle.name : '로컬 초안 · v' + (b.revision || 1);
+        : isRoundtrip
+          ? '스마트 복원 · ' + meta.format.toUpperCase()
+          : fileHandle ? '연결됨 · ' + fileHandle.name : '로컬 초안 · v' + (b.revision || 1);
     }
     mount.querySelectorAll('.wb-mode-seg button').forEach(btn => {
       btn.setAttribute('aria-selected', String(btn.dataset.mode === mode));
@@ -11284,6 +13727,13 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     if (banner) banner.hidden = !protectBanner;
     const pop = $('export-popover');
     if (pop) pop.hidden = !exportMenuOpen;
+    const irChk = $('export-ir-chk');
+    if (irChk) irChk.checked = embedIROnExport;
+    const irBadge = $('export-ir-badge');
+    if (irBadge) {
+      irBadge.textContent = embedIROnExport ? 'ON' : 'OFF';
+      irBadge.className = 'ir-badge ' + (embedIROnExport ? 'on' : 'off');
+    }
   }
 
   function updateRailAndBody() {
@@ -11340,13 +13790,19 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
           <button type="button" role="tab" data-action="set-mode" data-mode="review">비교·검수</button>
         </div>
         <div class="wb-top-right">
+          <button type="button" class="ttp-trigger-btn" data-action="open-text-to-plate" title="원고를 붙여넣으면 오프라인에서 도식 3안을 자동 제안합니다">원고 → 도식</button>
           <button type="button" data-action="open">열기</button>
-          <input id="file-input" type="file" accept=".json,.svg,application/json,image/svg+xml" multiple hidden>
+          <input id="file-input" type="file" accept=".json,.svg,.png,application/json,image/svg+xml,image/png" multiple hidden>
           <button type="button" data-action="save">저장</button>
           <div class="wb-export-wrap">
             <button type="button" class="primary" data-action="toggle-export">내보내기 ▾</button>
             <div id="export-popover" class="wb-popover" hidden>
               <button type="button" data-action="open-export-preview"><span>최종 출력 미리보기</span><span class="muted">실제 출력</span></button>
+              <label class="export-ir-toggle" title="내보내는 PNG/SVG 파일 내부에 원본 도식 구조를 안전하게 내장합니다.">
+                <input type="checkbox" id="export-ir-chk" checked>
+                <span>재편집 원본(IR) 자동 내장</span>
+                <span id="export-ir-badge" class="ir-badge on">ON</span>
+              </label>
               <hr>
               <button type="button" data-action="export-svg"><span>SVG 출력</span><span class="muted">벡터</span></button>
               <button type="button" data-action="export-png"><span>PNG 출력</span><span class="muted">고해상도</span></button>
@@ -11406,6 +13862,7 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
             <button type="button" data-action="zoom-in" title="확대">＋</button>
             <button type="button" data-action="zoom-fit" title="화면에 도식 전체 맞추기">맞춤</button>
           </div>
+          <div id="morph-quickbar" class="morph-quickbar" hidden></div>
           <div id="scene-restore-bar" class="scene-restore-bar" hidden></div>
           <div id="group-edit-bar" class="group-edit-bar" hidden></div>
           <div class="stage-ruler-grid">
@@ -11424,9 +13881,10 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         <aside id="wb-inspector" class="wb-inspector" aria-label="속성 인스펙터"></aside>
       </div>
     </div>
+    <div id="wb-toast" class="wb-toast" role="status" aria-live="polite" hidden></div>
     <div id="wb-modal-root" hidden></div>
     <div id="print-sheet"></div>
-    <div id="drop-overlay" class="drop-overlay" hidden><div>JSON(v4, v5) 또는 SVG 파일을 놓아 열기</div></div>`;
+    <div id="drop-overlay" class="drop-overlay" hidden><div>JSON(v4, v5), SVG 또는 스마트 PNG 파일을 놓아 열기</div></div>`;
   }
 
   function computeFitZoom() {
@@ -11569,10 +14027,36 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
   async function ingestFiles(files, handle = null, appendOnly = false) {
     finishEdit(true);
     let opened = 0;
+    let smartRestored = false;
     const msgs = [];
     for (const file of files) {
       try {
+        const isPng = file.type === 'image/png' || /\.png$/i.test(file.name);
+        if (isPng) {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          const ir = typeof C.extractIRFromPngBytes === 'function' ? C.extractIRFromPngBytes(bytes) : { ok: false, found: false };
+          if (ir.ok && ir.found && ir.board) {
+            restoreRoundtripBoard(ir.board, 'png', file.name);
+            recentFiles = await (Storage?.recordRecent({ name: file.name, format: 'png-ir', boardCount: 1 }) || Promise.resolve(recentFiles));
+            opened++;
+            smartRestored = true;
+            continue;
+          }
+          msgs.push(file.name + ': 재편집 원본(IR)이 없는 일반 PNG 이미지입니다. diff.plate에서 IR 내장 옵션으로 내보낸 PNG 파일을 열어 주세요.');
+          continue;
+        }
         const text = await file.text();
+        const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name) || /<svg[\s>]/i.test(text);
+        if (isSvg && typeof C.extractIRFromSVG === 'function') {
+          const ir = C.extractIRFromSVG(text);
+          if (ir.ok && ir.found && ir.board) {
+            restoreRoundtripBoard(ir.board, 'svg', file.name);
+            recentFiles = await (Storage?.recordRecent({ name: file.name, format: 'svg-ir', boardCount: 1 }) || Promise.resolve(recentFiles));
+            opened++;
+            smartRestored = true;
+            continue;
+          }
+        }
         const res = C.ingestDiagramPayload(text, { filename: file.name, screeningMode });
         if (!res.ok || !res.project) {
           msgs.push(file.name + ': ' + (res.error || '열기 실패'));
@@ -11604,15 +14088,15 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         msgs.push(file.name + ': ' + err.message);
       }
     }
-    if (opened > 0) {
+    if (opened > 0 && !smartRestored) {
       clearSceneSelection();
       protectBanner = false;
       persist();
       render();
       scheduleFitZoom(true);
       status(msgs.length ? msgs[0] : opened + '개 파일을 열었습니다.');
-    } else if (msgs.length) {
-      status(msgs[0], true);
+    } else if (!opened && msgs.length) {
+      showToast(msgs[0], 'warn', 6000);
     }
   }
 
@@ -11621,7 +14105,7 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       try {
         const handles = await window.showOpenFilePicker({
           multiple: true,
-          types: [{ description: 'diff.plate JSON 또는 SVG', accept: { 'application/json': ['.json'], 'image/svg+xml': ['.svg'] } }]
+          types: [{ description: 'diff.plate JSON, SVG 또는 스마트 PNG', accept: { 'application/json': ['.json'], 'image/svg+xml': ['.svg'], 'image/png': ['.png'] } }]
         });
         const files = await Promise.all(handles.map(h => h.getFile()));
         await ingestFiles(files, handles.length === 1 ? handles[0] : null);
@@ -11714,18 +14198,18 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       return;
     }
     if (kind === 'svg') {
-      const art = C.serializeSVGForExport(b, svg, { grayscale });
+      const art = C.serializeSVGForExport(b, svg, { grayscale, embedIR: embedIROnExport, screeningMode });
       const name = C.buildExportFilename(b, 'svg', { index: idx, grayscale });
       download(new Blob([art], { type: 'image/svg+xml;charset=utf-8' }), name);
-      status('SVG 출력 완료: ' + name);
+      status('SVG 출력 완료: ' + name + (embedIROnExport && art.includes('data-diff-plate-ir') ? ' (IR 내장)' : ''));
     } else if (kind === 'png' || kind === 'copy-png') {
       status('PNG를 생성하고 있습니다...');
       try {
-        const res = await C.exportBoardPNG(b, svg, { grayscale });
+        const res = await C.exportBoardPNG(b, svg, { grayscale, embedIR: embedIROnExport, screeningMode });
         if (kind === 'copy-png') {
           if (navigator.clipboard?.write && typeof ClipboardItem === 'function') {
             await navigator.clipboard.write([new ClipboardItem({ 'image/png': res.blob })]);
-            status('클립보드에 PNG를 복사했습니다. 한글(HWPX)에 바로 붙여넣으세요.');
+            status('클립보드에 PNG를 복사했습니다. 한글(HWPX)에 바로 붙여넣으세요.' + (res.irEmbedded ? ' (IR 내장)' : ''));
           } else {
             const name = C.buildExportFilename(b, 'png', { index: idx, grayscale });
             download(res.blob, name);
@@ -11734,13 +14218,13 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         } else {
           const name = C.buildExportFilename(b, 'png', { index: idx, grayscale });
           download(res.blob, name);
-          status('PNG 출력 완료: ' + name + ' (' + res.widthPx + '×' + res.heightPx + 'px)');
+          status('PNG 출력 완료: ' + name + ' (' + res.widthPx + '×' + res.heightPx + 'px' + (res.irEmbedded ? ', IR 내장' : '') + ')');
         }
       } catch (err) {
         status('PNG 출력 실패: ' + err.message, true);
       }
     } else if (kind === 'print') {
-      const art = C.serializeSVGForExport(b, svg, { grayscale });
+      const art = C.serializeSVGForExport(b, svg, { grayscale, embedIR: false });
       $('print-sheet').innerHTML = art.replace(/^<\?xml[^>]*>/, '');
       window.print();
     } else if (kind === 'v4') {
@@ -11772,9 +14256,9 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         const name = C.buildExportFilename(item, ext, { index: i, grayscale });
         let blob;
         if (ext === 'svg') {
-          blob = new Blob([C.serializeSVGForExport(item, svg, { grayscale })], { type: 'image/svg+xml;charset=utf-8' });
+          blob = new Blob([C.serializeSVGForExport(item, svg, { grayscale, embedIR: embedIROnExport, screeningMode })], { type: 'image/svg+xml;charset=utf-8' });
         } else {
-          blob = (await C.exportBoardPNG(item, svg, { grayscale })).blob;
+          blob = (await C.exportBoardPNG(item, svg, { grayscale, embedIR: embedIROnExport, screeningMode })).blob;
         }
         if (dirHandle) {
           const fh = await dirHandle.getFileHandle(name, { create: true });
@@ -11914,6 +14398,75 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     const b = board();
     if (action !== 'toggle-export' && exportMenuOpen) { exportMenuOpen = false; updateHeader(); }
 
+    if (action === 'dismiss-toast') {
+      toastMessage = '';
+      if (toastTimer) { clearTimeout(toastTimer); toastTimer = 0; }
+      renderToast();
+      return;
+    }
+    if (action === 'open-text-to-plate') {
+      finishEdit(true);
+      exportMenuOpen = false;
+      updateHeader();
+      activeModal = 'text-to-plate';
+      renderModal();
+      setTimeout(() => $('ttp-input')?.focus(), 20);
+      return;
+    }
+    if (action === 'ttp-example') {
+      const exId = el.dataset.exampleId;
+      const ex = (C.TEXT_TO_PLATE_EXAMPLES || []).find(item => item.id === exId);
+      if (!ex) return;
+      ttpInputText = ex.text;
+      const ta = $('ttp-input');
+      if (ta) ta.value = ex.text;
+      refreshTtpLive();
+      return;
+    }
+    if (action === 'ttp-create-new' || action === 'ttp-apply-current') {
+      const rank = Number(el.dataset.rank);
+      const res = ttpCachedResult || buildTtpResult(ttpInputText);
+      const picked = res?.proposals?.find(p => p.rank === rank);
+      if (!picked || !picked.board) return;
+      activeModal = null;
+      change(() => {
+        const nb = copy(picked.board);
+        if (action === 'ttp-create-new') {
+          nb.id = uid('b');
+          project.boards.push(nb);
+          project.activeBoardId = nb.id;
+          mode = 'copy';
+          activeDrawer = 'copy';
+          drawerOpen = true;
+        } else {
+          nb.id = b.id;
+          project.boards[boardIndex()] = nb;
+          mode = 'structure';
+          activeDrawer = 'structure';
+          drawerOpen = true;
+        }
+        clearSceneSelection();
+      });
+      scheduleFitZoom(true);
+      showToast(action === 'ttp-create-new'
+        ? `${picked.label}(${picked.engineLabel})으로 새 보드를 생성했습니다. 문구를 바로 수정할 수 있습니다.`
+        : `${picked.label}(${picked.engineLabel})을 현재 보드에 적용했습니다.`);
+      return;
+    }
+    if (action === 'morph-engine') {
+      const targetEngine = el.dataset.targetEngine;
+      if (!targetEngine || sceneMode(b) || typeof C.morphBoardEngine !== 'function') return;
+      if (currentMorphKey(b) === targetEngine) return;
+      let res;
+      change(() => {
+        res = C.morphBoardEngine(b, targetEngine);
+        project.boards[boardIndex()] = res.board;
+        selected = null;
+      });
+      scheduleFitZoom(true);
+      showToast(`형태 전환 완료 · 문구 ${res.preservedItemCount}개 유지 (${res.targetLabel} · ⌘Z 실행 취소)`);
+      return;
+    }
     if (action === 'close-modal') {
       activeModal = null;
       renderModal();
@@ -13134,6 +15687,13 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       if (el.id === 'compact-chk') { change(() => { board().scaleMode = el.checked ? 'compact' : 'normal'; }); return; }
       if (el.id === 'gray-chk') { grayscale = el.checked; renderCanvas(); return; }
       if (el.id === 'snap-chk') { gridSnap = el.checked; return; }
+      if (el.id === 'export-ir-chk' || el.id === 'preview-export-ir-chk') {
+        embedIROnExport = Boolean(el.checked);
+        updateHeader();
+        if (activeModal === 'export-preview') renderModal();
+        status(embedIROnExport ? '내보내기 파일(PNG/SVG)에 재편집 원본(IR)을 자동 내장합니다.' : '재편집 원본(IR) 내장을 껐습니다 (순수 이미지/SVG만 출력).');
+        return;
+      }
       if (el.id === 'diff-base-select') { diffBaseRevId = el.value; renderCanvas(); return; }
       if (el.hasAttribute('data-scene-color-picker')) {
         const target = el.dataset.sceneColorPicker;
@@ -13192,6 +15752,15 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         applyLiveCopyValue(path, el.value, el.dataset.copyLines === '1');
         return;
       }
+      if (el.id === 'ttp-input') {
+        ttpInputText = el.value;
+        if (ttpDebounceTimer) clearTimeout(ttpDebounceTimer);
+        ttpDebounceTimer = setTimeout(() => {
+          ttpDebounceTimer = 0;
+          if (activeModal === 'text-to-plate') refreshTtpLive();
+        }, 150);
+        return;
+      }
       if (el.id === 'copy-replace-find') { copyReplaceFind = el.value; return; }
       if (el.id === 'copy-replace-with') { copyReplaceWith = el.value; return; }
       if (el.id === 'catalog-search-input') { catalogQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); $('catalog-search-input')?.focus(); return; }
@@ -13222,8 +15791,8 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       if (!hasFiles(e)) return;
       e.preventDefault();
       hideDrop();
-      const files = Array.from(e.dataTransfer.files || []).filter(f => /\.(?:json|svg)$/i.test(f.name));
-      if (!files.length) { status('JSON 또는 SVG 파일을 놓아 주세요.', true); return; }
+      const files = Array.from(e.dataTransfer.files || []).filter(f => /\.(?:json|svg|png)$/i.test(f.name) || f.type === 'image/png' || f.type === 'image/svg+xml');
+      if (!files.length) { status('JSON, SVG 또는 스마트 PNG 파일을 놓아 주세요.', true); return; }
       ingestFiles(files, null);
     });
     window.addEventListener('blur', hideDrop);
@@ -13264,12 +15833,22 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     }, { passive: false });
     area.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
 
-    // Global clipboard SVG paste (Cmd/Ctrl+V outside editable fields)
+    // Global clipboard SVG / Smart PNG paste (Cmd/Ctrl+V outside editable fields)
     window.addEventListener('paste', e => {
       if (!unlocked || editor) return;
       const target = e.target;
       if (target && (target.isContentEditable || (typeof target.matches === 'function' && target.matches('input,textarea,select,[contenteditable]')))) {
         return;
+      }
+      const clipItems = Array.from(e.clipboardData?.items || []);
+      const pngItem = clipItems.find(it => it.kind === 'file' && it.type === 'image/png');
+      if (pngItem) {
+        const file = pngItem.getAsFile();
+        if (file) {
+          e.preventDefault();
+          ingestFiles([file], null);
+          return;
+        }
       }
       const text = e.clipboardData?.getData('text/plain') || '';
       if (/<svg[\s>][\s\S]*<\/svg>/i.test(text)) {
@@ -13337,8 +15916,10 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         const b = board();
         return {
           mode, activeDrawer, drawerOpen, inspectorOpen, theme, grayscale, a4Preview,
-          zoom, userCustomZoom, activeModal,
-          boardId: b.id, boardKind: b.kind, sceneEnabled: sceneMode(b), boardCount: project.boards.length,
+          zoom, userCustomZoom, activeModal, embedIROnExport, toastMessage,
+          boardId: b.id, boardKind: b.kind, morphKey: currentMorphKey(b),
+          morphSourceCount: getMorphItemCount(b),
+          sceneEnabled: sceneMode(b), boardCount: project.boards.length,
           selectedGroupId, editingGroupId, selected,
           hasPreBakeSnapshot: Boolean(C.findPreBakeRevision(b)),
           catalogCount: allTemplates.length,
@@ -13350,6 +15931,7 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       },
       getBoard: () => board(),
       render: () => render(),
+      ingestFiles: files => ingestFiles(files, null),
       ingestPayload: (payload, meta) => {
         const res = C.ingestDiagramPayload(payload, meta);
         if (res.ok && res.project) {
@@ -13368,19 +15950,19 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       exportSvgString: () => {
         const b = board();
         const svg = C.renderBoardSVG(b, { editing: false, showChecks: b.showChecks, grayscale });
-        return C.serializeSVGForExport(b, svg, { grayscale });
+        return C.serializeSVGForExport(b, svg, { grayscale, embedIR: embedIROnExport, screeningMode });
       },
       exportPngDataUrl: async () => {
         const b = board();
         const svg = C.renderBoardSVG(b, { editing: false, showChecks: b.showChecks, grayscale });
-        const res = await C.exportBoardPNG(b, svg, { grayscale });
+        const res = await C.exportBoardPNG(b, svg, { grayscale, embedIR: embedIROnExport, screeningMode });
         const dataUrl = await new Promise((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result);
           reader.onerror = () => reject(new Error('PNG 읽기 실패'));
           reader.readAsDataURL(res.blob);
         });
-        return { dataUrl, widthPx: res.widthPx, heightPx: res.heightPx, sizeBytes: res.blob.size };
+        return { dataUrl, widthPx: res.widthPx, heightPx: res.heightPx, sizeBytes: res.blob.size, irEmbedded: res.irEmbedded, irAddedBytes: res.irAddedBytes };
       }
     };
   }

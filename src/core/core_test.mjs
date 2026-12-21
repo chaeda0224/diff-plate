@@ -11,6 +11,8 @@ await import('./schema.js');
 await import('./catalog.js');
 await import('./svg-import.js');
 await import('./ir-convert.js');
+await import('./roundtrip.js');
+await import('./text-to-plate.js');
 await import('./icons.js');
 await import('./editorial-fonts.js');
 await import('./good-rag.js');
@@ -124,7 +126,7 @@ for (const file of ['build.mjs', 'README.md']) {
   if (file.endsWith('.mjs')) execFileSync(process.execPath, ['--check', join(root, file)]);
   assert.equal(C.hasPrivate(src), false, file + ' 개인정보 형식 후보');
 }
-for (const cleanFile of ['docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg', 'src/core/good-rag.js', 'src/ui/app.js', 'src/ui/styles.css']) {
+for (const cleanFile of ['docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg', 'src/core/good-rag.js', 'src/core/roundtrip.js', 'src/core/text-to-plate.js', 'src/ui/app.js', 'src/ui/styles.css']) {
   const txt = readFileSync(join(root, cleanFile), 'utf8');
   assert.equal(txt.includes('\u2014'), false, cleanFile + ' em-dash 금지');
   assert.equal(txt.includes('/Us' + 'ers/'), false, cleanFile + ' 로컬 경로 금지');
@@ -877,3 +879,194 @@ for (const sampleBoard of [processBoard, bakeResult.board, pilotBoard]) {
   }
 }
 console.log('UX 피드백 8건 단위 검증: 한국어 필드 라벨 매퍼·Bake 원본 백업/복원·카탈로그 동적 수량·최종 출력 검수선 0건 통과');
+
+// =========================================================================
+// Phase 1: Smart Roundtrip (SVG + PNG iTXt) + Local Text-to-Plate + Layout Morphing
+// =========================================================================
+
+// 1) SVG Smart Roundtrip: roundtrip equality, CDATA ]]> safety, embedIR=false, PII block
+const rtBoard = C.clone(processBoard);
+rtBoard.title = '스마트 라운드트립 검증 ]]> <안전>';
+rtBoard.palette = 'forest';
+rtBoard.ragMode = 'natural';
+rtBoard.mm = 120;
+const rtSvg = C.serializeSVGForExport(rtBoard);
+assert.match(rtSvg, /<metadata data-diff-plate-ir="v1">/);
+// Ensure no raw unescaped ]]> breaks CDATA prematurely
+const metaMatch = rtSvg.match(/<metadata data-diff-plate-ir="v1">([\s\S]*?)<\/metadata>/);
+assert.ok(metaMatch, 'SVG metadata tag must exist');
+assert.equal(C.hasPrivate(rtSvg.replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/g, '')), false, 'embedded SVG must remain hygiene-clean');
+const svgExtracted = C.extractIRFromSVG(rtSvg);
+assert.equal(svgExtracted.ok, true);
+assert.equal(svgExtracted.found, true);
+assert.equal(svgExtracted.payload.format, 'diff-plate-ir');
+assert.equal(svgExtracted.payload.version, 1);
+assert.equal(svgExtracted.board.title, rtBoard.title);
+assert.equal(svgExtracted.board.kind, 'process');
+assert.equal(svgExtracted.board.mm, 120);
+assert.equal(svgExtracted.board.palette, 'forest');
+assert.equal(svgExtracted.board.ragMode, 'natural');
+assert.deepEqual(svgExtracted.board.process.steps, rtBoard.process.steps);
+assert.ok(C.validBoard(svgExtracted.board));
+
+// embedIR: false omits metadata
+const plainSvgExport = C.serializeSVGForExport(rtBoard, null, { embedIR: false });
+assert.doesNotMatch(plainSvgExport, /data-diff-plate-ir/);
+assert.equal(C.extractIRFromSVG(plainSvgExport).found, false);
+
+// PII block on SVG & PNG roundtrip
+const piiRtBoard = C.clone(processBoard);
+piiRtBoard.process.steps[0].title = '문의 user' + String.fromCharCode(64) + 'example.test';
+const blockedSvg = C.embedIRInSVG('<svg xmlns="http://www.w3.org/2000/svg"></svg>', piiRtBoard);
+assert.equal(blockedSvg.ok, false);
+assert.equal(blockedSvg.blocked, true);
+assert.equal(blockedSvg.embedded, false);
+assert.ok(blockedSvg.reason.length > 0);
+assert.doesNotMatch(blockedSvg.svg, /data-diff-plate-ir/);
+
+// 2) PNG iTXt Pure-JS Encoder/Decoder: signature, CRC32 integrity, < 5KB overhead, roundtrip match
+function makeMinimalValidPng() {
+  const sig = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
+  const makeChunk = (typeStr, data) => {
+    const buf = new Uint8Array(12 + data.length);
+    const dv = new DataView(buf.buffer);
+    dv.setUint32(0, data.length, false);
+    for (let i = 0; i < 4; i++) buf[4 + i] = typeStr.charCodeAt(i);
+    buf.set(data, 8);
+    dv.setUint32(8 + data.length, C.crc32(buf.subarray(4, 8 + data.length)), false);
+    return buf;
+  };
+  // 1x1 RGB IHDR
+  const ihdrData = new Uint8Array([0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0]);
+  // minimal valid zlib-compressed 1x1 pixel row
+  const idatData = new Uint8Array([0x78, 0x01, 0x63, 0x60, 0x60, 0x60, 0x00, 0x00, 0x00, 0x04, 0x00, 0x01]);
+  const ihdr = makeChunk('IHDR', ihdrData);
+  const idat = makeChunk('IDAT', idatData);
+  const iend = makeChunk('IEND', new Uint8Array(0));
+  const out = new Uint8Array(sig.length + ihdr.length + idat.length + iend.length);
+  let pos = 0;
+  for (const part of [sig, ihdr, idat, iend]) { out.set(part, pos); pos += part.length; }
+  return out;
+}
+
+const minimalPng = makeMinimalValidPng();
+assert.equal(C.extractIRFromPngBytes(minimalPng).found, false);
+
+const pngInjected = C.injectIRIntoPngBytes(minimalPng, rtBoard);
+assert.equal(pngInjected.ok, true);
+assert.equal(pngInjected.embedded, true);
+assert.ok(pngInjected.addedBytes > 0 && pngInjected.addedBytes < 5120, 'PNG iTXt size overhead must be < 5KB, got ' + pngInjected.addedBytes);
+
+// Verify PNG signature, chunk structure, every chunk CRC32, and iTXt right before IEND
+const pngBytes = pngInjected.bytes;
+assert.deepEqual(Array.from(pngBytes.subarray(0, 8)), [137, 80, 78, 71, 13, 10, 26, 10]);
+const dv = new DataView(pngBytes.buffer, pngBytes.byteOffset, pngBytes.byteLength);
+const chunkTypes = [];
+for (let cursor = 8; cursor + 12 <= pngBytes.length;) {
+  const len = dv.getUint32(cursor, false);
+  const end = cursor + 12 + len;
+  assert.ok(end <= pngBytes.length, 'chunk boundary valid');
+  const type = String.fromCharCode(...pngBytes.subarray(cursor + 4, cursor + 8));
+  const storedCrc = dv.getUint32(cursor + 8 + len, false);
+  const computedCrc = C.crc32(pngBytes.subarray(cursor + 4, cursor + 8 + len));
+  assert.equal(storedCrc, computedCrc, 'CRC32 integrity for ' + type);
+  chunkTypes.push(type);
+  cursor = end;
+}
+assert.equal(chunkTypes[0], 'IHDR');
+assert.equal(chunkTypes.at(-1), 'IEND');
+assert.equal(chunkTypes.at(-2), 'iTXt', 'iTXt chunk must be immediately before IEND');
+
+const pngExtracted = C.extractIRFromPngBytes(pngBytes);
+assert.equal(pngExtracted.ok, true);
+assert.equal(pngExtracted.found, true);
+assert.equal(pngExtracted.board.title, rtBoard.title);
+assert.equal(pngExtracted.board.kind, 'process');
+assert.equal(pngExtracted.board.mm, 120);
+assert.equal(pngExtracted.board.palette, 'forest');
+assert.equal(pngExtracted.board.ragMode, 'natural');
+assert.deepEqual(pngExtracted.board.process.steps, rtBoard.process.steps);
+assert.ok(C.validBoard(pngExtracted.board));
+
+// Corrupted CRC detection
+const corruptedPng = new Uint8Array(pngBytes);
+corruptedPng[pngBytes.length - 16] ^= 0xff;
+const corruptCheck = C.extractIRFromPngBytes(corruptedPng);
+assert.equal(corruptCheck.ok, false, 'corrupted PNG iTXt CRC must fail');
+
+// PII block on PNG injection
+const blockedPng = C.injectIRIntoPngBytes(minimalPng, piiRtBoard);
+assert.equal(blockedPng.ok, false);
+assert.equal(blockedPng.blocked, true);
+assert.equal(blockedPng.embedded, false);
+assert.equal(blockedPng.addedBytes, 0);
+console.log('스마트 라운드트립 — SVG/PNG iTXt 왕복 일치·CRC32 무결성·5KB 미만(' + pngInjected.addedBytes + 'B)·PII 차단 통과');
+
+// 3) Local Text-to-Plate: 4 patterns + edge cases -> 3 distinct engines, zero exceptions, clean render
+assert.equal(C.TEXT_TO_PLATE_EXAMPLES.length, 4);
+for (const ex of C.TEXT_TO_PLATE_EXAMPLES) {
+  assert.equal(C.hasPrivate(ex.text), false, 'example hygiene: ' + ex.id);
+  const parsed = C.parseOutlineText(ex.text);
+  assert.equal(parsed.pattern, ex.pattern, 'pattern detected for ' + ex.id);
+  assert.ok(parsed.items.length >= 3, 'items extracted for ' + ex.id);
+  const res = C.proposeDiagramsFromText(ex.text);
+  assert.equal(res.proposals.length, 3, ex.id + ' must propose 3 diagrams');
+  const distinctKinds = new Set(res.proposals.map(p => p.kind));
+  assert.equal(distinctKinds.size, 3, ex.id + ' must propose 3 distinct engines');
+  for (const p of res.proposals) {
+    assert.ok(p.rank >= 1 && p.rank <= 3 && p.label && p.engine && p.reason && p.score > 0);
+    assert.ok(C.validBoard(p.board), ex.id + ' rank ' + p.rank + ' validBoard');
+    const svg = C.renderBoardSVG(p.board, { asString: true });
+    assert.match(svg, /^<svg\b/, ex.id + ' rank ' + p.rank + ' render');
+    assert.equal(C.screenPII(p.board, { mode: 'strict' }).ok, true, ex.id + ' rank ' + p.rank + ' pii');
+  }
+}
+// Edge cases: empty, single word, circled numbers, TSV, SWOT
+for (const edgeText of [
+  '',
+  '단일 주제',
+  '① 기획 -> ② 실행 -> ③ 검증 -> ④ 환류',
+  '구분\t항목\t비고\n1분기\t기준 수립\t완료\n2분기\t시범 적용\t진행',
+  'SWOT 분석\n강점: 빠른 실행력\n약점: 인력 분산\n기회: 수요 확대\n위협: 일정 지연'
+]) {
+  const edgeRes = C.proposeDiagramsFromText(edgeText);
+  assert.equal(edgeRes.proposals.length, 3);
+  for (const p of edgeRes.proposals) {
+    assert.ok(C.validBoard(p.board));
+    assert.match(C.renderBoardSVG(p.board, { asString: true }), /^<svg\b/);
+  }
+}
+console.log('로컬 Text-to-Plate — 4종 패턴(흐름/계층/대비/표) + 엣지 케이스 3안 생성·렌더 무오류 통과');
+
+// 4) IR-Preserving Layout Morphing: multi-hop chain preserves 100% original text & count
+const flowProposal = C.proposeDiagramsFromText(C.TEXT_TO_PLATE_EXAMPLES[0].text).proposals[0].board;
+assert.equal(flowProposal.kind, 'process');
+const originalSteps = flowProposal.process.steps.map(s => ({
+  code: s.code, title: s.title, items: s.items.slice()
+}));
+assert.equal(originalSteps.length, 4);
+
+const morphChain = ['pyramid', 'compare', 'grid', 'timeline', 'cycle', 'hub', 'matrix', 'layers', 'diagram-table', 'swimlane', 'process'];
+let morphed = flowProposal;
+for (const target of morphChain) {
+  const stepRes = C.morphBoardEngine(morphed, target);
+  morphed = stepRes.board;
+  assert.ok(C.validBoard(morphed), 'validBoard after morph -> ' + target);
+  assert.ok(morphed.meta?.morphSource?.items?.length === 4, 'morphSource preserved -> ' + target);
+  assert.match(C.renderBoardSVG(morphed, { asString: true }), /^<svg\b/, 'render after morph -> ' + target);
+}
+assert.equal(morphed.kind, 'process');
+assert.equal(morphed.process.steps.length, originalSteps.length, 'step count 100% preserved across 11-hop morph');
+morphed.process.steps.forEach((st, idx) => {
+  assert.equal(st.title, originalSteps[idx].title, 'step title preserved at ' + idx);
+  assert.deepEqual(st.items, originalSteps[idx].items, 'step items preserved at ' + idx);
+});
+
+// Edit after morph should also be preserved when morphing again
+const editedAfterMorph = C.clone(morphed);
+editedAfterMorph.process.steps[0].title = '수정된 1단계 진단';
+const reMorphed = C.morphBoardEngine(editedAfterMorph, 'pyramid').board;
+const backToProcess = C.morphBoardEngine(reMorphed, 'process').board;
+assert.equal(backToProcess.process.steps[0].title, '수정된 1단계 진단');
+assert.equal(backToProcess.process.steps[3].title, originalSteps[3].title);
+console.log('Layout Morphing — 11연속 엔진 전환(process→pyramid→compare→grid→…→process) 문구 100% 보존 통과');

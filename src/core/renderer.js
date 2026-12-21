@@ -3227,7 +3227,15 @@
   function serializeSVGForExport(board, svgEl, options = {}) {
     const artwork = exportArtwork(board, svgEl, options);
     const { vw, vh } = dimensions(artwork);
-    return sizedXML(artwork, board.mm + 'mm', (board.mm * vh / vw).toFixed(3) + 'mm');
+    const xml = sizedXML(artwork, board.mm + 'mm', (board.mm * vh / vw).toFixed(3) + 'mm');
+    if (options.embedIR !== false && typeof Core.embedIRInSVG === 'function') {
+      const embedded = Core.embedIRInSVG(xml, board, {
+        embedIR: true,
+        screeningMode: options.screeningMode || 'strict'
+      });
+      if (embedded.ok && embedded.embedded) return embedded.svg;
+    }
+    return xml;
   }
 
   function densityChunk(dpi) {
@@ -3295,7 +3303,22 @@
         if (blob) resolve(blob);
         else reject(new Error('PNG 이미지 데이터를 만들 수 없습니다.'));
       }, 'image/png'));
-      return { blob: await pngWithDensity(png, board.dpi), widthPx, heightPx };
+      let blob = await pngWithDensity(png, board.dpi);
+      let irEmbedded = false;
+      let irAddedBytes = 0;
+      if (options.embedIR !== false && typeof Core.injectIRIntoPngBytes === 'function') {
+        const rawBytes = new Uint8Array(await blob.arrayBuffer());
+        const injected = Core.injectIRIntoPngBytes(rawBytes, board, {
+          embedIR: true,
+          screeningMode: options.screeningMode || 'strict'
+        });
+        if (injected.ok && injected.embedded) {
+          blob = new Blob([injected.bytes], { type: 'image/png' });
+          irEmbedded = true;
+          irAddedBytes = injected.addedBytes;
+        }
+      }
+      return { blob, widthPx, heightPx, irEmbedded, irAddedBytes };
     } finally {
       URL.revokeObjectURL(url);
     }

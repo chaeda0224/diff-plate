@@ -77,7 +77,7 @@
   const isoTimestamp = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z?)?$/;
   const sceneMeasurement = /^(?:(?:mailBase|revisions\.\d+\.snapshot)\.)?scene\.(?:width|height|nodes\.\d+\.(?:x|y|w|h|titleSize|bodySize)|edges\.\d+\.(?:via\.\d+|labelAt)\.[01])$/;
   const sceneStyledMeasurement = /^(?:(?:mailBase|revisions\.\d+\.snapshot)\.)?scene\.(?:nodes\.\d+\.graphic\.(?:(strokeWidth|radius|fontWeight|lineHeight|baseline|head|origW|origH|opacity)|((?:start|end)\.[01]))|edges\.\d+\.(weight|head|gap))$/;
-  const metaTimestampField = /^(?:(?:mailBase|revisions\.\d+\.snapshot)\.)?(?:sourceMeta\.importedAt|revisions\.\d+\.createdAt)$/;
+  const metaTimestampField = /^(?:(?:mailBase|revisions\.\d+\.snapshot)\.)?(?:sourceMeta\.importedAt|revisions\.\d+\.createdAt|meta\.revisionHistory\.\d+\.createdAt|meta\.roundtrip\.exportedAt)$/;
 
   function isSceneMeasurement(field, value) {
     if (sceneMeasurement.test(field)) return true;
@@ -181,6 +181,25 @@
     const errors = findings.filter(f => f.severity === 'error');
     const warnings = findings.filter(f => f.severity === 'warning');
     return { ok: hits.length === 0, hits, findings, errors, warnings, mode };
+  }
+
+  function screenPII(target, options = {}) {
+    if (typeof target === 'string') {
+      const mode = options.mode === 'working' ? 'working' : 'strict';
+      const findings = classifyPrivate(target, mode).map(m => ({
+        boardId: '', boardTitle: '', field: 'text', kind: m.kind, snippet: m.snippet, severity: m.severity
+      }));
+      const errors = findings.filter(f => f.severity === 'error');
+      const warnings = findings.filter(f => f.severity === 'warning');
+      return { ok: errors.length === 0, hits: errors.map(() => ({ boardId: '', field: 'text' })), findings, errors, warnings, mode };
+    }
+    if (target && typeof target === 'object' && Array.isArray(target.boards)) {
+      return screenProject(target, options);
+    }
+    if (target && typeof target === 'object') {
+      return screenProject({ boards: [target] }, options);
+    }
+    return { ok: true, hits: [], findings: [], errors: [], warnings: [], mode: options.mode === 'working' ? 'working' : 'strict' };
   }
 
   function maskStringPrivate(text, options = {}) {
@@ -559,10 +578,19 @@
 
   function validateSourceMeta(value) {
     return fields(value, {
-      format: oneOf(['v4', 'v5', 'svg']),
+      format: oneOf(['v4', 'v5', 'svg', 'png']),
       originalName: string,
       importedAt: string,
       protectOriginal: boolean
+    });
+  }
+
+  function validateBoardMeta(value) {
+    if (!object(value)) return false;
+    return optionalFields(value, {
+      morphSource: v => v === null || object(v),
+      roundtrip: v => v === null || object(v),
+      revisionHistory: v => Array.isArray(v) && v.length <= 20
     });
   }
 
@@ -613,7 +641,7 @@
     }
     if (!optionalFields(board, {
       ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), scene: validateScene,
-      sourceMeta: validateSourceMeta, styleOverrides: validateStyleOverrides,
+      sourceMeta: validateSourceMeta, styleOverrides: validateStyleOverrides, meta: validateBoardMeta,
       revisions: snapshot ? value => value === undefined : validateRevisions
     })) return false;
     if (!validParents(board.hierarchy.nodes) || !validLinks(board.hierarchy.nodes, board.hierarchy.edges)) return false;
@@ -1894,7 +1922,7 @@
   Object.assign(Core, {
     FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES: [],
     PRE_BAKE_LABEL, LAYER_SVG_SPEC_PROMPT, getLayerSvgPromptTemplate,
-    hasPrivate, classifyPrivate, screenProject, maskFinding, maskProjectFindings,
+    hasPrivate, classifyPrivate, screenProject, screenPII, maskFinding, maskProjectFindings,
     buildExportFilename, clone, createEmptyBoard, withoutMail, validBoard, normalizeBoard,
     createScene, createSceneNode, createGraphic, isSceneFrame, validateScene,
     validateProject, isV4Drawing: raw => readV4(raw) !== null, importV4Drawing, exportBoardToV4,
