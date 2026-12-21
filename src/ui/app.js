@@ -1668,10 +1668,13 @@
     }).join('');
     const loadedFonts = typeof C.getCustomFonts === 'function' ? C.getCustomFonts() : [];
     const cornerOpts = Object.fromEntries(Object.entries(C.CORNER_STYLES || {
-      sharp: { label: '직각 (2px · 공공/보고서)' },
+      sharp: { label: '직각 (0px · r값 없음)' },
       balanced: { label: '기본 (8px · 균형)' },
       soft: { label: '둥글게 (14px · 부드러움)' }
     }).map(([k, v]) => [k, v.label]));
+    const defaultCorner = typeof C.defaultCornerStyleForPalette === 'function'
+      ? C.defaultCornerStyleForPalette(b.palette)
+      : (C.PALETTES?.[b.palette]?.defaultCornerStyle || 'balanced');
     const strokeOpts = Object.fromEntries(Object.entries(C.STROKE_SCALES || {
       thin: { label: '얇게 (0.85x)' },
       normal: { label: '보통 (1.0x)' },
@@ -1694,7 +1697,7 @@
         ${loadedFonts.length ? `<div class="custom-font-chips">${loadedFonts.map(f => `<span class="custom-font-chip">${esc(f.family)} (${esc(f.filename)})</span>`).join('')}</div>` : ''}
       </div>
       <div class="field-grid">
-        ${selectField('cornerStyle', '모서리 스타일', cornerOpts, 'balanced')}
+        ${selectField('cornerStyle', '모서리 스타일', cornerOpts, defaultCorner)}
         ${selectField('strokeScale', '선 굵기 토큰', strokeOpts, 'normal')}
       </div>
       <div class="field-grid">
@@ -2395,9 +2398,12 @@
     }
     if (activeModal === 'master-tokens') {
       if (!masterDraft) {
+        const fallbackCorner = typeof C.resolveBoardCornerStyle === 'function'
+          ? C.resolveBoardCornerStyle(b)
+          : (b.cornerStyle || C.PALETTES?.[b.palette]?.defaultCornerStyle || 'balanced');
         masterDraft = typeof C.extractMasterTokens === 'function'
           ? C.extractMasterTokens(project, b)
-          : { palette: b.palette, customPalette: b.customPalette || null, face: b.face, cornerStyle: b.cornerStyle || 'balanced', strokeScale: b.strokeScale || 'normal', mm: b.mm, dpi: b.dpi, svgProfile, cardPadding: b.cardPadding || 'balanced', cardLeading: b.cardLeading || 'tight' };
+          : { palette: b.palette, customPalette: b.customPalette || null, face: b.face, cornerStyle: fallbackCorner, strokeScale: b.strokeScale || 'normal', mm: b.mm, dpi: b.dpi, svgProfile, cardPadding: b.cardPadding || 'balanced', cardLeading: b.cardLeading || 'tight' };
       }
       const mPal = typeof C.resolveBoardPalette === 'function'
         ? C.resolveBoardPalette({ palette: masterDraft.palette, customPalette: masterDraft.customPalette })
@@ -4818,7 +4824,12 @@
         if (owner) delete owner[k];
       } else {
         set(b, path, value);
-        if (path === 'palette') delete b.customPalette;
+        if (path === 'palette') {
+          delete b.customPalette;
+          if (C.PALETTES?.[value]?.defaultCornerStyle) {
+            b.cornerStyle = C.PALETTES[value].defaultCornerStyle;
+          }
+        }
       }
     });
   }
@@ -4981,6 +4992,9 @@
         if (Object.hasOwn(C.PALETTES, el.value)) {
           masterDraft.palette = el.value;
           masterDraft.customPalette = null;
+          if (C.PALETTES[el.value]?.defaultCornerStyle) {
+            masterDraft.cornerStyle = C.PALETTES[el.value].defaultCornerStyle;
+          }
           renderModal();
         }
         return;
@@ -5328,7 +5342,7 @@
           stageViewMode, tonerSim, svgProfile,
           zoom, userCustomZoom, activeModal, embedIROnExport, toastMessage,
           boardId: b.id, boardKind: b.kind, morphKey: currentMorphKey(b),
-          palette: b.palette, face: b.face, cornerStyle: b.cornerStyle || 'balanced', strokeScale: b.strokeScale || 'normal',
+          palette: b.palette, face: b.face, cornerStyle: typeof C.resolveBoardCornerStyle === 'function' ? C.resolveBoardCornerStyle(b) : (b.cornerStyle || 'balanced'), strokeScale: b.strokeScale || 'normal',
           customPalette: b.customPalette || null,
           masterTokens: project.masterTokens || null,
           responsiveReflow: b.responsiveReflow !== false,

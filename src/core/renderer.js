@@ -303,15 +303,18 @@
     const strokeMult = typeof Core.resolveBoardStrokeMultiplier === 'function'
       ? Core.resolveBoardStrokeMultiplier(board)
       : 1;
+    const cornerStyle = typeof Core.resolveBoardCornerStyle === 'function'
+      ? Core.resolveBoardCornerStyle(board)
+      : (board.cornerStyle || Core.PALETTES?.[board.palette]?.defaultCornerStyle || 'balanced');
     const radius = (base = 8) => typeof Core.resolveBoardCornerRadius === 'function'
       ? Core.resolveBoardCornerRadius(board, base)
-      : base;
+      : (cornerStyle === 'sharp' ? 0 : base);
     return {
       board, palette, face: Core.FACES[board.face] || Core.FACES.reportPair,
       compact, reflowActive, body, margin, inner: WIDTH - margin * 2,
       stroke: round((compact ? 2.2 : STROKE) * strokeMult),
       wireStroke: round((compact ? 3.2 : 2.6) * strokeMult), arrowSize: compact ? 12 : 10.5,
-      radius,
+      cornerStyle, radius,
       space: value => compact ? Math.round(value * .75) : value,
       leading: board.cardLeading === 'regular' ? REGULAR_LEADING : 1.18,
       cardInset(width, base = 16) {
@@ -458,7 +461,7 @@
         const selected = path && path === ctx.selectedPath;
         const target = Object.keys(hit).length ? rect(x, y, width, height, { fill: 'transparent', 'pointer-events': 'all' }) : '';
         const highlight = selected ? rect(x - 3, y - 1, width + 6, height + 2, {
-          rx: 3, fill: 'none', stroke: ctx.palette.accent, 'stroke-width': Math.max(2, ctx.stroke), 'stroke-dasharray': '3 2'
+          rx: ctx.radius(3), fill: 'none', stroke: ctx.palette.accent, 'stroke-width': Math.max(2, ctx.stroke), 'stroke-dasharray': '3 2'
         }) : '';
         let text = '';
         if (ragApplied) {
@@ -883,7 +886,7 @@
       const x = (WIDTH - arrowWidth) / 2;
       const height = arrow.height + arrowInset.y * 2;
       const top = y + (headerHeight - height) / 2;
-      markup += rect(x, top, arrowWidth, height, { fill: p.tint, rx: 10 }) + arrow.draw(x + arrowInset.x, top + arrowInset.y);
+      markup += rect(x, top, arrowWidth, height, { fill: p.tint, rx: ctx.radius(10) }) + arrow.draw(x + arrowInset.x, top + arrowInset.y);
     }
     y += headerHeight + 12;
     const bodyTop = y;
@@ -1195,7 +1198,7 @@
             const left = x + inset.x;
             const headTop = y + inset.y;
             if (mono) {
-              content += rect(left, headTop, monoWidth, badgeHeight, { rx: editorial ? 0 : 4, fill: dark ? p.secondary : p.accent });
+              content += rect(left, headTop, monoWidth, badgeHeight, { rx: editorial ? 0 : ctx.radius(4), fill: dark ? p.secondary : p.accent });
               content += mono.draw(left + monoInset.x, headTop + monoInset.y);
             }
             content += title.draw(left + indent, headTop + (headHeight - title.height) / 2);
@@ -1205,8 +1208,8 @@
               top += 6;
               const barW = inset.width;
               const fillW = Math.max(4, barW * bound(item.ratio, 0, 100) / 100);
-              content += rect(left, top, barW, 8, { rx: 4, fill: dark ? p.secondary : p.paper, stroke: p.border, 'stroke-width': ctx.stroke });
-              content += rect(left, top, fillW, 8, { rx: 4, fill: dark ? p.paper : p.accent });
+              content += rect(left, top, barW, 8, { rx: ctx.radius(4), fill: dark ? p.secondary : p.paper, stroke: p.border, 'stroke-width': ctx.stroke });
+              content += rect(left, top, fillW, 8, { rx: ctx.radius(4), fill: dark ? p.paper : p.accent });
               top += ratioH;
             }
             top += headGap;
@@ -1429,8 +1432,8 @@
         height: 8,
         draw(px, py) {
           const fillW = Math.max(4, inset.width * bound(item.progress, 0, 100) / 100);
-          return rect(px, py + 1, inset.width, 6, { rx: 3, fill: dark ? p.secondary : p.paper, stroke: dark ? p.paper : p.border, 'stroke-width': ctx.stroke }) +
-            rect(px, py + 1, fillW, 6, { rx: 3, fill: dark ? p.paper : p.accent });
+          return rect(px, py + 1, inset.width, 6, { rx: ctx.radius(3), fill: dark ? p.secondary : p.paper, stroke: dark ? p.paper : p.border, 'stroke-width': ctx.stroke }) +
+            rect(px, py + 1, fillW, 6, { rx: ctx.radius(3), fill: dark ? p.paper : p.accent });
         }
       } : { height: 0, draw: () => '' };
       return card(ctx, width, compose([
@@ -1645,7 +1648,7 @@
     const fallbackY = Math.max(top, ...boxes.map(box => box.y + box.height)) + 6;
     const [x, y] = starts.find(available) || [margin, fallbackY];
     boxes.push(geometry(x, y, w, label.height));
-    return { markup: rect(x - 2, y, w + 4, label.height, { rx: 2, fill: ctx.palette.paper }) + label.draw(x, y), y: y + label.height };
+    return { markup: rect(x - 2, y, w + 4, label.height, { rx: ctx.radius(2), fill: ctx.palette.paper }) + label.draw(x, y), y: y + label.height };
   }
 
   function hierarchyEngine(ctx, y) {
@@ -2161,7 +2164,7 @@
   function sceneNodeMarkup(ctx, node, path, markup, isFrame = false, inLayerGroup = false) {
     const { x, y, w, h } = node;
     const selection = sceneSelected(ctx, path) ? rect(x - 2, y - 2, w + 4, h + 4, {
-      rx: 7, fill: 'none', stroke: ctx.palette.accent, 'stroke-width': 2.7, 'stroke-dasharray': '7 3', 'pointer-events': 'none'
+      rx: ctx.radius(7), fill: 'none', stroke: ctx.palette.accent, 'stroke-width': 2.7, 'stroke-dasharray': '7 3', 'pointer-events': 'none'
     }) : '';
     const attrs = {
       'data-scene-node': ctx.editing ? node.id : undefined,
@@ -2356,7 +2359,7 @@
     const { x, y, w, h } = node;
     const shapeName = graphic.kind === 'rect' ? 'rect' : 'ellipse';
     const attributes = shapeName === 'rect'
-      ? { x: round(x), y: round(y), width: round(w), height: round(h), rx: round(Math.min(graphic.radius, w / 2, h / 2)) }
+      ? { x: round(x), y: round(y), width: round(w), height: round(h), rx: round(Math.min(ctx.radius(graphic.radius), w / 2, h / 2)) }
       : { cx: round(x + w / 2), cy: round(y + h / 2), rx: round(w / 2), ry: round(h / 2) };
     const shape = tag(shapeName, { ...attributes, ...paint, 'stroke-dasharray': graphic.strokeDash || undefined });
     if (!ctx.editing || paint.fill !== 'none') return shape;
@@ -2372,7 +2375,12 @@
     const origH = graphic.origH > 0 ? graphic.origH : h;
     const sx = round(w / origW);
     const sy = round(h / origH);
-    const safe = typeof Core.sanitizeSvgFragment === 'function' ? Core.sanitizeSvgFragment(graphic.markup || '') : '';
+    let safe = typeof Core.sanitizeSvgFragment === 'function' ? Core.sanitizeSvgFragment(graphic.markup || '') : '';
+    if (safe && ctx.cornerStyle === 'sharp') {
+      safe = safe.replace(/<rect\b[^>]*>/gi, rectTag =>
+        rectTag.replace(/\b(rx|ry)\s*=\s*(?:"[^"]*"|'[^']*')/gi, '$1="0"')
+      );
+    }
     const transform = Math.abs(sx - 1) < .001 && Math.abs(sy - 1) < .001
       ? 'translate(' + round(x) + ',' + round(y) + ')'
       : 'translate(' + round(x) + ',' + round(y) + ') scale(' + sx + ',' + sy + ')';
@@ -2494,7 +2502,7 @@
       'stroke-width': style === 'metric' ? 2.2 : 1.2
     });
     const rail = style === 'card' && w >= 12 && h > 14 ? rect(x + 2.7, y + 7, 2.5, h - 14, {
-      rx: 1.25, fill: colors.ink, opacity: .7
+      rx: Math.min(ctx.radius(1.25), 1.25), fill: colors.ink, opacity: .7
     }) : '';
     const watermark = mark === 'watermark' || mark === 'both'
       ? sceneWatermark(ctx, node, x + insetX, y + insetY, availableWidth, availableHeight, color, icon, number)
@@ -2658,7 +2666,7 @@
         weight: 700, color: ink, align: 'center'
       });
       const top = bound(y - text.height / 2, 2, scene.height - text.height - 3);
-      if (text.height) labelInner = rect(left - 5, top - 1, width + 10, text.height + 3, { rx: 4, fill: '#ffffff' }) +
+      if (text.height) labelInner = rect(left - 5, top - 1, width + 10, text.height + 3, { rx: ctx.radius(4), fill: '#ffffff' }) +
         text.draw(left, top);
     }
     const label = labelInner ? tag('g', editAttrs, labelInner) : '';

@@ -317,7 +317,7 @@
         heightMm: metrics ? Math.round(metrics.heightMm * 10) / 10 : null,
         palette: b.palette,
         face: b.face,
-        cornerStyle: b.cornerStyle || 'balanced',
+        cornerStyle: typeof Core.resolveBoardCornerStyle === 'function' ? Core.resolveBoardCornerStyle(b) : (b.cornerStyle || 'balanced'),
         svgFile: svgName,
         pngFile: pngName,
         irEmbedded: svgText.includes('data-diff-plate-ir="v1"')

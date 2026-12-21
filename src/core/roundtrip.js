@@ -174,7 +174,10 @@
     if (normalized.customPalette && typeof normalized.customPalette === 'object') {
       boardPayload.customPalette = Core.clone(normalized.customPalette);
     }
-    if (normalized.cornerStyle && normalized.cornerStyle !== 'balanced') {
+    const defaultCorner = typeof Core.defaultCornerStyleForPalette === 'function'
+      ? Core.defaultCornerStyleForPalette(normalized.palette)
+      : (Core.PALETTES?.[normalized.palette]?.defaultCornerStyle || 'balanced');
+    if (normalized.cornerStyle && (normalized.cornerStyle !== 'balanced' || defaultCorner !== 'balanced')) {
       boardPayload.cornerStyle = normalized.cornerStyle;
     }
     if (normalized.strokeScale && normalized.strokeScale !== 'normal') {

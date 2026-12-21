@@ -2237,7 +2237,8 @@ p { margin: 5px 0; line-height: 1.45; }
       primary: '#1E56A8', secondary: '#142F45', accent: '#2B6CB0',
       tint: '#EDF3F7', headerTint: '#DCE8F0', paper: '#ffffff',
       ink: '#142F45', muted: '#4A607A', border: '#9CB6CF',
-      checkBg: '#fff8ea', checkBorder: '#b76a25', checkInk: '#7f4412'
+      checkBg: '#fff8ea', checkBorder: '#b76a25', checkInk: '#7f4412',
+      defaultCornerStyle: 'sharp'
     },
     navy: { label: '네이비', primary: '#264565', secondary: '#183956', accent: '#246b64', tint: '#e7f1fc', paper: '#ffffff', ink: '#172b3f', muted: '#435871', border: '#738da8', ...checkColors },
     forest: { label: '포리스트', primary: '#173f38', secondary: '#204d43', accent: '#327168', tint: '#e3f4ef', paper: '#ffffff', ink: '#203a32', muted: '#435e54', border: '#6b978a', ...checkColors },
@@ -3624,7 +3625,8 @@ p { margin: 5px 0; line-height: 1.45; }
     if (JSON.stringify(oldBoard.customPalette || null) !== JSON.stringify(newBoard.customPalette || null)) {
       changes.push('커스텀 팔레트 HEX 색상을 수정했습니다.');
     }
-    if ((oldBoard.cornerStyle ?? 'balanced') !== (newBoard.cornerStyle ?? 'balanced')) {
+    const defaultCornerOf = b => PALETTES[b?.palette]?.defaultCornerStyle || 'balanced';
+    if ((oldBoard.cornerStyle ?? defaultCornerOf(oldBoard)) !== (newBoard.cornerStyle ?? defaultCornerOf(newBoard))) {
       changes.push('모서리 스타일을 변경했습니다.');
     }
     if ((oldBoard.strokeScale ?? 'normal') !== (newBoard.strokeScale ?? 'normal')) {
@@ -3711,15 +3713,16 @@ p { margin: 5px 0; line-height: 1.45; }
     if (!baseBoard || !currentBoard) {
       return { summary, metaChanges, itemChanges, sceneChanges, stats: { added: 0, removed: 0, modified: 0, total: 0 } };
     }
+    const defaultCornerOf = b => PALETTES[b?.palette]?.defaultCornerStyle || 'balanced';
     for (const key of ['title', 'kicker', 'kind', 'palette', 'face', 'mm', 'dpi', 'scaleMode', 'ragMode', 'cornerStyle', 'strokeScale', 'cardPadding', 'cardLeading', 'showChecks']) {
       const prevVal = key === 'ragMode' ? (baseBoard[key] ?? 'off')
         : key === 'scaleMode' ? (baseBoard[key] ?? 'normal')
-        : key === 'cornerStyle' ? (baseBoard[key] ?? 'balanced')
+        : key === 'cornerStyle' ? (baseBoard[key] ?? defaultCornerOf(baseBoard))
         : key === 'strokeScale' ? (baseBoard[key] ?? 'normal')
         : baseBoard[key];
       const nextVal = key === 'ragMode' ? (currentBoard[key] ?? 'off')
         : key === 'scaleMode' ? (currentBoard[key] ?? 'normal')
-        : key === 'cornerStyle' ? (currentBoard[key] ?? 'balanced')
+        : key === 'cornerStyle' ? (currentBoard[key] ?? defaultCornerOf(currentBoard))
         : key === 'strokeScale' ? (currentBoard[key] ?? 'normal')
         : currentBoard[key];
       if (prevVal !== nextVal) metaChanges.push({ field: key, before: prevVal, after: nextVal });
@@ -6268,7 +6271,10 @@ p { margin: 5px 0; line-height: 1.45; }
     if (normalized.customPalette && typeof normalized.customPalette === 'object') {
       boardPayload.customPalette = Core.clone(normalized.customPalette);
     }
-    if (normalized.cornerStyle && normalized.cornerStyle !== 'balanced') {
+    const defaultCorner = typeof Core.defaultCornerStyleForPalette === 'function'
+      ? Core.defaultCornerStyleForPalette(normalized.palette)
+      : (Core.PALETTES?.[normalized.palette]?.defaultCornerStyle || 'balanced');
+    if (normalized.cornerStyle && (normalized.cornerStyle !== 'balanced' || defaultCorner !== 'balanced')) {
       boardPayload.cornerStyle = normalized.cornerStyle;
     }
     if (normalized.strokeScale && normalized.strokeScale !== 'normal') {
@@ -8375,7 +8381,7 @@ p { margin: 5px 0; line-height: 1.45; }
   const normalizeHex = value => isHex(value) ? value.trim().toUpperCase() : null;
 
   const CORNER_STYLES = {
-    sharp: { id: 'sharp', label: '직각 (2px · 공공/보고서)', shortLabel: '직각 2px', radius: 2, badgeRadius: 2 },
+    sharp: { id: 'sharp', label: '직각 (0px · r값 없음)', shortLabel: '직각 0px', radius: 0, badgeRadius: 0 },
     balanced: { id: 'balanced', label: '기본 (8px · 균형)', shortLabel: '기본 8px', radius: 8, badgeRadius: 5 },
     soft: { id: 'soft', label: '둥글게 (14px · 부드러움)', shortLabel: '둥글게 14px', radius: 14, badgeRadius: 8 }
   };
@@ -8430,11 +8436,27 @@ p { margin: 5px 0; line-height: 1.45; }
     return merged;
   }
 
+  function defaultCornerStyleForPalette(palette) {
+    const preset = typeof palette === 'string' && Core.PALETTES && Object.hasOwn(Core.PALETTES, palette)
+      ? Core.PALETTES[palette]
+      : null;
+    return preset && Object.hasOwn(CORNER_STYLES, preset.defaultCornerStyle)
+      ? preset.defaultCornerStyle
+      : 'balanced';
+  }
+
+  function resolveBoardCornerStyle(board) {
+    if (board && Object.hasOwn(CORNER_STYLES, board.cornerStyle)) {
+      return board.cornerStyle;
+    }
+    return defaultCornerStyleForPalette(board?.palette);
+  }
+
   function resolveBoardCornerRadius(board, requestedRadius = 8) {
     const base = Number.isFinite(requestedRadius) ? requestedRadius : 8;
     if (base <= 0) return 0;
-    const style = board?.cornerStyle || 'balanced';
-    if (style === 'sharp') return Math.min(base, 2);
+    const style = resolveBoardCornerStyle(board);
+    if (style === 'sharp') return 0;
     if (style === 'soft') return base >= 6 ? Math.max(base, 14) : Math.max(base, 8);
     return base;
   }
@@ -8455,7 +8477,7 @@ p { margin: 5px 0; line-height: 1.45; }
       : (Object.hasOwn(Core.FACES || {}, b.face) ? b.face : 'reportPair');
     const cornerStyle = Object.hasOwn(CORNER_STYLES, saved.cornerStyle)
       ? saved.cornerStyle
-      : (Object.hasOwn(CORNER_STYLES, b.cornerStyle) ? b.cornerStyle : 'balanced');
+      : (Object.hasOwn(CORNER_STYLES, b.cornerStyle) ? b.cornerStyle : defaultCornerStyleForPalette(palette));
     const strokeScale = Object.hasOwn(STROKE_SCALES, saved.strokeScale)
       ? saved.strokeScale
       : (Object.hasOwn(STROKE_SCALES, b.strokeScale) ? b.strokeScale : 'normal');
@@ -8491,13 +8513,20 @@ p { margin: 5px 0; line-height: 1.45; }
     }
     const targetProject = options.mutate ? project : Core.clone(project);
     const current = extractMasterTokens(targetProject);
+    const nextPalette = Object.hasOwn(Core.PALETTES || {}, rawTokens?.palette) ? rawTokens.palette : current.palette;
+    const paletteChanged = nextPalette !== current.palette;
+    const nextCornerStyle = Object.hasOwn(CORNER_STYLES, rawTokens?.cornerStyle)
+      ? rawTokens.cornerStyle
+      : (paletteChanged && Core.PALETTES?.[nextPalette]?.defaultCornerStyle
+        ? defaultCornerStyleForPalette(nextPalette)
+        : current.cornerStyle);
     const tokens = {
-      palette: Object.hasOwn(Core.PALETTES || {}, rawTokens?.palette) ? rawTokens.palette : current.palette,
+      palette: nextPalette,
       customPalette: rawTokens && Object.hasOwn(rawTokens, 'customPalette')
         ? sanitizeCustomPalette(rawTokens.customPalette)
         : current.customPalette,
       face: Object.hasOwn(Core.FACES || {}, rawTokens?.face) ? rawTokens.face : current.face,
-      cornerStyle: Object.hasOwn(CORNER_STYLES, rawTokens?.cornerStyle) ? rawTokens.cornerStyle : current.cornerStyle,
+      cornerStyle: nextCornerStyle,
       strokeScale: Object.hasOwn(STROKE_SCALES, rawTokens?.strokeScale) ? rawTokens.strokeScale : current.strokeScale,
       mm: Number.isInteger(Number(rawTokens?.mm)) && Number(rawTokens.mm) >= 60 && Number(rawTokens.mm) <= 350
         ? Number(rawTokens.mm)
@@ -8669,6 +8698,8 @@ p { margin: 5px 0; line-height: 1.45; }
     PALETTE_EDIT_FIELDS,
     sanitizeCustomPalette,
     resolveBoardPalette,
+    defaultCornerStyleForPalette,
+    resolveBoardCornerStyle,
     resolveBoardCornerRadius,
     resolveBoardStrokeMultiplier,
     extractMasterTokens,
@@ -8995,7 +9026,7 @@ p { margin: 5px 0; line-height: 1.45; }
         heightMm: metrics ? Math.round(metrics.heightMm * 10) / 10 : null,
         palette: b.palette,
         face: b.face,
-        cornerStyle: b.cornerStyle || 'balanced',
+        cornerStyle: typeof Core.resolveBoardCornerStyle === 'function' ? Core.resolveBoardCornerStyle(b) : (b.cornerStyle || 'balanced'),
         svgFile: svgName,
         pngFile: pngName,
         irEmbedded: svgText.includes('data-diff-plate-ir="v1"')
@@ -9315,7 +9346,7 @@ p { margin: 5px 0; line-height: 1.45; }
       },
       face: board.face,
       ragMode: board.ragMode || 'off',
-      cornerStyle: board.cornerStyle || 'balanced',
+      cornerStyle: typeof Core.resolveBoardCornerStyle === 'function' ? Core.resolveBoardCornerStyle(board) : (board.cornerStyle || 'balanced'),
       strokeScale: board.strokeScale || 'normal'
     };
     if (isScene) {
@@ -10803,15 +10834,18 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const strokeMult = typeof Core.resolveBoardStrokeMultiplier === 'function'
       ? Core.resolveBoardStrokeMultiplier(board)
       : 1;
+    const cornerStyle = typeof Core.resolveBoardCornerStyle === 'function'
+      ? Core.resolveBoardCornerStyle(board)
+      : (board.cornerStyle || Core.PALETTES?.[board.palette]?.defaultCornerStyle || 'balanced');
     const radius = (base = 8) => typeof Core.resolveBoardCornerRadius === 'function'
       ? Core.resolveBoardCornerRadius(board, base)
-      : base;
+      : (cornerStyle === 'sharp' ? 0 : base);
     return {
       board, palette, face: Core.FACES[board.face] || Core.FACES.reportPair,
       compact, reflowActive, body, margin, inner: WIDTH - margin * 2,
       stroke: round((compact ? 2.2 : STROKE) * strokeMult),
       wireStroke: round((compact ? 3.2 : 2.6) * strokeMult), arrowSize: compact ? 12 : 10.5,
-      radius,
+      cornerStyle, radius,
       space: value => compact ? Math.round(value * .75) : value,
       leading: board.cardLeading === 'regular' ? REGULAR_LEADING : 1.18,
       cardInset(width, base = 16) {
@@ -10958,7 +10992,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
         const selected = path && path === ctx.selectedPath;
         const target = Object.keys(hit).length ? rect(x, y, width, height, { fill: 'transparent', 'pointer-events': 'all' }) : '';
         const highlight = selected ? rect(x - 3, y - 1, width + 6, height + 2, {
-          rx: 3, fill: 'none', stroke: ctx.palette.accent, 'stroke-width': Math.max(2, ctx.stroke), 'stroke-dasharray': '3 2'
+          rx: ctx.radius(3), fill: 'none', stroke: ctx.palette.accent, 'stroke-width': Math.max(2, ctx.stroke), 'stroke-dasharray': '3 2'
         }) : '';
         let text = '';
         if (ragApplied) {
@@ -11383,7 +11417,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       const x = (WIDTH - arrowWidth) / 2;
       const height = arrow.height + arrowInset.y * 2;
       const top = y + (headerHeight - height) / 2;
-      markup += rect(x, top, arrowWidth, height, { fill: p.tint, rx: 10 }) + arrow.draw(x + arrowInset.x, top + arrowInset.y);
+      markup += rect(x, top, arrowWidth, height, { fill: p.tint, rx: ctx.radius(10) }) + arrow.draw(x + arrowInset.x, top + arrowInset.y);
     }
     y += headerHeight + 12;
     const bodyTop = y;
@@ -11695,7 +11729,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
             const left = x + inset.x;
             const headTop = y + inset.y;
             if (mono) {
-              content += rect(left, headTop, monoWidth, badgeHeight, { rx: editorial ? 0 : 4, fill: dark ? p.secondary : p.accent });
+              content += rect(left, headTop, monoWidth, badgeHeight, { rx: editorial ? 0 : ctx.radius(4), fill: dark ? p.secondary : p.accent });
               content += mono.draw(left + monoInset.x, headTop + monoInset.y);
             }
             content += title.draw(left + indent, headTop + (headHeight - title.height) / 2);
@@ -11705,8 +11739,8 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
               top += 6;
               const barW = inset.width;
               const fillW = Math.max(4, barW * bound(item.ratio, 0, 100) / 100);
-              content += rect(left, top, barW, 8, { rx: 4, fill: dark ? p.secondary : p.paper, stroke: p.border, 'stroke-width': ctx.stroke });
-              content += rect(left, top, fillW, 8, { rx: 4, fill: dark ? p.paper : p.accent });
+              content += rect(left, top, barW, 8, { rx: ctx.radius(4), fill: dark ? p.secondary : p.paper, stroke: p.border, 'stroke-width': ctx.stroke });
+              content += rect(left, top, fillW, 8, { rx: ctx.radius(4), fill: dark ? p.paper : p.accent });
               top += ratioH;
             }
             top += headGap;
@@ -11929,8 +11963,8 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
         height: 8,
         draw(px, py) {
           const fillW = Math.max(4, inset.width * bound(item.progress, 0, 100) / 100);
-          return rect(px, py + 1, inset.width, 6, { rx: 3, fill: dark ? p.secondary : p.paper, stroke: dark ? p.paper : p.border, 'stroke-width': ctx.stroke }) +
-            rect(px, py + 1, fillW, 6, { rx: 3, fill: dark ? p.paper : p.accent });
+          return rect(px, py + 1, inset.width, 6, { rx: ctx.radius(3), fill: dark ? p.secondary : p.paper, stroke: dark ? p.paper : p.border, 'stroke-width': ctx.stroke }) +
+            rect(px, py + 1, fillW, 6, { rx: ctx.radius(3), fill: dark ? p.paper : p.accent });
         }
       } : { height: 0, draw: () => '' };
       return card(ctx, width, compose([
@@ -12145,7 +12179,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const fallbackY = Math.max(top, ...boxes.map(box => box.y + box.height)) + 6;
     const [x, y] = starts.find(available) || [margin, fallbackY];
     boxes.push(geometry(x, y, w, label.height));
-    return { markup: rect(x - 2, y, w + 4, label.height, { rx: 2, fill: ctx.palette.paper }) + label.draw(x, y), y: y + label.height };
+    return { markup: rect(x - 2, y, w + 4, label.height, { rx: ctx.radius(2), fill: ctx.palette.paper }) + label.draw(x, y), y: y + label.height };
   }
 
   function hierarchyEngine(ctx, y) {
@@ -12661,7 +12695,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
   function sceneNodeMarkup(ctx, node, path, markup, isFrame = false, inLayerGroup = false) {
     const { x, y, w, h } = node;
     const selection = sceneSelected(ctx, path) ? rect(x - 2, y - 2, w + 4, h + 4, {
-      rx: 7, fill: 'none', stroke: ctx.palette.accent, 'stroke-width': 2.7, 'stroke-dasharray': '7 3', 'pointer-events': 'none'
+      rx: ctx.radius(7), fill: 'none', stroke: ctx.palette.accent, 'stroke-width': 2.7, 'stroke-dasharray': '7 3', 'pointer-events': 'none'
     }) : '';
     const attrs = {
       'data-scene-node': ctx.editing ? node.id : undefined,
@@ -12856,7 +12890,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const { x, y, w, h } = node;
     const shapeName = graphic.kind === 'rect' ? 'rect' : 'ellipse';
     const attributes = shapeName === 'rect'
-      ? { x: round(x), y: round(y), width: round(w), height: round(h), rx: round(Math.min(graphic.radius, w / 2, h / 2)) }
+      ? { x: round(x), y: round(y), width: round(w), height: round(h), rx: round(Math.min(ctx.radius(graphic.radius), w / 2, h / 2)) }
       : { cx: round(x + w / 2), cy: round(y + h / 2), rx: round(w / 2), ry: round(h / 2) };
     const shape = tag(shapeName, { ...attributes, ...paint, 'stroke-dasharray': graphic.strokeDash || undefined });
     if (!ctx.editing || paint.fill !== 'none') return shape;
@@ -12872,7 +12906,12 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const origH = graphic.origH > 0 ? graphic.origH : h;
     const sx = round(w / origW);
     const sy = round(h / origH);
-    const safe = typeof Core.sanitizeSvgFragment === 'function' ? Core.sanitizeSvgFragment(graphic.markup || '') : '';
+    let safe = typeof Core.sanitizeSvgFragment === 'function' ? Core.sanitizeSvgFragment(graphic.markup || '') : '';
+    if (safe && ctx.cornerStyle === 'sharp') {
+      safe = safe.replace(/<rect\b[^>]*>/gi, rectTag =>
+        rectTag.replace(/\b(rx|ry)\s*=\s*(?:"[^"]*"|'[^']*')/gi, '$1="0"')
+      );
+    }
     const transform = Math.abs(sx - 1) < .001 && Math.abs(sy - 1) < .001
       ? 'translate(' + round(x) + ',' + round(y) + ')'
       : 'translate(' + round(x) + ',' + round(y) + ') scale(' + sx + ',' + sy + ')';
@@ -12994,7 +13033,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       'stroke-width': style === 'metric' ? 2.2 : 1.2
     });
     const rail = style === 'card' && w >= 12 && h > 14 ? rect(x + 2.7, y + 7, 2.5, h - 14, {
-      rx: 1.25, fill: colors.ink, opacity: .7
+      rx: Math.min(ctx.radius(1.25), 1.25), fill: colors.ink, opacity: .7
     }) : '';
     const watermark = mark === 'watermark' || mark === 'both'
       ? sceneWatermark(ctx, node, x + insetX, y + insetY, availableWidth, availableHeight, color, icon, number)
@@ -13158,7 +13197,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
         weight: 700, color: ink, align: 'center'
       });
       const top = bound(y - text.height / 2, 2, scene.height - text.height - 3);
-      if (text.height) labelInner = rect(left - 5, top - 1, width + 10, text.height + 3, { rx: 4, fill: '#ffffff' }) +
+      if (text.height) labelInner = rect(left - 5, top - 1, width + 10, text.height + 3, { rx: ctx.radius(4), fill: '#ffffff' }) +
         text.draw(left, top);
     }
     const label = labelInner ? tag('g', editAttrs, labelInner) : '';
@@ -15771,10 +15810,13 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     }).join('');
     const loadedFonts = typeof C.getCustomFonts === 'function' ? C.getCustomFonts() : [];
     const cornerOpts = Object.fromEntries(Object.entries(C.CORNER_STYLES || {
-      sharp: { label: '직각 (2px · 공공/보고서)' },
+      sharp: { label: '직각 (0px · r값 없음)' },
       balanced: { label: '기본 (8px · 균형)' },
       soft: { label: '둥글게 (14px · 부드러움)' }
     }).map(([k, v]) => [k, v.label]));
+    const defaultCorner = typeof C.defaultCornerStyleForPalette === 'function'
+      ? C.defaultCornerStyleForPalette(b.palette)
+      : (C.PALETTES?.[b.palette]?.defaultCornerStyle || 'balanced');
     const strokeOpts = Object.fromEntries(Object.entries(C.STROKE_SCALES || {
       thin: { label: '얇게 (0.85x)' },
       normal: { label: '보통 (1.0x)' },
@@ -15797,7 +15839,7 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         ${loadedFonts.length ? `<div class="custom-font-chips">${loadedFonts.map(f => `<span class="custom-font-chip">${esc(f.family)} (${esc(f.filename)})</span>`).join('')}</div>` : ''}
       </div>
       <div class="field-grid">
-        ${selectField('cornerStyle', '모서리 스타일', cornerOpts, 'balanced')}
+        ${selectField('cornerStyle', '모서리 스타일', cornerOpts, defaultCorner)}
         ${selectField('strokeScale', '선 굵기 토큰', strokeOpts, 'normal')}
       </div>
       <div class="field-grid">
@@ -16498,9 +16540,12 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     }
     if (activeModal === 'master-tokens') {
       if (!masterDraft) {
+        const fallbackCorner = typeof C.resolveBoardCornerStyle === 'function'
+          ? C.resolveBoardCornerStyle(b)
+          : (b.cornerStyle || C.PALETTES?.[b.palette]?.defaultCornerStyle || 'balanced');
         masterDraft = typeof C.extractMasterTokens === 'function'
           ? C.extractMasterTokens(project, b)
-          : { palette: b.palette, customPalette: b.customPalette || null, face: b.face, cornerStyle: b.cornerStyle || 'balanced', strokeScale: b.strokeScale || 'normal', mm: b.mm, dpi: b.dpi, svgProfile, cardPadding: b.cardPadding || 'balanced', cardLeading: b.cardLeading || 'tight' };
+          : { palette: b.palette, customPalette: b.customPalette || null, face: b.face, cornerStyle: fallbackCorner, strokeScale: b.strokeScale || 'normal', mm: b.mm, dpi: b.dpi, svgProfile, cardPadding: b.cardPadding || 'balanced', cardLeading: b.cardLeading || 'tight' };
       }
       const mPal = typeof C.resolveBoardPalette === 'function'
         ? C.resolveBoardPalette({ palette: masterDraft.palette, customPalette: masterDraft.customPalette })
@@ -18921,7 +18966,12 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         if (owner) delete owner[k];
       } else {
         set(b, path, value);
-        if (path === 'palette') delete b.customPalette;
+        if (path === 'palette') {
+          delete b.customPalette;
+          if (C.PALETTES?.[value]?.defaultCornerStyle) {
+            b.cornerStyle = C.PALETTES[value].defaultCornerStyle;
+          }
+        }
       }
     });
   }
@@ -19084,6 +19134,9 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         if (Object.hasOwn(C.PALETTES, el.value)) {
           masterDraft.palette = el.value;
           masterDraft.customPalette = null;
+          if (C.PALETTES[el.value]?.defaultCornerStyle) {
+            masterDraft.cornerStyle = C.PALETTES[el.value].defaultCornerStyle;
+          }
           renderModal();
         }
         return;
@@ -19431,7 +19484,7 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
           stageViewMode, tonerSim, svgProfile,
           zoom, userCustomZoom, activeModal, embedIROnExport, toastMessage,
           boardId: b.id, boardKind: b.kind, morphKey: currentMorphKey(b),
-          palette: b.palette, face: b.face, cornerStyle: b.cornerStyle || 'balanced', strokeScale: b.strokeScale || 'normal',
+          palette: b.palette, face: b.face, cornerStyle: typeof C.resolveBoardCornerStyle === 'function' ? C.resolveBoardCornerStyle(b) : (b.cornerStyle || 'balanced'), strokeScale: b.strokeScale || 'normal',
           customPalette: b.customPalette || null,
           masterTokens: project.masterTokens || null,
           responsiveReflow: b.responsiveReflow !== false,

@@ -6,7 +6,7 @@
   const normalizeHex = value => isHex(value) ? value.trim().toUpperCase() : null;
 
   const CORNER_STYLES = {
-    sharp: { id: 'sharp', label: '직각 (2px · 공공/보고서)', shortLabel: '직각 2px', radius: 2, badgeRadius: 2 },
+    sharp: { id: 'sharp', label: '직각 (0px · r값 없음)', shortLabel: '직각 0px', radius: 0, badgeRadius: 0 },
     balanced: { id: 'balanced', label: '기본 (8px · 균형)', shortLabel: '기본 8px', radius: 8, badgeRadius: 5 },
     soft: { id: 'soft', label: '둥글게 (14px · 부드러움)', shortLabel: '둥글게 14px', radius: 14, badgeRadius: 8 }
   };
@@ -61,11 +61,27 @@
     return merged;
   }
 
+  function defaultCornerStyleForPalette(palette) {
+    const preset = typeof palette === 'string' && Core.PALETTES && Object.hasOwn(Core.PALETTES, palette)
+      ? Core.PALETTES[palette]
+      : null;
+    return preset && Object.hasOwn(CORNER_STYLES, preset.defaultCornerStyle)
+      ? preset.defaultCornerStyle
+      : 'balanced';
+  }
+
+  function resolveBoardCornerStyle(board) {
+    if (board && Object.hasOwn(CORNER_STYLES, board.cornerStyle)) {
+      return board.cornerStyle;
+    }
+    return defaultCornerStyleForPalette(board?.palette);
+  }
+
   function resolveBoardCornerRadius(board, requestedRadius = 8) {
     const base = Number.isFinite(requestedRadius) ? requestedRadius : 8;
     if (base <= 0) return 0;
-    const style = board?.cornerStyle || 'balanced';
-    if (style === 'sharp') return Math.min(base, 2);
+    const style = resolveBoardCornerStyle(board);
+    if (style === 'sharp') return 0;
     if (style === 'soft') return base >= 6 ? Math.max(base, 14) : Math.max(base, 8);
     return base;
   }
@@ -86,7 +102,7 @@
       : (Object.hasOwn(Core.FACES || {}, b.face) ? b.face : 'reportPair');
     const cornerStyle = Object.hasOwn(CORNER_STYLES, saved.cornerStyle)
       ? saved.cornerStyle
-      : (Object.hasOwn(CORNER_STYLES, b.cornerStyle) ? b.cornerStyle : 'balanced');
+      : (Object.hasOwn(CORNER_STYLES, b.cornerStyle) ? b.cornerStyle : defaultCornerStyleForPalette(palette));
     const strokeScale = Object.hasOwn(STROKE_SCALES, saved.strokeScale)
       ? saved.strokeScale
       : (Object.hasOwn(STROKE_SCALES, b.strokeScale) ? b.strokeScale : 'normal');
@@ -122,13 +138,20 @@
     }
     const targetProject = options.mutate ? project : Core.clone(project);
     const current = extractMasterTokens(targetProject);
+    const nextPalette = Object.hasOwn(Core.PALETTES || {}, rawTokens?.palette) ? rawTokens.palette : current.palette;
+    const paletteChanged = nextPalette !== current.palette;
+    const nextCornerStyle = Object.hasOwn(CORNER_STYLES, rawTokens?.cornerStyle)
+      ? rawTokens.cornerStyle
+      : (paletteChanged && Core.PALETTES?.[nextPalette]?.defaultCornerStyle
+        ? defaultCornerStyleForPalette(nextPalette)
+        : current.cornerStyle);
     const tokens = {
-      palette: Object.hasOwn(Core.PALETTES || {}, rawTokens?.palette) ? rawTokens.palette : current.palette,
+      palette: nextPalette,
       customPalette: rawTokens && Object.hasOwn(rawTokens, 'customPalette')
         ? sanitizeCustomPalette(rawTokens.customPalette)
         : current.customPalette,
       face: Object.hasOwn(Core.FACES || {}, rawTokens?.face) ? rawTokens.face : current.face,
-      cornerStyle: Object.hasOwn(CORNER_STYLES, rawTokens?.cornerStyle) ? rawTokens.cornerStyle : current.cornerStyle,
+      cornerStyle: nextCornerStyle,
       strokeScale: Object.hasOwn(STROKE_SCALES, rawTokens?.strokeScale) ? rawTokens.strokeScale : current.strokeScale,
       mm: Number.isInteger(Number(rawTokens?.mm)) && Number(rawTokens.mm) >= 60 && Number(rawTokens.mm) <= 350
         ? Number(rawTokens.mm)
@@ -300,6 +323,8 @@
     PALETTE_EDIT_FIELDS,
     sanitizeCustomPalette,
     resolveBoardPalette,
+    defaultCornerStyleForPalette,
+    resolveBoardCornerStyle,
     resolveBoardCornerRadius,
     resolveBoardStrokeMultiplier,
     extractMasterTokens,

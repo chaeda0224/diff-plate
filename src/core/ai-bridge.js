@@ -47,7 +47,7 @@
       },
       face: board.face,
       ragMode: board.ragMode || 'off',
-      cornerStyle: board.cornerStyle || 'balanced',
+      cornerStyle: typeof Core.resolveBoardCornerStyle === 'function' ? Core.resolveBoardCornerStyle(board) : (board.cornerStyle || 'balanced'),
       strokeScale: board.strokeScale || 'normal'
     };
     if (isScene) {

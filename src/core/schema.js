@@ -29,7 +29,8 @@
       primary: '#1E56A8', secondary: '#142F45', accent: '#2B6CB0',
       tint: '#EDF3F7', headerTint: '#DCE8F0', paper: '#ffffff',
       ink: '#142F45', muted: '#4A607A', border: '#9CB6CF',
-      checkBg: '#fff8ea', checkBorder: '#b76a25', checkInk: '#7f4412'
+      checkBg: '#fff8ea', checkBorder: '#b76a25', checkInk: '#7f4412',
+      defaultCornerStyle: 'sharp'
     },
     navy: { label: '네이비', primary: '#264565', secondary: '#183956', accent: '#246b64', tint: '#e7f1fc', paper: '#ffffff', ink: '#172b3f', muted: '#435871', border: '#738da8', ...checkColors },
     forest: { label: '포리스트', primary: '#173f38', secondary: '#204d43', accent: '#327168', tint: '#e3f4ef', paper: '#ffffff', ink: '#203a32', muted: '#435e54', border: '#6b978a', ...checkColors },
@@ -1416,7 +1417,8 @@
     if (JSON.stringify(oldBoard.customPalette || null) !== JSON.stringify(newBoard.customPalette || null)) {
       changes.push('커스텀 팔레트 HEX 색상을 수정했습니다.');
     }
-    if ((oldBoard.cornerStyle ?? 'balanced') !== (newBoard.cornerStyle ?? 'balanced')) {
+    const defaultCornerOf = b => PALETTES[b?.palette]?.defaultCornerStyle || 'balanced';
+    if ((oldBoard.cornerStyle ?? defaultCornerOf(oldBoard)) !== (newBoard.cornerStyle ?? defaultCornerOf(newBoard))) {
       changes.push('모서리 스타일을 변경했습니다.');
     }
     if ((oldBoard.strokeScale ?? 'normal') !== (newBoard.strokeScale ?? 'normal')) {
@@ -1503,15 +1505,16 @@
     if (!baseBoard || !currentBoard) {
       return { summary, metaChanges, itemChanges, sceneChanges, stats: { added: 0, removed: 0, modified: 0, total: 0 } };
     }
+    const defaultCornerOf = b => PALETTES[b?.palette]?.defaultCornerStyle || 'balanced';
     for (const key of ['title', 'kicker', 'kind', 'palette', 'face', 'mm', 'dpi', 'scaleMode', 'ragMode', 'cornerStyle', 'strokeScale', 'cardPadding', 'cardLeading', 'showChecks']) {
       const prevVal = key === 'ragMode' ? (baseBoard[key] ?? 'off')
         : key === 'scaleMode' ? (baseBoard[key] ?? 'normal')
-        : key === 'cornerStyle' ? (baseBoard[key] ?? 'balanced')
+        : key === 'cornerStyle' ? (baseBoard[key] ?? defaultCornerOf(baseBoard))
         : key === 'strokeScale' ? (baseBoard[key] ?? 'normal')
         : baseBoard[key];
       const nextVal = key === 'ragMode' ? (currentBoard[key] ?? 'off')
         : key === 'scaleMode' ? (currentBoard[key] ?? 'normal')
-        : key === 'cornerStyle' ? (currentBoard[key] ?? 'balanced')
+        : key === 'cornerStyle' ? (currentBoard[key] ?? defaultCornerOf(currentBoard))
         : key === 'strokeScale' ? (currentBoard[key] ?? 'normal')
         : currentBoard[key];
       if (prevVal !== nextVal) metaChanges.push({ field: key, before: prevVal, after: nextVal });

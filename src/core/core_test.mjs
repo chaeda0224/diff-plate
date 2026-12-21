@@ -1206,7 +1206,8 @@ assert.match(p3Svg, /#0D7A5F/i, 'custom accent HEX must render in SVG');
 assert.match(p3Svg, /Paperlogy/, 'Paperlogy font stack must appear in SVG');
 assert.match(p3Svg, /Freesentation/, 'Freesentation body font stack must appear in SVG');
 assert.match(p3Svg, /<style>[^<]*\.dp-font-title\{font-family:[^<]*Paperlogy/, 'Paperlogy <style> rule must be emitted');
-assert.match(p3Svg, /\brx="2"/, 'sharp cornerStyle must emit rx="2"');
+assert.match(p3Svg, /\brx="0"/, 'sharp cornerStyle must emit rx="0"');
+assert.equal([...p3Svg.matchAll(/<rect\b[^>]*>/gi)].filter(m => /\b(?:rx|ry)="(?!0(?:\.0+)?")[^"]+"/i.test(m[0])).length, 0, 'sharp cornerStyle must emit 0 non-zero rx/ry on rect');
 assert.match(p3Svg, /data-field-path="process\.steps\.0\.title"/, 'data-field-path must be emitted for inline editing');
 
 const p3LiteSvg = C.serializeSVGForExport(p3Board, null, { svgProfile: 'hwpx-lite', embedIR: true });
@@ -1243,7 +1244,7 @@ for (const b of syncRes.project.boards) {
 const dash = C.evaluateWorkspacePreflight(syncRes.project, { svgProfile: 'hwpx-lite', screeningMode: 'strict' });
 assert.equal(dash.total, syncRes.project.boards.length);
 assert.equal(dash.red, 0, 'clean workspace must have 0 red boards');
-console.log('마스터 디자인 토큰 : Pattern C HEX·Paperlogy+Freesentation·직각(2px)·전체 보드 동기화 및 대시보드 통과');
+console.log('마스터 디자인 토큰 : Pattern C HEX·Paperlogy+Freesentation·직각(0px · r값 없음)·전체 보드 동기화 및 대시보드 통과');
 
 // 2) Pure-JS Zero-Dependency ZIP Bundle (STORE + IEEE CRC32 + UTF-8 Korean filenames + IR roundtrip inside ZIP)
 const zipDelivery = C.buildWorkspaceDeliveryZip(syncRes.project, {
@@ -1400,3 +1401,161 @@ assert.match(workingExportSvg, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg
 assert.equal(typeof C.optimizeSVGForExport, 'function');
 assert.equal(typeof C.analyzeTextBalance, 'function');
 console.log('핫픽스 검증 : 연도 쌍 비오탐 통과·실제 7자리+ 숫자/전화/이메일 차단·exportArtwork screeningMode 전달 통과');
+
+// =========================================================================
+// Item 172: True Zero-Radius (r=0) Sharp Corner Style & Pattern C Alignment
+// =========================================================================
+function findNonZeroRectRadii(svgMarkup) {
+  const stripped = String(svgMarkup || '').replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/gi, '');
+  const violations = [];
+  for (const m of stripped.matchAll(/<rect\b[^>]*>/gi)) {
+    const tagStr = m[0];
+    for (const attr of tagStr.matchAll(/\b(rx|ry)\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)) {
+      const raw = (attr[2] ?? attr[3] ?? '').trim();
+      const val = parseFloat(raw);
+      if (!Number.isFinite(val) || Math.abs(val) > 0) {
+        violations.push({ attr: attr[1], raw, tag: tagStr.slice(0, 120) });
+      }
+    }
+  }
+  return violations;
+}
+
+// 1) CORNER_STYLES.sharp token & UI label & balanced/soft retention
+assert.equal(C.CORNER_STYLES.sharp.radius, 0);
+assert.equal(C.CORNER_STYLES.sharp.badgeRadius, 0);
+assert.equal(C.CORNER_STYLES.sharp.label, '직각 (0px · r값 없음)');
+assert.equal(C.CORNER_STYLES.sharp.shortLabel, '직각 0px');
+assert.equal(C.CORNER_STYLES.balanced.radius, 8);
+assert.equal(C.CORNER_STYLES.soft.radius, 14);
+
+// 2) Pattern C default recommended cornerStyle = sharp (0px), while balanced/soft remain selectable
+assert.equal(C.PALETTES['pattern-c'].defaultCornerStyle, 'sharp');
+assert.equal(C.defaultCornerStyleForPalette('pattern-c'), 'sharp');
+assert.equal(C.defaultCornerStyleForPalette('cobalt'), 'balanced');
+assert.equal(C.resolveBoardCornerStyle({ palette: 'pattern-c' }), 'sharp');
+assert.equal(C.resolveBoardCornerRadius({ palette: 'pattern-c' }, 8), 0);
+assert.equal(C.resolveBoardCornerRadius({ palette: 'pattern-c', cornerStyle: 'sharp' }, 14), 0);
+assert.equal(C.resolveBoardCornerRadius({ palette: 'pattern-c', cornerStyle: 'balanced' }, 8), 8);
+assert.equal(C.resolveBoardCornerRadius({ palette: 'pattern-c', cornerStyle: 'soft' }, 8), 14);
+assert.equal(C.resolveBoardCornerRadius({ palette: 'cobalt', cornerStyle: 'sharp' }, 10), 0);
+
+// Master token apply with pattern-c defaults to sharp, explicit balanced/soft respected
+const patCMasterBase = C.clone(project);
+const patCDefaultSync = C.applyMasterTokensToProject(patCMasterBase, { palette: 'pattern-c' });
+assert.equal(patCDefaultSync.ok, true);
+assert.equal(patCDefaultSync.tokens.cornerStyle, 'sharp');
+assert.ok(patCDefaultSync.project.boards.every(b => b.cornerStyle === 'sharp'));
+
+const patCBalancedSync = C.applyMasterTokensToProject(patCMasterBase, { palette: 'pattern-c', cornerStyle: 'balanced' });
+assert.equal(patCBalancedSync.tokens.cornerStyle, 'balanced');
+const patCBalancedSvg = C.serializeSVGForExport(patCBalancedSync.project.boards[0], null, { svgProfile: 'hwpx-lite', embedIR: true });
+assert.match(patCBalancedSvg, /\brx="8"/, 'pattern-c with explicit balanced cornerStyle must retain rx="8"');
+assert.equal(C.extractIRFromSVG(patCBalancedSvg).board.cornerStyle, 'balanced', 'roundtrip must preserve explicit balanced on pattern-c');
+
+const patCSoftSync = C.applyMasterTokensToProject(patCMasterBase, { palette: 'pattern-c', cornerStyle: 'soft' });
+assert.equal(patCSoftSync.tokens.cornerStyle, 'soft');
+const patCSoftSvg = C.serializeSVGForExport(patCSoftSync.project.boards[0], null, { svgProfile: 'hwpx-lite', embedIR: true });
+assert.match(patCSoftSvg, /\brx="14"/, 'pattern-c with explicit soft cornerStyle must emit rx="14"');
+
+// 3) Exhaustive 0 non-zero rx/ry verification across ALL 11 structural engines + sub-modes + 36 catalog templates
+const allEngineKinds = Object.keys(C.BOARD_KINDS);
+assert.equal(allEngineKinds.length, 11);
+let auditedRectCount = 0;
+
+for (const kind of allEngineKinds) {
+  const tpl = C.DIAGRAM_TEMPLATES.find(t => t.board.kind === kind);
+  assert.ok(tpl, 'template must exist for engine: ' + kind);
+  const b = C.clone(tpl.board);
+  b.cornerStyle = 'sharp';
+  // Activate extra rect-emitting sub-features per engine
+  if (kind === 'process') {
+    b.process.branch = { enabled: true, afterIndex: 0, condition: '예외 조건', label: '보완 절차', detail: '재검토 수행' };
+  } else if (kind === 'compare') {
+    b.compare.layout = 'rows';
+    b.compare.arrowLabel = '전환 방향';
+  } else if (kind === 'bento') {
+    b.bento.skin = 'cards';
+    if (b.bento.groups[0]) {
+      b.bento.groups[0].mono = '01';
+      b.bento.groups[0].ratio = 72;
+    }
+  } else if (kind === 'kpi') {
+    if (b.kpi.kpis[0]) b.kpi.kpis[0].progress = 85;
+  } else if (kind === 'hierarchy') {
+    if (b.hierarchy.edges.length === 0 && b.hierarchy.nodes.length >= 2) {
+      b.hierarchy.edges.push({ id: 'e-sharp', from: b.hierarchy.nodes[0].id, to: b.hierarchy.nodes[1].id, label: '연계 흐름', fromPort: 's', toPort: 'n', dash: 'dash', arrow: 'end' });
+    } else if (b.hierarchy.edges[0]) {
+      b.hierarchy.edges[0].label = '연계 흐름';
+    }
+  } else if (kind === 'cycle') {
+    b.cycle.mode = 'concentric';
+  } else if (kind === 'timeline') {
+    b.timeline.mode = 'gantt';
+  } else if (kind === 'swimlane') {
+    b.swimlane.orientation = 'horizontal';
+  } else if (kind === 'layers') {
+    b.layers.mode = 'stack';
+    b.layers.sideLabel = '공통기반';
+  }
+  const exported = C.serializeSVGForExport(b, null, { svgProfile: 'hwpx-lite', embedIR: true });
+  const rectMatches = [...exported.matchAll(/<rect\b[^>]*>/gi)];
+  assert.ok(rectMatches.length > 1, kind + ' must render rect elements');
+  auditedRectCount += rectMatches.length;
+  const bad = findNonZeroRectRadii(exported);
+  assert.deepEqual(bad, [], kind + ' sharp SVG must have 0 non-zero rx/ry on rect, got: ' + JSON.stringify(bad));
+}
+
+// Verify all 36 catalog templates with cornerStyle='sharp'
+for (const tpl of C.DIAGRAM_TEMPLATES) {
+  const b = C.clone(tpl.board);
+  b.cornerStyle = 'sharp';
+  const exported = C.serializeSVGForExport(b, null, { svgProfile: 'hwpx-lite', embedIR: false });
+  const bad = findNonZeroRectRadii(exported);
+  assert.deepEqual(bad, [], 'catalog ' + tpl.id + ' sharp SVG must have 0 non-zero rx/ry on rect');
+}
+
+// 4) Scene boards (standard card+rail+frame+metric+band+outline + edge label + graphic rect radius>0 + rawSvg rect + baked + imported pilot SVG + master tokens)
+const sharpSceneBoard = C.createEmptyBoard('process', '직각 자유배치 검증');
+sharpSceneBoard.palette = 'pattern-c';
+sharpSceneBoard.cornerStyle = 'sharp';
+sharpSceneBoard.scene = {
+  width: 600,
+  height: 560,
+  enabled: true,
+  nodes: [
+    C.createSceneNode({ id: 'n-frame', x: 16, y: 16, w: 568, h: 520, title: '외곽 프레임', style: 'frame', tone: 'navy' }),
+    C.createSceneNode({ id: 'n-band', x: 30, y: 48, w: 540, h: 56, title: '상단 헤더 밴드', style: 'band', tone: 'navy' }),
+    C.createSceneNode({ id: 'n-card', x: 30, y: 120, w: 250, h: 120, title: '핵심 카드', body: '좌측 레일 포함 직각 검증', style: 'card', tone: 'blue' }),
+    C.createSceneNode({ id: 'n-metric', x: 320, y: 120, w: 250, h: 120, title: '98.5%', body: '목표 달성률', style: 'metric', tone: 'teal' }),
+    C.createSceneNode({ id: 'n-outline', x: 30, y: 260, w: 250, h: 90, title: '외곽선 카드', body: '직각 테두리 확인', style: 'outline', tone: 'ink' }),
+    C.createSceneNode({ id: 'n-grect', x: 320, y: 260, w: 250, h: 90, title: '', graphic: { ...C.createGraphic('rect'), fill: '#EDF3F7', stroke: '#1E56A8', strokeWidth: 2, radius: 12 } }),
+    C.createSceneNode({ id: 'n-raw', x: 30, y: 370, w: 250, h: 80, title: '', graphic: { ...C.createGraphic('rawSvg'), origW: 250, origH: 80, markup: '<rect x="0" y="0" width="250" height="80" rx="10" ry="6" fill="#DCE8F0" stroke="#1E56A8"/>' } })
+  ],
+  edges: [
+    { id: 'se1', from: 'n-card', to: 'n-metric', fromPort: 'e', toPort: 'w', style: 'solid', tone: 'navy', label: '연계 지표', via: [], labelAt: null }
+  ]
+};
+assert.ok(C.validBoard(sharpSceneBoard), 'sharpSceneBoard must validate');
+const sharpSceneSvg = C.serializeSVGForExport(sharpSceneBoard, null, { svgProfile: 'hwpx-lite', embedIR: true });
+assert.deepEqual(findNonZeroRectRadii(sharpSceneSvg), [], 'scene sharp SVG must have 0 non-zero rx/ry on rect');
+// Editing mode selection highlight also respects r=0
+const sharpSceneEditSvg = C.renderBoardSVG(sharpSceneBoard, { asString: true, editing: true, selectedPath: 'scene.nodes.2' });
+assert.deepEqual(findNonZeroRectRadii(sharpSceneEditSvg), [], 'scene sharp editing SVG must have 0 non-zero rx/ry on rect');
+
+// Imported pilot-layer-diagram.svg (originally rx="5|7|8|10") + master tokens sharp -> 0 non-zero rx/ry
+const pilotRaw = readFileSync(join(root, 'examples/pilot-layer-diagram.svg'), 'utf8');
+const pilotSharpBoard = C.importSvgToBoard(pilotRaw, 'pilot-layer-diagram.svg');
+assert.ok(pilotSharpBoard && pilotSharpBoard.scene);
+const pilotProj = C.validateProject({ version: 5, name: '파일럿 검증', activeBoardId: pilotSharpBoard.id, boards: [pilotSharpBoard] });
+const pilotSynced = C.applyMasterTokensToProject(pilotProj, { palette: 'pattern-c', cornerStyle: 'sharp' });
+const pilotSharpSvg = C.serializeSVGForExport(pilotSynced.project.boards[0], null, { svgProfile: 'hwpx-lite', embedIR: true });
+assert.deepEqual(findNonZeroRectRadii(pilotSharpSvg), [], 'imported scene board with sharp master token must have 0 non-zero rx/ry on rect');
+
+// Baked scene from balanced board switched to sharp -> 0 non-zero rx/ry
+const bakedSharp = C.bakeBoardToScene(C.clone(processBoard));
+bakedSharp.cornerStyle = 'sharp';
+const bakedSharpSvg = C.serializeSVGForExport(bakedSharp, null, { svgProfile: 'hwpx-lite', embedIR: false });
+assert.deepEqual(findNonZeroRectRadii(bakedSharpSvg), [], 'baked scene board with sharp cornerStyle must have 0 non-zero rx/ry on rect');
+
+console.log(`완전 직각(r=0) 전수 검증 : 11종 엔진·36종 카탈로그·scene(카드/레일/그래픽/rawSvg/임포트/Bake)·Pattern C 기본정렬 통과 (비-0 rx/ry 0건, 검사 rect ${auditedRectCount}+개)`);
