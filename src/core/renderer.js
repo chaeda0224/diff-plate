@@ -3127,6 +3127,26 @@
     return baked;
   }
 
+  function bakeBoardWithSnapshot(board) {
+    if (!board) return null;
+    const working = Core.normalizeBoard(board);
+    if (working.scene) delete working.scene;
+    if (Array.isArray(working.revisions)) {
+      working.revisions.forEach(rev => {
+        if (typeof rev.label === 'string' && rev.label.startsWith(Core.PRE_BAKE_LABEL)) {
+          rev.locked = false;
+        }
+      });
+    }
+    const snapshotRev = Core.createRevisionSnapshot(working, {
+      rev: working.revision || 1,
+      label: Core.PRE_BAKE_LABEL,
+      locked: true
+    });
+    const baked = bakeBoardToScene(working);
+    return { board: baked, snapshotRev };
+  }
+
   function attribute(element, name) {
     if (typeof element !== 'string') return element?.getAttribute?.(name);
     return element.match(new RegExp('\\s' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')'))?.slice(1).find(value => value !== undefined);
@@ -3284,7 +3304,7 @@
   Object.assign(Core, {
     createTextMeasure: textMeasure, clearTextMeasureCache,
     measureSceneLayout, auditSceneLayout, autoFixSceneLayoutIssue, resolveSceneTarget,
-    renderBoardSVG, bakeBoardToScene,
+    renderBoardSVG, bakeBoardToScene, bakeBoardWithSnapshot,
     analyzePrintMetrics, serializeSVGForExport, exportBoardPNG
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

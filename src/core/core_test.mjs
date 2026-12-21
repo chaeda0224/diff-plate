@@ -124,9 +124,10 @@ for (const file of ['build.mjs', 'README.md']) {
   if (file.endsWith('.mjs')) execFileSync(process.execPath, ['--check', join(root, file)]);
   assert.equal(C.hasPrivate(src), false, file + ' 개인정보 형식 후보');
 }
-for (const cleanFile of ['docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg', 'src/core/good-rag.js']) {
+for (const cleanFile of ['docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg', 'src/core/good-rag.js', 'src/ui/app.js', 'src/ui/styles.css']) {
   const txt = readFileSync(join(root, cleanFile), 'utf8');
   assert.equal(txt.includes('\u2014'), false, cleanFile + ' em-dash 금지');
+  assert.equal(txt.includes('/Us' + 'ers/'), false, cleanFile + ' 로컬 경로 금지');
 }
 assert.equal(C.hasPrivate('x' + String.fromCharCode(64) + 'example.test'), true);
 assert.equal(C.hasPrivate(Array(7).fill('8').join('-')), true);
@@ -789,3 +790,90 @@ assert.match(sceneRagSvg, /<tspan\b[^>]*letter-spacing="[^"]+em"/);
 const sceneRagExport = C.serializeSVGForExport(ragSceneBoard);
 assert.match(sceneRagExport, /<tspan\b[^>]*letter-spacing="[^"]+em"/);
 console.log('Good Rag 엔진: 원문 100% 보존·외톨이 해소·한영 결합·소형 글자 클램프·자동 스킵·SVG 렌더/검수 통과');
+
+// UX Feedback 8-Fixes Unit Verification
+// 1) Korean field path label mapper: zero raw English dot-notation / ASCII keys across all 11 engines + scene + fallback
+const pathExpectations = [
+  ['title', '그림 제목'],
+  ['eyebrow', '상단 머리말'],
+  ['kicker', '상단 머리말'],
+  ['subtitle', '부제'],
+  ['nodes.0.code', '노드 1 · 코드'],
+  ['nodes.0.title', '노드 1 · 제목'],
+  ['nodes.0.desc', '노드 1 · 설명'],
+  ['nodes.0.sub', '노드 1 · 설명'],
+  ['diagramNodes.0.sub', '도식 노드 1 · 보조문구'],
+  ['diagramNodes.0.label', '도식 노드 1 · 라벨'],
+  ['rows.0.cells.0', '표 1행 1열'],
+  ['hybrid.rows.2.cells.1', '표 3행 2열'],
+  ['columns.0', '표 열머리 1'],
+  ['hybrid.columns.1.label', '표 열머리 2'],
+  ['steps.0.title', '단계 1 · 제목'],
+  ['items.0.leftTitle', '항목 1 · 왼쪽 제목'],
+  ['items.0.rightDesc', '항목 1 · 오른쪽 설명'],
+  ['lanes.0.title', '레인 1 · 제목'],
+  ['lanes.0.cards.0.text', '레인 1 · 카드 1'],
+  ['layers.0.title', '계층 1 · 제목'],
+  ['scene.nodes.0.text', '요소 1 · 문구']
+];
+for (const [path, expected] of pathExpectations) {
+  const actual = C.formatFieldPathKorean(path);
+  assert.equal(actual, expected, `formatFieldPathKorean(${path}) expected ${expected}, got ${actual}`);
+  assert.doesNotMatch(actual, /[A-Za-z]/, `no ASCII in label for ${path}: ${actual}`);
+}
+// Every emitted data-path across all 11 engines and all 36 templates + 5 initial boards must format cleanly without English keys
+for (const { id, board } of fixtures) {
+  const svg = C.renderBoardSVG(board, { editing: true, asString: true });
+  for (const m of svg.matchAll(/data-path="([^"]+)"/g)) {
+    const lbl = C.formatFieldPathKorean(m[1], board);
+    assert.ok(lbl && lbl.length >= 2, `${id} empty label for ${m[1]}`);
+    assert.doesNotMatch(lbl, /[A-Za-z]+\.\d+|[A-Za-z]{2,}/, `${id} raw English key leaked for ${m[1]}: ${lbl}`);
+  }
+}
+const unknownFallback = C.formatFieldPathKorean('customEngine.2.weirdField');
+assert.doesNotMatch(unknownFallback, /[A-Za-z]/, 'unknown path fallback must not expose ASCII: ' + unknownFallback);
+
+// 2) Pre-Bake structural snapshot creation & restoration
+const bakeSource = C.clone(processBoard);
+bakeSource.title = 'Bake 복원 검증 도식';
+assert.equal(C.findPreBakeRevision(bakeSource), null);
+const bakeResult = C.bakeBoardWithSnapshot(bakeSource);
+assert.ok(bakeResult && bakeResult.board && bakeResult.snapshotRev);
+assert.equal(bakeResult.board.scene.enabled, true);
+assert.equal(bakeResult.snapshotRev.locked, true);
+assert.equal(bakeResult.snapshotRev.label, C.PRE_BAKE_LABEL);
+assert.ok(C.validBoard(bakeResult.board), 'baked board with pre-bake snapshot must be valid');
+const foundPreBake = C.findPreBakeRevision(bakeResult.board);
+assert.ok(foundPreBake && foundPreBake.id === bakeResult.snapshotRev.id);
+// Mutate scene, then restore structure original
+bakeResult.board.scene.nodes[0].x += 18;
+bakeResult.board.title = '자유 배치 수정본';
+const restoredPreBake = C.restorePreBakeStructure(bakeResult.board);
+assert.ok(restoredPreBake && restoredPreBake.board);
+assert.equal(restoredPreBake.board.scene, undefined, 'restored structure original must exit scene mode');
+assert.equal(restoredPreBake.board.title, 'Bake 복원 검증 도식');
+assert.equal(restoredPreBake.board.kind, 'process');
+assert.ok(C.validBoard(restoredPreBake.board), 'restored structural board must be valid');
+
+// 3) Catalog dynamic count consistency (36+3 and 36+3+1)
+const reportExamplesJson = JSON.parse(readFileSync(join(root, 'src/core/report-examples.json'), 'utf8'));
+assert.equal(C.DIAGRAM_TEMPLATES.length, 36);
+assert.equal(reportExamplesJson.length, 3);
+const sum39 = C.formatCatalogSummary({ generalCount: C.DIAGRAM_TEMPLATES.length, reportCount: reportExamplesJson.length, pilotCount: 0 });
+assert.equal(sum39.total, 39);
+assert.equal(sum39.short, '36+3');
+assert.equal(sum39.detail, '총 39종 (범용 36 + 보고서 예시 3)');
+const sum40 = C.formatCatalogSummary({ generalCount: C.DIAGRAM_TEMPLATES.length, reportCount: reportExamplesJson.length, pilotCount: 1 });
+assert.equal(sum40.total, 40);
+assert.equal(sum40.short, '36+3+1');
+assert.equal(sum40.detail, '총 40종 (범용 36 + 보고서 예시 3 + 레이어 예시 1)');
+
+// 4) Final export SVG has zero review dashed borders / selection handles / edit attributes
+for (const sampleBoard of [processBoard, bakeResult.board, pilotBoard]) {
+  for (const gray of [false, true]) {
+    const cleanExport = C.serializeSVGForExport(sampleBoard, null, { grayscale: gray });
+    assert.doesNotMatch(cleanExport, /diff-node-badge|data-scene-overlay|data-scene-handle|scene-audit-highlight|data-hit=/);
+    if (gray) assert.match(cleanExport, /id="dp-grayscale"/);
+  }
+}
+console.log('UX 피드백 8건 단위 검증: 한국어 필드 라벨 매퍼·Bake 원본 백업/복원·카탈로그 동적 수량·최종 출력 검수선 0건 통과');

@@ -1655,14 +1655,251 @@
     return LAYER_SVG_SPEC_PROMPT;
   }
 
+  const PRE_BAKE_LABEL = 'Bake 전 구조 원본';
+
+  function findPreBakeRevision(board) {
+    if (!board || !Array.isArray(board.revisions)) return null;
+    for (let i = board.revisions.length - 1; i >= 0; i--) {
+      const rev = board.revisions[i];
+      if (!rev || !rev.snapshot) continue;
+      const isStructural = !rev.snapshot.scene || rev.snapshot.scene.enabled === false;
+      if (isStructural && typeof rev.label === 'string' && rev.label.startsWith(PRE_BAKE_LABEL)) {
+        return rev;
+      }
+    }
+    return null;
+  }
+
+  function restorePreBakeStructure(board) {
+    const rev = findPreBakeRevision(board);
+    if (!rev) return null;
+    const restored = restoreRevision(board, rev.id);
+    if (!restored) return null;
+    if (restored.scene) delete restored.scene;
+    return { board: restored, revision: rev };
+  }
+
+  function formatCatalogSummary({ generalCount = 0, reportCount = 0, pilotCount = 0 } = {}) {
+    const g = Math.max(0, Number(generalCount) || 0);
+    const r = Math.max(0, Number(reportCount) || 0);
+    const p = Math.max(0, Number(pilotCount) || 0);
+    const extra = r + p;
+    const total = g + extra;
+    const short = p > 0 ? `${g}+${r}+${p}` : `${g}+${r}`;
+    const detail = p > 0
+      ? `총 ${total}종 (범용 ${g} + 보고서 예시 ${r} + 레이어 예시 ${p})`
+      : `총 ${total}종 (범용 ${g} + 보고서 예시 ${r})`;
+    const heading = `카탈로그 · 총 ${total}종 (${short})`;
+    return { generalCount: g, reportCount: r, pilotCount: p, extraCount: extra, total, short, detail, heading };
+  }
+
+  function formatFieldPathKorean(path, board) {
+    const raw = String(path || '').trim();
+    if (!raw) return '도식 항목';
+    const exactMap = {
+      title: '그림 제목',
+      kicker: '상단 머리말',
+      eyebrow: '상단 머리말',
+      subtitle: '부제',
+      brief: '개요 메모',
+      name: '프로젝트 이름',
+      'process.feedback.label': '환류 화살표 · 문구',
+      'feedback.label': '환류 화살표 · 문구',
+      'process.pillarsTitle': '원칙 영역 · 제목',
+      'process.branch.condition': '예외 분기 · 조건',
+      'process.branch.label': '예외 분기 · 제목',
+      'process.branch.detail': '예외 분기 · 설명',
+      'matrix.xAxis': '가로축 제목',
+      'matrix.yAxis': '세로축 제목',
+      'matrix.summaryTitle': '요약 · 제목',
+      'matrix.summary': '요약 · 내용',
+      'compare.leftHeader': '왼쪽 열머리',
+      'compare.rightHeader': '오른쪽 열머리',
+      'compare.arrowLabel': '전환 화살표 · 문구',
+      'cycle.centerTitle': '중앙 핵심 · 제목',
+      'cycle.centerSub': '중앙 핵심 · 설명',
+      'hybrid.diagramTitle': '도식 영역 · 제목',
+      'hybrid.tableTitle': '표 영역 · 제목',
+      'kpi.pillarsTitle': '추진 영역 · 제목',
+      'kpi.leftTitle': '왼쪽 영역 · 제목',
+      'kpi.rightTitle': '오른쪽 영역 · 제목',
+      'kpi.kpiTitle': '성과 지표 · 제목',
+      'timeline.periodLabel': '기간 머리말',
+      'layers.roof.label': '상단 지붕 · 제목',
+      'layers.roof.sub': '상단 지붕 · 부제',
+      'layers.sideLabel': '측면 공통 축'
+    };
+    if (own(exactMap, raw)) return exactMap[raw];
+
+    // Table cell / column / diagramNode shortcuts (with or without hybrid prefix)
+    let m = /^(?:hybrid\.)?rows\.(\d+)\.cells\.(\d+)$/.exec(raw);
+    if (m) return `표 ${Number(m[1]) + 1}행 ${Number(m[2]) + 1}열`;
+    m = /^(?:hybrid\.)?rows\.(\d+)\.(group|badge)$/.exec(raw);
+    if (m) return `표 ${Number(m[1]) + 1}행 · ${m[2] === 'group' ? '그룹' : '배지'}`;
+    m = /^(?:hybrid\.)?columns\.(\d+)(?:\.label)?$/.exec(raw);
+    if (m) return `표 열머리 ${Number(m[1]) + 1}`;
+    m = /^(?:hybrid\.)?columnGroups\.(\d+)(?:\.label)?$/.exec(raw);
+    if (m) return `표 상위 열머리 ${Number(m[1]) + 1}`;
+
+    // Scene paths
+    m = /^scene\.nodes\.(\d+)\.([A-Za-z]+)$/.exec(raw);
+    if (m) {
+      const idx = Number(m[1]);
+      const field = m[2];
+      const node = board?.scene?.nodes?.[idx];
+      const base = node?.graphic?.kind === 'text' ? `글상자 ${idx + 1}` : `요소 ${idx + 1}`;
+      const fieldMap = { title: node?.graphic?.kind === 'text' ? '문구' : '제목', body: '본문', text: '문구', number: '번호', label: '라벨' };
+      return `${base} · ${fieldMap[field] || '내용'}`;
+    }
+    m = /^scene\.edges\.(\d+)(?:\.([A-Za-z]+))?$/.exec(raw);
+    if (m) {
+      const idx = Number(m[1]);
+      return `연결선 ${idx + 1} · 문구`;
+    }
+
+    const parts = raw.split('.');
+    const engineRoots = new Set(['process', 'matrix', 'compare', 'cycle', 'hierarchy', 'hybrid', 'kpi', 'bento', 'timeline', 'swimlane', 'layers']);
+    let engine = '';
+    let start = 0;
+    if (parts.length >= 2 && engineRoots.has(parts[0]) && !/^\d+$/.test(parts[1])) {
+      engine = parts[0];
+      start = 1;
+    }
+
+    const collectionLabels = {
+      steps: engine === 'swimlane' ? '레인 단계' : '단계',
+      pillars: engine === 'process' ? '원칙' : engine === 'layers' ? '전략 기둥' : '추진 영역',
+      quadrants: '구획',
+      points: '좌표점',
+      pairs: '비교 항목',
+      multiCols: '대안',
+      nodes: engine === 'hierarchy' ? '위계 노드' : '노드',
+      diagramNodes: '도식 노드',
+      edges: '연결선',
+      columns: '표 열머리',
+      columnGroups: '표 상위 열머리',
+      rows: '표 행',
+      cells: '열',
+      leftSteps: '왼쪽 단계',
+      leftNotes: '확인 메모',
+      rightBlocks: '오른쪽 블록',
+      kpis: '성과 지표',
+      groups: '카드 묶음',
+      items: '항목',
+      tracks: '트랙',
+      events: '일정',
+      axisLabels: '시간축 구간',
+      stages: '단계 열',
+      lanes: '레인',
+      cards: '카드',
+      handoffs: '인계선',
+      tiers: '계층',
+      layers: '계층',
+      lines: '줄'
+    };
+
+    const fieldLabels = {
+      code: '코드',
+      title: '제목',
+      label: '라벨',
+      name: '이름',
+      text: '문구',
+      desc: '설명',
+      sub: '설명',
+      body: '본문',
+      items: '세부 항목',
+      lines: '내용',
+      metric: '수치',
+      value: '수치',
+      delta: '증감',
+      duration: '기간',
+      owner: '담당',
+      badge: '배지',
+      diffBadge: '변화 배지',
+      category: '분류',
+      leftTitle: '왼쪽 제목',
+      leftDesc: '왼쪽 설명',
+      rightTitle: '오른쪽 제목',
+      rightDesc: '오른쪽 설명',
+      header: '열머리',
+      mono: '표식',
+      period: '시기',
+      role: '역할',
+      raci: '역할표기',
+      group: '그룹',
+      number: '번호',
+      condition: '조건',
+      detail: '설명',
+      summary: '요약',
+      summaryTitle: '요약 제목',
+      xAxis: '가로축 제목',
+      yAxis: '세로축 제목',
+      leftHeader: '왼쪽 열머리',
+      rightHeader: '오른쪽 열머리',
+      arrowLabel: '전환 화살표 문구',
+      centerTitle: '중앙 핵심 제목',
+      centerSub: '중앙 핵심 설명',
+      periodLabel: '기간 머리말',
+      sideLabel: '측면 공통 축',
+      roof: '상단 지붕',
+      feedback: '환류 화살표',
+      branch: '예외 분기',
+      eyebrow: '상단 머리말',
+      kicker: '상단 머리말',
+      subtitle: '부제',
+      subject: '제목'
+    };
+
+    const segments = [];
+    let prevCollection = '';
+    for (let i = start; i < parts.length; i++) {
+      const token = parts[i];
+      const next = parts[i + 1];
+      if (/^\d+$/.test(token)) {
+        const num = Number(token) + 1;
+        if (segments.length) segments[segments.length - 1] += ' ' + num;
+        else segments.push('항목 ' + num);
+        continue;
+      }
+      if (next !== undefined && /^\d+$/.test(next)) {
+        const num = Number(next) + 1;
+        const colName = own(collectionLabels, token) ? collectionLabels[token] : '항목';
+        segments.push(`${colName} ${num}`);
+        prevCollection = token;
+        i++;
+        continue;
+      }
+      if (token === 'sub' && prevCollection === 'diagramNodes') {
+        segments.push('보조문구');
+      } else if (token === 'sub' && (prevCollection === 'tiers' || prevCollection === 'layers')) {
+        segments.push('부제');
+      } else if (token === 'label' && prevCollection === 'kpis') {
+        segments.push('지표명');
+      } else if (token === 'text' && (prevCollection === 'cards' || prevCollection === 'items' || prevCollection === 'leftNotes')) {
+        // Keep clean concise label like "레인 1 · 카드 1" or "카드 묶음 1 · 항목 1"
+        if (!segments.length) segments.push('문구');
+      } else if (own(fieldLabels, token)) {
+        segments.push(fieldLabels[token]);
+      } else if (own(collectionLabels, token)) {
+        segments.push(collectionLabels[token]);
+      } else if (!/[A-Za-z]/.test(token)) {
+        segments.push(token);
+      } else {
+        segments.push('세부 내용');
+      }
+    }
+    return segments.length ? segments.join(' · ') : '도식 항목';
+  }
+
   Object.assign(Core, {
     FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES: [],
-    LAYER_SVG_SPEC_PROMPT, getLayerSvgPromptTemplate,
+    PRE_BAKE_LABEL, LAYER_SVG_SPEC_PROMPT, getLayerSvgPromptTemplate,
     hasPrivate, classifyPrivate, screenProject, maskFinding, maskProjectFindings,
     buildExportFilename, clone, createEmptyBoard, withoutMail, validBoard, normalizeBoard,
     createScene, createSceneNode, createGraphic, isSceneFrame, validateScene,
     validateProject, isV4Drawing: raw => readV4(raw) !== null, importV4Drawing, exportBoardToV4,
     parseOutlineToBoard, diffBoards, buildRevisionMail, getVariantComparison, getValueAtPath, setValueAtPath,
-    createRevisionSnapshot, restoreRevision, computeBoardDiff
+    createRevisionSnapshot, restoreRevision, computeBoardDiff,
+    findPreBakeRevision, restorePreBakeStructure, formatCatalogSummary, formatFieldPathKorean
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

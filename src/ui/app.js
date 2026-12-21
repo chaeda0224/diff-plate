@@ -89,6 +89,13 @@
   const scenePorts = { auto: '자동', n: '위', e: '오른쪽', s: '아래', w: '왼쪽' };
   const sceneEdgeStyles = { solid: '굵은 화살표', dashed: '파선 화살표', both: '양방향 화살표', line: '화살표 없는 선' };
   const sceneGraphicKinds = { text: '글상자', rect: '사각형', ellipse: '타원', line: '독립 선' };
+  const sceneRoleLabels = {
+    card: '카드', header: '제목', body: '본문', badge: '배지', metric: '지표',
+    arrow: '화살표', connector: '연결', callout: '주석', bg: '배경',
+    text: '글', rect: '사각', ellipse: '원', line: '선', rawSvg: '도형',
+    plain: '글', band: '띠', outline: '윤곽', frame: '틀',
+    flow: '흐름', hierarchy: '위계', feedback: '환류'
+  };
   const sceneAlignments = { left: '왼쪽', center: '가운데', right: '오른쪽' };
   const graphicFontWeights = [400, 500, 600, 700, 800];
   const sceneTextLimits = { title: 500, body: 5000, number: 16, label: 160 };
@@ -111,6 +118,11 @@
     ...reportExamples.map(t => ({ ...t, category: '보고서 예시', kind: t.board.kind, tags: ['보고서', '조판'] })),
     ...(C.DIAGRAM_TEMPLATES || [])
   ];
+  const catalogSummary = C.formatCatalogSummary({
+    generalCount: (C.DIAGRAM_TEMPLATES || []).length,
+    reportCount: reportExamples.length,
+    pilotCount: pilotExamples.length
+  });
 
   function starterProject() {
     const starter = copy(C.INITIAL_PROJECT);
@@ -142,6 +154,8 @@
   let hiddenLayerIds = new Set();
   let lockedLayerIds = new Set();
   let zoom = 1;
+  let userCustomZoom = false;
+  let activeModal = null; // null | 'bake-confirm' | 'restore-confirm' | 'export-preview'
   let grayscale = false;
   let a4Preview = false;
   let gridSnap = false;
@@ -152,6 +166,11 @@
   let catalogFilter = '전체';
   let catalogQuery = '';
   let copyQuery = '';
+  let copyReplaceFind = '';
+  let copyReplaceWith = '';
+  let copyLiveSession = null;
+  let copyLiveRaf = 0;
+  let fitZoomRaf = 0;
   let layerQuery = '';
   let iconSearch = '';
   let iconTag = '전체';
@@ -263,7 +282,16 @@
 
   function sceneName(item, collection) {
     if (collection === 'nodes') {
-      return item.title?.trim().split(/\r?\n/, 1)[0].trim() || sceneGraphicKinds[item.graphic?.kind] || item.id;
+      const firstLine = item.title?.trim().split(/\r?\n/, 1)[0].trim();
+      if (firstLine) return firstLine;
+      if (item.graphic) {
+        const gLabel = sceneGraphicKinds[item.graphic.kind] || (item.graphic.kind === 'rawSvg' ? '벡터 도형' : '도형');
+        if (Number.isFinite(item.w) && Number.isFinite(item.h)) {
+          return `${gLabel} (${Math.round(item.w)}×${Math.round(item.h)})`;
+        }
+        return gLabel;
+      }
+      return sceneStyles[item.style] || item.id;
     }
     const sc = activeScene();
     const label = id => {
@@ -273,6 +301,20 @@
       return node ? sceneName(node, 'nodes') : id;
     };
     return (item.label ? item.label + ' · ' : '') + label(item.from) + ' → ' + label(item.to);
+  }
+
+  function sceneRoleShort(raw) {
+    return sceneRoleLabels[raw] || (raw && !/[A-Za-z]/.test(raw) ? raw : '요소');
+  }
+
+  function sceneNodeTooltip(item, fullName) {
+    const role = sceneRoleShort(item.role || item.graphic?.kind || item.style);
+    const bodyPreview = (item.body || '').trim().replace(/\s+/g, ' ').slice(0, 60);
+    const fullText = (item.title || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    const parts = [fullName + ' [' + role + ']'];
+    if (fullText && fullText !== fullName) parts.push(fullText);
+    if (bodyPreview) parts.push(bodyPreview);
+    return parts.join(' · ');
   }
 
   function groupNodeEntries(sc, groupId) {
@@ -383,6 +425,7 @@
     drawerOpen = true;
     remember(before);
     render();
+    scheduleFitZoom(true);
     const st = res.stats || {};
     status(hasLayerSpec
       ? '레이어 SVG를 새 보드로 열었습니다 (레이어 ' + (st.layers || 0) + ' · 그룹 ' + (st.groups || 0) + ' · 연결선 ' + (st.edges || 0) + ').'
@@ -440,19 +483,24 @@
       b.scene.nodes.forEach((n, idx) => {
         if (n.graphic && n.graphic.kind !== 'text') return;
         if (n.title !== undefined) {
-          list.push({ path: 'scene.nodes.' + idx + '.title', label: n.graphic ? '글상자 ' + (idx + 1) : '노드 ' + (idx + 1) + ' 제목', text: n.title || '' });
+          const p = 'scene.nodes.' + idx + '.title';
+          list.push({ path: p, label: C.formatFieldPathKorean(p, b), text: n.title || '', isLines: false });
         }
         if (!n.graphic && n.body !== undefined) {
-          list.push({ path: 'scene.nodes.' + idx + '.body', label: '노드 ' + (idx + 1) + ' 본문', text: n.body || '' });
+          const p = 'scene.nodes.' + idx + '.body';
+          list.push({ path: p, label: C.formatFieldPathKorean(p, b), text: n.body || '', isLines: false });
         }
       });
       b.scene.edges.forEach((e, idx) => {
-        if (e.label) list.push({ path: 'scene.edges.' + idx + '.label', label: '연결선 ' + (idx + 1), text: e.label });
+        if (e.label) {
+          const p = 'scene.edges.' + idx + '.label';
+          list.push({ path: p, label: C.formatFieldPathKorean(p, b), text: e.label, isLines: false });
+        }
       });
       return list;
     }
-    list.push({ path: 'title', label: '그림 제목', text: b.title || '' });
-    if (b.kicker) list.push({ path: 'kicker', label: '머리말', text: b.kicker });
+    list.push({ path: 'title', label: C.formatFieldPathKorean('title', b), text: b.title || '', isLines: false });
+    if (b.kicker) list.push({ path: 'kicker', label: C.formatFieldPathKorean('kicker', b), text: b.kicker, isLines: false });
     const svg = C.renderBoardSVG(b, { asString: true, editing: true, showChecks: b.showChecks });
     const seen = new Set(['title', 'kicker']);
     for (const m of svg.matchAll(/data-path="([^"]+)"/g)) {
@@ -461,7 +509,12 @@
       seen.add(path);
       const val = get(b, path);
       if (typeof val === 'string' || Array.isArray(val)) {
-        list.push({ path, label: path.replace(/^[a-z]+\./, ''), text: Array.isArray(val) ? val.join('\n') : val });
+        list.push({
+          path,
+          label: C.formatFieldPathKorean(path, b),
+          text: Array.isArray(val) ? val.join('\n') : val,
+          isLines: Array.isArray(val)
+        });
       }
     }
     return list;
@@ -708,10 +761,13 @@
         const isSel = selected === path || selectedNodes.has(path);
         const isLocked = isNodeLocked(sc, n);
         const isHid = isNodeHidden(sc, n);
-        return `<li><div class="row-nowrap">
-          <button type="button" style="flex:1;" data-action="scene-select" data-path="${path}" aria-pressed="${isSel}">
-            <span class="ellipsis">${esc(sceneName(n, 'nodes'))}</span>
-            <span class="muted">${n.graphic ? esc(n.graphic.kind) : esc(n.style)}</span>
+        const name = sceneName(n, 'nodes');
+        const role = sceneRoleShort(n.role || n.graphic?.kind || n.style);
+        const tip = sceneNodeTooltip(n, name);
+        return `<li><div class="lt-row lt-flat-row${isHid ? ' is-hidden' : ''}">
+          <button type="button" class="lt-main" data-action="scene-select" data-path="${path}" aria-pressed="${isSel}" title="${esc(tip)}">
+            <span class="lt-name">${esc(name)}</span>
+            <span class="lt-role">${esc(role)}</span>
           </button>
           <button type="button" class="lt-icon-btn" data-action="node-vis" data-node-id="${esc(n.id)}" aria-pressed="${isHid}" title="${isHid ? '보이기' : '숨김'}">${isHid ? treeIcons.eyeOff : treeIcons.eyeOn}</button>
           <button type="button" class="lt-icon-btn" data-action="layer-lock" data-node-id="${esc(n.id)}" aria-pressed="${isLocked}" title="${isLocked ? '잠금 해제' : '잠금'}">${isLocked ? treeIcons.lockOn : treeIcons.lockOff}</button>
@@ -719,8 +775,13 @@
       }).join('');
       const edgeRows = sc.edges.map((e, idx) => {
         const path = 'scene.edges.' + idx;
-        return `<li><button type="button" data-action="scene-select" data-path="${path}" aria-pressed="${selected === path}">
-          <span class="ellipsis">${esc(sceneName(e, 'edges'))}</span></button></li>`;
+        const name = sceneName(e, 'edges');
+        return `<li><div class="lt-row lt-flat-row">
+          <button type="button" class="lt-main" data-action="scene-select" data-path="${path}" aria-pressed="${selected === path}" title="${esc(name)}">
+            <span class="lt-name">${esc(name)}</span>
+            <span class="lt-role">${esc(sceneRoleShort(e.kind || 'flow'))}</span>
+          </button>
+        </div></li>`;
       }).join('');
       return `<h3>요소 (${sc.nodes.length})</h3>
         <ul class="layer-list">${nodeRows || '<li class="muted">요소 없음</li>'}</ul>
@@ -777,10 +838,13 @@
             const isSel = selected === path || (editingGroupId === gid && selectedNodes.has(path));
             const nHid = Boolean(n.hidden || hiddenLayerIds.has(n.id));
             const nLock = Boolean(n.locked || lockedLayerIds.has(n.id));
+            const name = sceneName(n, 'nodes');
+            const role = sceneRoleShort(n.role || n.graphic?.kind || n.style);
+            const tip = sceneNodeTooltip(n, name);
             return `<div class="lt-row lt-item-row${nHid ? ' is-hidden' : ''}">
-              <button type="button" class="lt-main" data-action="scene-select" data-path="${path}" aria-pressed="${isSel}">
-                <span class="ellipsis">${esc(sceneName(n, 'nodes'))}</span>
-                <span class="lt-role">${esc(n.role || n.graphic?.kind || n.style)}</span>
+              <button type="button" class="lt-main" data-action="scene-select" data-path="${path}" aria-pressed="${isSel}" title="${esc(tip)}">
+                <span class="lt-name">${esc(name)}</span>
+                <span class="lt-role">${esc(role)}</span>
               </button>
               <button type="button" class="lt-icon-btn" data-action="node-vis" data-node-id="${esc(n.id)}" aria-pressed="${nHid}" title="${nHid ? '보이기' : '숨김'}">${nHid ? treeIcons.eyeOff : treeIcons.eyeOn}</button>
               <button type="button" class="lt-icon-btn" data-action="layer-lock" data-node-id="${esc(n.id)}" aria-pressed="${nLock}" title="${nLock ? '잠금 해제' : '잠금'}">${nLock ? treeIcons.lockOn : treeIcons.lockOff}</button>
@@ -789,8 +853,8 @@
           childrenHtml += `<div class="lt-group">
             <div class="lt-row lt-group-head${gHidden ? ' is-hidden' : ''}">
               <button type="button" class="lt-caret" data-action="toggle-group-fold" data-group-id="${esc(gid)}" title="펼치기/접기">${gFolded ? '▸' : '▾'}</button>
-              <button type="button" class="lt-main" data-action="group-select" data-group-id="${esc(gid)}" aria-pressed="${gSelected}">
-                <span class="ellipsis">${esc(gLabel)}</span>
+              <button type="button" class="lt-main" data-action="group-select" data-group-id="${esc(gid)}" aria-pressed="${gSelected}" title="${esc(gLabel + ' (그룹 · ' + members.length + '개 요소)')}">
+                <span class="lt-name">${esc(gLabel)}</span>
                 <span class="lt-role">${members.length}</span>
               </button>
               <button type="button" class="lt-icon-btn" data-action="group-vis" data-group-id="${esc(gid)}" aria-pressed="${gHidden}" title="${gHidden ? '그룹 보이기' : '그룹 숨김'}">${gHidden ? treeIcons.eyeOff : treeIcons.eyeOn}</button>
@@ -804,10 +868,13 @@
           const isSel = selected === path || selectedNodes.has(path);
           const nHid = Boolean(n.hidden || hiddenLayerIds.has(n.id));
           const nLock = Boolean(n.locked || lockedLayerIds.has(n.id));
+          const name = sceneName(n, 'nodes');
+          const role = sceneRoleShort(n.role || n.graphic?.kind || n.style);
+          const tip = sceneNodeTooltip(n, name);
           childrenHtml += `<div class="lt-row lt-item-row ungrouped${nHid ? ' is-hidden' : ''}">
-            <button type="button" class="lt-main" data-action="scene-select" data-path="${path}" aria-pressed="${isSel}">
-              <span class="ellipsis">${esc(sceneName(n, 'nodes'))}</span>
-              <span class="lt-role">${esc(n.role || n.graphic?.kind || n.style)}</span>
+            <button type="button" class="lt-main" data-action="scene-select" data-path="${path}" aria-pressed="${isSel}" title="${esc(tip)}">
+              <span class="lt-name">${esc(name)}</span>
+              <span class="lt-role">${esc(role)}</span>
             </button>
             <button type="button" class="lt-icon-btn" data-action="node-vis" data-node-id="${esc(n.id)}" aria-pressed="${nHid}" title="${nHid ? '보이기' : '숨김'}">${nHid ? treeIcons.eyeOff : treeIcons.eyeOn}</button>
             <button type="button" class="lt-icon-btn" data-action="layer-lock" data-node-id="${esc(n.id)}" aria-pressed="${nLock}" title="${nLock ? '잠금 해제' : '잠금'}">${nLock ? treeIcons.lockOn : treeIcons.lockOff}</button>
@@ -815,10 +882,11 @@
         }
         for (const { e, path } of lEdges) {
           if (!matchQuery(sceneName(e, 'edges')) && !matchQuery(e.id) && !matchQuery(layer.name)) continue;
+          const name = sceneName(e, 'edges');
           childrenHtml += `<div class="lt-row lt-item-row ungrouped">
-            <button type="button" class="lt-main" data-action="scene-select" data-path="${path}" aria-pressed="${selected === path}">
-              <span class="ellipsis">${esc(sceneName(e, 'edges'))}</span>
-              <span class="lt-role">${esc(e.kind || 'flow')}</span>
+            <button type="button" class="lt-main" data-action="scene-select" data-path="${path}" aria-pressed="${selected === path}" title="${esc(name)}">
+              <span class="lt-name">${esc(name)}</span>
+              <span class="lt-role">${esc(sceneRoleShort(e.kind || 'flow'))}</span>
             </button>
           </div>`;
         }
@@ -830,8 +898,8 @@
       return `<div class="lt-folder" data-layer-folder="${esc(layer.id)}">
         <div class="lt-row lt-layer-head${isHidden ? ' is-hidden' : ''}">
           <button type="button" class="lt-caret" data-action="toggle-layer-fold" data-layer-id="${esc(layer.id)}" title="펼치기/접기">${collapsed ? '▸' : '▾'}</button>
-          <button type="button" class="lt-main" data-action="toggle-layer-fold" data-layer-id="${esc(layer.id)}">
-            <span class="ellipsis">${esc(layer.name)}</span>
+          <button type="button" class="lt-main" data-action="toggle-layer-fold" data-layer-id="${esc(layer.id)}" title="${esc(layer.name + ' (' + totalCount + '개 항목)')}">
+            <span class="lt-name">${esc(layer.name)}</span>
             <span class="lt-role">${totalCount}</span>
           </button>
           <button type="button" class="lt-icon-btn" data-action="layer-move-up" data-layer-id="${esc(layer.id)}"${lIdx === 0 ? ' disabled' : ''} title="레이어 위로">↑</button>
@@ -853,12 +921,18 @@
     if (free) {
       const sc = b.scene;
       const q = layerQuery.trim().toLowerCase();
+      const preBakeRev = C.findPreBakeRevision(b);
+      const noPreBakeTip = 'SVG 임포트 또는 기본 조판 보드에는 Bake 전 구조 원본이 없습니다. 구조 보기로 전환해 구조 편집을 열 수 있습니다.';
       return `<div class="wb-panel-head"><h2>레이어·정밀 조판</h2><button type="button" data-action="close-drawer">닫기</button></div>
         <div class="section">
           ${inputField('title', '보드 제목')}
           <div class="row grow" style="margin-top:8px;">
-            <button type="button" data-action="scene-to-template">구조 보기로 전환</button>
+            ${preBakeRev
+              ? `<button type="button" class="primary" data-action="restore-pre-bake" title="Bake 직전 구조 편집 상태로 복원합니다.">구조 원본 복원</button>`
+              : `<button type="button" disabled title="${esc(noPreBakeTip)}">구조 원본 복원</button>`}
+            <button type="button" data-action="scene-to-template">구조 보기</button>
           </div>
+          ${preBakeRev ? '' : `<p class="muted" style="margin-top:5px;font-size:11px;word-break:keep-all;">SVG 임포트·조판 예시 보드는 Bake 전 구조 원본이 없어 구조 보기로 전환해 편집할 수 있습니다.</p>`}
         </div>
         <div class="section">
           <div class="row grow">
@@ -899,19 +973,32 @@
     const items = extractBoardCopyItems(b);
     const q = copyQuery.trim().toLowerCase();
     const filtered = items.filter(it => !q || it.text.toLowerCase().includes(q) || it.label.toLowerCase().includes(q));
-    const currentItem = items.find(it => it.path === selected) || filtered[0] || null;
-    const rows = filtered.map(it => `<li><button type="button" data-action="copy-pick" data-path="${esc(it.path)}" aria-pressed="${currentItem?.path === it.path}">
-      <span class="ellipsis">${esc(it.text.trim() || '빈 문구')}</span>
-      <span class="muted">${esc(it.label)}</span>
-    </button></li>`).join('');
+    const rows = filtered.map(it => {
+      const isSel = selected === it.path;
+      const multiline = it.isLines || it.text.includes('\n') || it.text.length > 36;
+      const lineCount = Math.min(5, Math.max(2, (it.text.match(/\n/g) || []).length + 1));
+      const control = multiline
+        ? `<textarea rows="${lineCount}" data-copy-live-path="${esc(it.path)}" data-copy-lines="${it.isLines ? '1' : '0'}" aria-label="${esc(it.label)}">${esc(it.text)}</textarea>`
+        : `<input type="text" value="${esc(it.text)}" data-copy-live-path="${esc(it.path)}" data-copy-lines="0" aria-label="${esc(it.label)}">`;
+      return `<li class="copy-card${isSel ? ' selected' : ''}" data-copy-card="${esc(it.path)}">
+        <div class="copy-card-head">
+          <span class="copy-card-label" title="${esc(it.label)}">${esc(it.label)}</span>
+        </div>
+        ${control}
+      </li>`;
+    }).join('');
     return `<div class="wb-panel-head"><h2>문구 찾기·수정</h2><button type="button" data-action="close-drawer">닫기</button></div>
       <div class="section">
-        <label>문구 검색<input id="copy-search-input" type="search" value="${esc(copyQuery)}" placeholder="수정할 단어 입력"></label>
-        ${currentItem ? `<label>선택한 문구 (${esc(currentItem.label)})
-          <textarea id="copy-edit-area" rows="4" data-copy-path="${esc(currentItem.path)}">${esc(currentItem.text)}</textarea></label>
+        <p class="copy-live-hint">문구를 입력하면 캔버스에 즉시 반영됩니다.</p>
+        <label style="margin-top:0;">문구 검색<input id="copy-search-input" type="search" value="${esc(copyQuery)}" placeholder="수정할 단어 또는 위치 검색"></label>
+        <details class="copy-replace-box"${copyReplaceFind || copyReplaceWith ? ' open' : ''}>
+          <summary>단어 일괄 치환</summary>
+          <label>찾을 단어<input id="copy-replace-find" value="${esc(copyReplaceFind)}" placeholder="예: 운영팀"></label>
+          <label>바꿀 단어<input id="copy-replace-with" value="${esc(copyReplaceWith)}" placeholder="예: 추진단"></label>
           <div class="row grow" style="margin-top:6px;">
-            <button type="button" class="primary" data-action="copy-apply">문구 적용 (⌘Enter)</button>
-          </div>` : '<p class="muted">편집할 문구가 없습니다.</p>'}
+            <button type="button" class="primary" data-action="copy-replace-all">일괄 치환</button>
+          </div>
+        </details>
       </div>
       <div class="section">
         <h3>문구 목록 (${filtered.length})</h3>
@@ -921,6 +1008,7 @@
 
   function renderCatalogDrawer() {
     const categories = ['전체', '보고서 예시', ...(C.CATALOG_CATEGORIES || []).map(c => c.label)];
+    const catCount = cat => cat === '전체' ? allTemplates.length : allTemplates.filter(t => t.category === cat).length;
     const q = catalogQuery.trim().toLowerCase();
     const list = allTemplates.filter(t => {
       if (catalogFilter !== '전체' && t.category !== catalogFilter) return false;
@@ -940,17 +1028,21 @@
           <strong>${esc(t.name)}</strong>
           <p>${esc(t.category)} · ${esc(t.desc)}</p>
           <div class="row">
-            <button type="button" data-action="tpl-new" data-tpl-id="${esc(t.id)}" class="primary">새 보드</button>
-            <button type="button" data-action="tpl-replace" data-tpl-id="${esc(t.id)}">현재 적용</button>
+            <button type="button" data-action="tpl-new" data-tpl-id="${esc(t.id)}" class="primary" title="현재 보드는 그대로 두고 선택한 도식으로 새 보드를 추가한 뒤 문구 편집으로 이동합니다.">새 보드</button>
+            <button type="button" data-action="tpl-replace" data-tpl-id="${esc(t.id)}" title="현재 선택된 보드의 구조만 선택한 도식으로 교체합니다.">현재 적용</button>
           </div>
         </div>
       </article>`;
     }).join('');
-    return `<div class="wb-panel-head"><h2>36종 도식 카탈로그</h2><button type="button" data-action="close-drawer">닫기</button></div>
+    return `<div class="wb-panel-head"><h2>${esc(catalogSummary.heading)}</h2><button type="button" data-action="close-drawer">닫기</button></div>
       <div class="section">
         <input id="catalog-search-input" type="search" value="${esc(catalogQuery)}" placeholder="유형, 키워드 검색 (예: 간트, 스윔레인)">
-        <div class="cat-tabs">${categories.map(cat => `<button type="button" data-action="cat-filter" data-cat="${esc(cat)}" aria-pressed="${catalogFilter === cat}">${esc(cat)}</button>`).join('')}</div>
-        <p class="muted">표시 중: ${list.length}종 (범용 36종 + 보고서 조판 예시 3종)</p>
+        <div class="cat-tabs">${categories.map(cat => `<button type="button" data-action="cat-filter" data-cat="${esc(cat)}" aria-pressed="${catalogFilter === cat}">${esc(cat)} (${catCount(cat)})</button>`).join('')}</div>
+        <p class="muted">표시 중: ${list.length}종 · ${esc(catalogSummary.detail)}</p>
+        <div class="catalog-guide">
+          <div><strong>새 보드</strong>: 현재 보드는 그대로 두고 선택한 도식으로 새 보드를 추가한 뒤 문구 편집으로 이동</div>
+          <div><strong>현재 적용</strong>: 현재 선택된 보드의 구조만 선택한 도식으로 교체</div>
+        </div>
         <div class="catalog-grid">${cards || '<p class="muted">일치하는 템플릿이 없습니다.</p>'}</div>
       </div>`;
   }
@@ -1119,15 +1211,19 @@
         <td class="${issues.length ? 'preflight-issue' : 'preflight-pass'}">${issues.length ? esc(issues[0]) : '통과'}</td>
       </tr>`;
     }).join('');
-    const findingsHtml = screening.findings.map((f, idx) => `<div class="finding-card${f.severity === 'error' ? ' err' : ''}">
+    const findingsHtml = screening.findings.map((f, idx) => {
+      const targetBoard = f.boardId ? project.boards.find(item => item.id === f.boardId) : null;
+      const fieldLabel = C.formatFieldPathKorean(f.field, targetBoard);
+      return `<div class="finding-card${f.severity === 'error' ? ' err' : ''}">
       <div class="row-nowrap" style="justify-content:space-between;">
         <strong>${esc(f.kind)} · ${f.severity === 'error' ? '차단' : '경고'}</strong>
         <button type="button" data-action="mask-one" data-finding-idx="${idx}">마스킹</button>
       </div>
-      <div class="muted">${esc(f.boardTitle || '프로젝트')} · ${esc(f.field)}</div>
+      <div class="muted">${esc(f.boardTitle || '프로젝트')} · ${esc(fieldLabel)}</div>
       <div class="snippet">${esc(f.snippet)}</div>
       ${f.boardId ? `<button type="button" data-action="jump-finding" data-board-id="${esc(f.boardId)}" data-field="${esc(f.field)}" style="margin-top:3px;">위치 이동</button>` : ''}
-    </div>`).join('');
+    </div>`;
+    }).join('');
     return `<div class="wb-panel-head"><h2>프리플라이트 검수</h2><button type="button" data-action="close-drawer">닫기</button></div>
       <div class="section">
         <h3>현재 보드 인쇄 진단</h3>
@@ -1294,7 +1390,7 @@
     } else if (!free && selected && get(b, selected) !== undefined) {
       const val = get(b, selected);
       body += `<div class="section"><h3>선택 항목</h3>
-        <p class="muted">${esc(selected)}</p>
+        <p class="muted">${esc(C.formatFieldPathKorean(selected, b))}</p>
         ${typeof val === 'string' ? inputField(selected, '문구') : Array.isArray(val) ? inputField(selected, '항목', 'lines') : ''}
       </div>`;
     }
@@ -1385,6 +1481,10 @@
         <button type="button" data-action="diff-view" data-view="slider" aria-pressed="${diffView === 'slider'}">분할 슬라이더</button>
         <button type="button" data-action="diff-view" data-view="variant" aria-pressed="${diffView === 'variant'}">레이아웃 2안</button>
       </div>
+    </div>
+    <div class="diff-notice" role="note">
+      <span class="diff-notice-text">주황 점선 강조 표시는 화면 검수 전용이며 내보내기 SVG/PNG 파일에는 포함되지 않습니다.</span>
+      <button type="button" data-action="open-export-preview">최종 출력 미리보기</button>
     </div>`;
 
     const svgOpts = { asString: true, editing: false, showChecks: b.showChecks, grayscale: false };
@@ -1659,8 +1759,125 @@
         gBar.hidden = true;
       }
     }
+    const rBar = $('scene-restore-bar');
+    if (rBar) {
+      if (free && mode !== 'review') {
+        const preBakeRev = C.findPreBakeRevision(b);
+        const noPreBakeTip = 'SVG 임포트 또는 기본 조판 보드에는 Bake 전 구조 원본이 없습니다. 구조 보기로 전환해 구조 편집을 열 수 있습니다.';
+        rBar.hidden = false;
+        rBar.innerHTML = preBakeRev
+          ? `<span class="scene-restore-msg">자유 배치(Bake) 편집 중 · 변환 직전 구조 원본이 버전 이력에 백업되어 있습니다.</span>
+             <button type="button" class="primary" data-action="restore-pre-bake">구조 원본 복원</button>`
+          : `<span class="scene-restore-msg">자유 배치 모드 (${b.sourceMeta?.format === 'svg' ? 'SVG 임포트 보드' : '조판 예시 보드'}) · Bake 전 구조 원본 없음</span>
+             <span class="row-nowrap">
+               <button type="button" disabled title="${esc(noPreBakeTip)}">구조 원본 복원</button>
+               <button type="button" data-action="scene-to-template">구조 보기로 전환</button>
+             </span>`;
+      } else {
+        rBar.hidden = true;
+      }
+    }
     const mmSel = $('mm-select');
     if (mmSel) mmSel.value = [75, 90, 120, 160, 170].includes(b.mm) ? String(b.mm) : 'custom';
+  }
+
+  function renderModal() {
+    const rootEl = $('wb-modal-root');
+    if (!rootEl) return;
+    if (!activeModal) {
+      rootEl.innerHTML = '';
+      rootEl.hidden = true;
+      return;
+    }
+    rootEl.hidden = false;
+    const b = board();
+    if (activeModal === 'bake-confirm') {
+      rootEl.innerHTML = `<div class="wb-modal-backdrop" data-modal-backdrop="1">
+        <div class="wb-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title-bake">
+          <div class="wb-modal-head">
+            <h2 id="modal-title-bake">정밀 조판(자유 배치)으로 변환</h2>
+            <button type="button" data-action="close-modal" aria-label="닫기">닫기</button>
+          </div>
+          <div class="wb-modal-body">
+            <p>정밀 조판(자유 배치)으로 변환하면 현재 도식 요소를 개별 이동·크기 조절할 수 있습니다. 변환 직전의 구조 편집 상태는 버전 이력에 자동 백업되어 언제든 복원할 수 있습니다.</p>
+            <p class="muted">복원은 정밀 조판 상단 배너 또는 좌측 레이어 드로어의 「구조 원본 복원」 버튼으로 언제든 실행할 수 있습니다.</p>
+          </div>
+          <div class="wb-modal-foot">
+            <button type="button" data-action="close-modal">취소</button>
+            <button type="button" class="primary" data-action="confirm-bake">자유 배치로 변환(Bake)</button>
+          </div>
+        </div>
+      </div>`;
+      return;
+    }
+    if (activeModal === 'restore-confirm') {
+      const rev = C.findPreBakeRevision(b);
+      rootEl.innerHTML = `<div class="wb-modal-backdrop" data-modal-backdrop="1">
+        <div class="wb-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title-restore">
+          <div class="wb-modal-head">
+            <h2 id="modal-title-restore">구조 원본으로 복원</h2>
+            <button type="button" data-action="close-modal" aria-label="닫기">닫기</button>
+          </div>
+          <div class="wb-modal-body">
+            <p>Bake 직전에 자동 백업된 구조 편집 원본(${esc(rev?.label || 'Bake 전 구조 원본')})으로 되돌리고 구조 편집 모드로 복귀합니다.</p>
+            <p class="muted">복원 후에도 실행 취소(⌘Z)로 직전 자유 배치 상태를 되돌릴 수 있습니다.</p>
+          </div>
+          <div class="wb-modal-foot">
+            <button type="button" data-action="close-modal">취소</button>
+            <button type="button" class="primary" data-action="confirm-restore-pre-bake">구조 원본 복원</button>
+          </div>
+        </div>
+      </div>`;
+      return;
+    }
+    if (activeModal === 'export-preview') {
+      let exportedSvg = '';
+      let errorMsg = '';
+      let metrics = null;
+      try {
+        const scr = C.screenProject({ boards: [b] }, { mode: screeningMode });
+        if (!scr.ok) throw new Error('개인정보 차단 항목이 있어 출력할 수 없습니다. 프리플라이트 검수에서 확인해 주세요.');
+        const svgEl = C.renderBoardSVG(b, { editing: false, showChecks: b.showChecks, grayscale });
+        metrics = C.analyzePrintMetrics(b, svgEl);
+        exportedSvg = C.serializeSVGForExport(b, svgEl, { grayscale });
+      } catch (err) {
+        errorMsg = err?.message || '최종 출력 미리보기를 생성할 수 없습니다.';
+      }
+      const sizeKb = exportedSvg ? (new Blob([exportedSvg]).size / 1024).toFixed(1) : '0.0';
+      const hasFontEmbed = exportedSvg.includes('font-face');
+      const inlineSvg = exportedSvg ? exportedSvg.replace(/^<\?xml[^>]*>\s*/, '') : '';
+      rootEl.innerHTML = `<div class="wb-modal-backdrop" data-modal-backdrop="1">
+        <div class="wb-modal wb-modal-wide" role="dialog" aria-modal="true" aria-labelledby="modal-title-export-preview">
+          <div class="wb-modal-head">
+            <h2 id="modal-title-export-preview">최종 출력 미리보기</h2>
+            <button type="button" data-action="close-modal" aria-label="닫기">닫기</button>
+          </div>
+          <div class="wb-modal-body">
+            ${errorMsg
+              ? `<p class="preflight-issue">${esc(errorMsg)}</p>`
+              : `<div class="export-preview-meta">
+                  <span class="export-meta-pill"><strong>삽입 크기</strong>${metrics.widthMm.toFixed(0)} × ${metrics.heightMm.toFixed(1)} mm</span>
+                  <span class="export-meta-pill"><strong>PNG 해상도</strong>${metrics.pxW} × ${metrics.pxH} px (${b.dpi} ppi)</span>
+                  <span class="export-meta-pill"><strong>SVG 예상 용량</strong>${sizeKb} KB</span>
+                  <span class="export-meta-pill"><strong>폰트 임베딩</strong>${hasFontEmbed ? '포함 (Freesentation)' : '시스템 서체'}</span>
+                  <span class="export-meta-pill"><strong>출력 색상</strong>${grayscale ? '흑백 (dp-grayscale)' : '컬러'}</span>
+                </div>
+                <p class="muted" style="margin-bottom:8px;">실제 내보내기 SVG 그대로 표시됩니다. 검수용 주황 점선·선택 핸들·안내선은 포함되지 않습니다.</p>
+                <div class="export-preview-stage">
+                  <div class="export-preview-paper" id="export-preview-paper">${inlineSvg}</div>
+                </div>`}
+          </div>
+          <div class="wb-modal-foot">
+            ${errorMsg ? '' : `
+              <button type="button" class="primary" data-action="export-svg">SVG 다운로드</button>
+              <button type="button" class="primary" data-action="export-png">PNG 다운로드</button>
+              <button type="button" data-action="copy-png">클립보드 PNG 복사</button>
+            `}
+            <button type="button" data-action="close-modal">닫기</button>
+          </div>
+        </div>
+      </div>`;
+    }
   }
 
   function updateHeader() {
@@ -1710,6 +1927,7 @@
     const iEl = $('wb-inspector');
     if (iEl) iEl.innerHTML = renderInspector();
     renderCanvas();
+    renderModal();
   }
 
   function buildShell() {
@@ -1744,6 +1962,8 @@
           <div class="wb-export-wrap">
             <button type="button" class="primary" data-action="toggle-export">내보내기 ▾</button>
             <div id="export-popover" class="wb-popover" hidden>
+              <button type="button" data-action="open-export-preview"><span>최종 출력 미리보기</span><span class="muted">실제 출력</span></button>
+              <hr>
               <button type="button" data-action="export-svg"><span>SVG 출력</span><span class="muted">벡터</span></button>
               <button type="button" data-action="export-png"><span>PNG 출력</span><span class="muted">고해상도</span></button>
               <button type="button" data-action="copy-png"><span>클립보드 PNG 복사</span><span class="muted">HWPX</span></button>
@@ -1773,7 +1993,7 @@
           <button type="button" data-action="rail" data-drawer="workspace" title="워크스페이스 (파일·폴더)">${railIcons.workspace}</button>
           <button type="button" data-action="rail" data-drawer="structure" title="구조·레이어">${railIcons.structure}</button>
           <button type="button" data-action="rail" data-drawer="copy" title="문구 찾기·수정">${railIcons.copy}</button>
-          <button type="button" data-action="rail" data-drawer="catalog" title="36종 도식 카탈로그">${railIcons.catalog}</button>
+          <button type="button" data-action="rail" data-drawer="catalog" title="${esc('도식 카탈로그 · ' + catalogSummary.detail)}">${railIcons.catalog}</button>
           <button type="button" data-action="rail" data-drawer="versions" title="버전 타임라인">${railIcons.versions}</button>
           <button type="button" data-action="rail" data-drawer="preflight" title="프리플라이트 검수">${railIcons.preflight}<span id="preflight-dot" class="wb-rail-dot" hidden></span></button>
           <span class="wb-rail-spacer"></span>
@@ -1797,11 +2017,12 @@
             <span class="spacer"></span>
             <button type="button" id="undo-btn" data-action="undo" title="실행 취소">취소</button>
             <button type="button" id="redo-btn" data-action="redo" title="다시 실행">재실행</button>
-            <button type="button" data-action="zoom-out">−</button>
-            <span id="zoom-label" class="num">100%</span>
-            <button type="button" data-action="zoom-in">＋</button>
-            <button type="button" data-action="zoom-fit">맞춤</button>
+            <button type="button" data-action="zoom-out" title="축소">−</button>
+            <button type="button" id="zoom-label" class="num" data-action="zoom-100" title="100% 실제 배율로 보기">100%</button>
+            <button type="button" data-action="zoom-in" title="확대">＋</button>
+            <button type="button" data-action="zoom-fit" title="화면에 도식 전체 맞추기">맞춤</button>
           </div>
+          <div id="scene-restore-bar" class="scene-restore-bar" hidden></div>
           <div id="group-edit-bar" class="group-edit-bar" hidden></div>
           <div class="stage-ruler-grid">
             <div class="ruler-corner">mm</div>
@@ -1819,12 +2040,76 @@
         <aside id="wb-inspector" class="wb-inspector" aria-label="속성 인스펙터"></aside>
       </div>
     </div>
+    <div id="wb-modal-root" hidden></div>
     <div id="print-sheet"></div>
     <div id="drop-overlay" class="drop-overlay" hidden><div>JSON(v4, v5) 또는 SVG 파일을 놓아 열기</div></div>`;
   }
 
-  function setZoom(nextZoom, clientX, clientY) {
+  function computeFitZoom() {
+    const area = $('canvas-area');
+    if (!area) return 1;
+    const style = getComputedStyle(area);
+    const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+    const padY = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+    const cw = Math.max(120, area.clientWidth - padX);
+    const ch = Math.max(120, area.clientHeight - padY);
+    const b = board();
+    let vw = 600;
+    let vh = 480;
+    try {
+      const svg = $('canvas-grid')?.querySelector('svg');
+      const vb = svg?.getAttribute('viewBox');
+      if (vb) {
+        const parts = vb.trim().split(/[\s,]+/).map(Number);
+        if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+          vw = parts[2];
+          vh = parts[3];
+        }
+      } else {
+        const m = C.analyzePrintMetrics(b);
+        vw = m.widthMm || 160;
+        vh = m.heightMm || 120;
+      }
+    } catch (_) {}
+    if (a4Preview) {
+      const baseW = Math.min(cw, 794);
+      const baseH = baseW * (297 / 210);
+      const fit = Math.min((cw - 12) / cw, (ch - 16) / Math.max(1, baseH));
+      return clamp(Math.floor(fit * 100) / 100, 0.25, 1);
+    }
+    const maxW = (cw - 8) / cw;
+    const renderedHAt1 = cw * (vh / vw);
+    const maxH = (ch - 14) / Math.max(1, renderedHAt1);
+    const fit = Math.min(1, maxW, maxH);
+    return clamp(Math.floor(fit * 100) / 100, 0.25, 1);
+  }
+
+  function applyFitZoom() {
     finishEdit(true);
+    userCustomZoom = false;
+    zoom = computeFitZoom();
+    renderCanvas();
+    const area = $('canvas-area');
+    if (area) {
+      area.scrollLeft = 0;
+      area.scrollTop = 0;
+    }
+  }
+
+  function scheduleFitZoom(force = false) {
+    if (!force && userCustomZoom) return;
+    if (force) userCustomZoom = false;
+    if (fitZoomRaf) cancelAnimationFrame(fitZoomRaf);
+    fitZoomRaf = requestAnimationFrame(() => {
+      fitZoomRaf = 0;
+      if (!unlocked || mode === 'review') return;
+      applyFitZoom();
+    });
+  }
+
+  function setZoom(nextZoom, clientX, clientY, manual = true) {
+    finishEdit(true);
+    if (manual) userCustomZoom = true;
     const area = $('canvas-area');
     const prev = zoom;
     const clamped = Number(clamp(Number(nextZoom) || 1, 0.25, 4).toFixed(3));
@@ -1940,6 +2225,7 @@
       protectBanner = false;
       persist();
       render();
+      scheduleFitZoom(true);
       status(msgs.length ? msgs[0] : opened + '개 파일을 열었습니다.');
     } else if (msgs.length) {
       status(msgs[0], true);
@@ -2031,6 +2317,7 @@
     const idx = boardIndex();
     const scr = C.screenProject({ boards: [b] }, { mode: screeningMode });
     if (!scr.ok) {
+      activeModal = null;
       activeDrawer = 'preflight';
       drawerOpen = true;
       render();
@@ -2210,9 +2497,94 @@
     return map[name];
   }
 
+  function commitCopyLiveSession() {
+    if (!copyLiveSession) return;
+    const before = copyLiveSession.before;
+    copyLiveSession = null;
+    remember(before);
+  }
+
+  function applyLiveCopyValue(path, rawValue, isLines) {
+    const b = board();
+    const picked = sceneItem(path);
+    if (picked) {
+      picked.item[picked.key] = rawValue;
+    } else {
+      const cur = get(b, path);
+      set(b, path, (isLines || Array.isArray(cur)) ? rawValue.split('\n') : rawValue);
+    }
+    if (path === 'title') {
+      const titleEl = $('wb-doc-title');
+      if (titleEl) titleEl.textContent = b.title || '제목 없음';
+    }
+    if (!copyLiveRaf) {
+      copyLiveRaf = requestAnimationFrame(() => {
+        copyLiveRaf = 0;
+        renderCanvas();
+      });
+    }
+  }
+
   function handleAction(action, el, event) {
+    commitCopyLiveSession();
     const b = board();
     if (action !== 'toggle-export' && exportMenuOpen) { exportMenuOpen = false; updateHeader(); }
+
+    if (action === 'close-modal') {
+      activeModal = null;
+      renderModal();
+      return;
+    }
+    if (action === 'open-export-preview') {
+      finishEdit(true);
+      exportMenuOpen = false;
+      updateHeader();
+      activeModal = 'export-preview';
+      renderModal();
+      return;
+    }
+    if (action === 'confirm-bake') {
+      activeModal = null;
+      change(() => {
+        const res = C.bakeBoardWithSnapshot(b);
+        if (res?.board) project.boards[boardIndex()] = res.board;
+        mode = 'layout';
+        activeDrawer = 'structure';
+        drawerOpen = true;
+        clearSceneSelection();
+      });
+      scheduleFitZoom(true);
+      status('자유 배치(Bake)로 변환했습니다. 변환 전 구조 원본이 버전 이력에 자동 백업되었습니다.');
+      return;
+    }
+    if (action === 'restore-pre-bake') {
+      if (!C.findPreBakeRevision(b)) {
+        status('복원할 Bake 전 구조 원본이 없습니다. 구조 보기로 전환해 편집할 수 있습니다.', true);
+        return;
+      }
+      activeModal = 'restore-confirm';
+      renderModal();
+      return;
+    }
+    if (action === 'confirm-restore-pre-bake') {
+      activeModal = null;
+      const res = C.restorePreBakeStructure(b);
+      if (!res?.board) {
+        renderModal();
+        status('Bake 전 구조 원본을 찾을 수 없습니다.', true);
+        return;
+      }
+      change(() => {
+        project.boards[boardIndex()] = res.board;
+        mode = 'structure';
+        activeDrawer = 'structure';
+        drawerOpen = true;
+        clearSceneSelection();
+      });
+      scheduleFitZoom(true);
+      status('Bake 전 구조 원본으로 복원했습니다.');
+      return;
+    }
 
     if (action === 'set-mode') {
       finishEdit(true);
@@ -2220,12 +2592,10 @@
       if (nextMode === 'layout' && !sceneMode(b)) {
         if (b.scene) {
           change(() => { b.scene.enabled = true; });
-        } else {
-          change(() => {
-            const baked = C.bakeBoardToScene(b);
-            project.boards[boardIndex()] = baked;
-          });
-          status('현재 도식을 자유 배치(Bake)로 변환했습니다.');
+        } else if (b.sourceMeta?.format !== 'svg') {
+          activeModal = 'bake-confirm';
+          renderModal();
+          return;
         }
       } else if (nextMode === 'structure' && sceneMode(b)) {
         change(() => { b.scene.enabled = false; });
@@ -2236,6 +2606,7 @@
       else if (mode === 'structure' || mode === 'layout') { activeDrawer = 'structure'; drawerOpen = true; }
       clearSceneSelection();
       render();
+      if (mode !== 'review' && !userCustomZoom) scheduleFitZoom(false);
       return;
     }
 
@@ -2264,12 +2635,13 @@
     if (action === 'print') { exportCurrent('print'); return; }
     if (action === 'batch-svg') { batchExport('svg'); return; }
     if (action === 'batch-png') { batchExport('png'); return; }
-    if (action === 'toggle-a4') { a4Preview = !a4Preview; renderCanvas(); return; }
+    if (action === 'toggle-a4') { a4Preview = !a4Preview; if (!userCustomZoom) applyFitZoom(); else renderCanvas(); return; }
     if (action === 'undo') { restoreHistory(undo, redo); return; }
     if (action === 'redo') { restoreHistory(redo, undo); return; }
     if (action === 'zoom-in') { setZoom(zoom + 0.12); return; }
     if (action === 'zoom-out') { setZoom(zoom - 0.12); return; }
-    if (action === 'zoom-fit') { setZoom(1); return; }
+    if (action === 'zoom-100') { setZoom(1); return; }
+    if (action === 'zoom-fit') { applyFitZoom(); return; }
 
     if (action === 'switch') {
       finishEdit(true);
@@ -2279,6 +2651,7 @@
       mode = sceneMode(board()) ? 'layout' : 'structure';
       persist();
       render();
+      scheduleFitZoom(true);
       return;
     }
     if (action === 'svg-paste-import') {
@@ -2320,6 +2693,7 @@
         project.activeBoardId = nb.id;
         mode = 'structure';
       });
+      scheduleFitZoom(true);
       return;
     }
     if (action === 'duplicate') {
@@ -2330,6 +2704,7 @@
         project.boards.push(nb);
         project.activeBoardId = nb.id;
       });
+      scheduleFitZoom(true);
       return;
     }
     if (action === 'delete') {
@@ -2340,6 +2715,7 @@
         selected = null;
         selectedNodes.clear();
       });
+      scheduleFitZoom(true);
       return;
     }
     if (action === 'reset') {
@@ -2349,6 +2725,7 @@
         selectedNodes.clear();
         mode = sceneMode(board()) ? 'copy' : 'structure';
       });
+      scheduleFitZoom(true);
       status('초기 예시 프로젝트로 되돌렸습니다.');
       return;
     }
@@ -2378,6 +2755,7 @@
         }
         mode = 'structure';
       });
+      scheduleFitZoom(true);
       status('빠른 초안을 생성했습니다.');
       return;
     }
@@ -2391,19 +2769,14 @@
         project.boards[boardIndex()] = res.board;
         selected = null;
       });
+      scheduleFitZoom(true);
       status(kinds[targetKind] + ' 유형으로 전환했습니다 (매핑 ' + res.mappedFields.length + '개' + (res.droppedFields.length ? ', 제외 ' + res.droppedFields.length + '개' : '') + ').');
       return;
     }
 
     if (action === 'bake-scene') {
-      change(() => {
-        const baked = C.bakeBoardToScene(b);
-        project.boards[boardIndex()] = baked;
-        mode = 'layout';
-        selected = null;
-        selectedNodes.clear();
-      });
-      status('현재 도식을 자유 배치 요소로 변환했습니다. 캔버스에서 직접 편집할 수 있습니다.');
+      activeModal = 'bake-confirm';
+      renderModal();
       return;
     }
 
@@ -2701,26 +3074,32 @@
 
     if (action === 'icon-tag') { iconTag = el.dataset.tag; $('wb-inspector').innerHTML = renderInspector(); return; }
 
-    if (action === 'copy-pick') {
-      selected = el.dataset.path;
-      render();
-      $('copy-edit-area')?.focus();
-      return;
-    }
-
-    if (action === 'copy-apply') {
-      const ta = $('copy-edit-area');
-      if (!ta) return;
-      const path = ta.dataset.copyPath;
+    if (action === 'copy-replace-all') {
+      const findText = $('copy-replace-find')?.value ?? copyReplaceFind;
+      const replaceText = $('copy-replace-with')?.value ?? copyReplaceWith;
+      copyReplaceFind = findText;
+      copyReplaceWith = replaceText;
+      if (!findText) {
+        status('찾을 단어를 입력해 주세요.', true);
+        return;
+      }
+      const items = extractBoardCopyItems(b);
+      let count = 0;
       change(() => {
-        const picked = sceneItem(path);
-        if (picked) picked.item[picked.key] = ta.value;
-        else {
-          const cur = get(b, path);
-          set(b, path, Array.isArray(cur) ? ta.value.split('\n') : ta.value);
+        for (const it of items) {
+          if (!it.text.includes(findText)) continue;
+          const nextText = it.text.split(findText).join(replaceText);
+          const picked = sceneItem(it.path);
+          if (picked) {
+            picked.item[picked.key] = nextText;
+          } else {
+            const cur = get(b, it.path);
+            set(b, it.path, Array.isArray(cur) ? nextText.split('\n') : nextText);
+          }
+          count++;
         }
       });
-      status('문구를 적용했습니다.');
+      status(count ? `문구 ${count}곳에서 ‘${findText}’을(를) 일괄 치환했습니다.` : `‘${findText}’와 일치하는 문구가 없습니다.`, !count);
       return;
     }
 
@@ -2738,16 +3117,22 @@
           nb.id = uid('b');
           project.boards.push(nb);
           project.activeBoardId = nb.id;
+          mode = 'copy';
+          activeDrawer = 'copy';
+          drawerOpen = true;
         } else {
           nb.id = b.id;
           project.boards[boardIndex()] = nb;
+          const hasLayerSpec = Boolean(nb.scene?.layers?.length || nb.scene?.nodes?.some(n => n.groupId));
+          mode = hasLayerSpec ? 'layout' : (sceneMode(nb) ? 'copy' : 'structure');
+          if (hasLayerSpec) { activeDrawer = 'structure'; drawerOpen = true; }
         }
-        const hasLayerSpec = Boolean(nb.scene?.layers?.length || nb.scene?.nodes?.some(n => n.groupId));
-        mode = hasLayerSpec ? 'layout' : (sceneMode(nb) ? 'copy' : 'structure');
-        if (hasLayerSpec) { activeDrawer = 'structure'; drawerOpen = true; }
         clearSceneSelection();
       });
-      status(tpl.name + ' 템플릿을 적용했습니다.');
+      scheduleFitZoom(true);
+      status(action === 'tpl-new'
+        ? tpl.name + ' 새 보드를 추가하고 문구 편집으로 이동했습니다.'
+        : tpl.name + ' 구조를 현재 보드에 적용했습니다.');
       return;
     }
 
@@ -3297,11 +3682,17 @@
         project = valid;
         mode = sceneMode(board()) ? 'copy' : 'structure';
         render();
+        scheduleFitZoom(true);
       }
     });
     Storage?.listRecents().then(list => { recentFiles = list; });
 
     mount.addEventListener('click', e => {
+      if (e.target?.dataset?.modalBackdrop === '1') {
+        activeModal = null;
+        renderModal();
+        return;
+      }
       const btn = e.target.closest('[data-action]');
       if (btn) { handleAction(btn.dataset.action, btn, e); return; }
       if (exportMenuOpen && !e.target.closest('.wb-export-wrap')) { exportMenuOpen = false; updateHeader(); }
@@ -3313,7 +3704,11 @@
           activeDrawer = 'copy';
           drawerOpen = true;
           render();
-          $('copy-edit-area')?.focus();
+          const field = mount.querySelector(`[data-copy-live-path="${CSS.escape(selected)}"]`);
+          if (field) {
+            field.focus();
+            field.scrollIntoView({ block: 'nearest' });
+          }
         } else {
           render();
         }
@@ -3381,8 +3776,40 @@
       if (el.dataset.path) handleFieldChange(el);
     });
 
+    mount.addEventListener('focusin', e => {
+      const el = e.target;
+      if (el?.dataset?.copyLivePath) {
+        const path = el.dataset.copyLivePath;
+        if (!copyLiveSession || copyLiveSession.path !== path) {
+          commitCopyLiveSession();
+          copyLiveSession = { path, before: snapshot() };
+        }
+        selected = path;
+        mount.querySelectorAll('.copy-card.selected').forEach(card => card.classList.remove('selected'));
+        el.closest('.copy-card')?.classList.add('selected');
+        renderCanvas();
+      }
+    });
+
+    mount.addEventListener('focusout', e => {
+      const el = e.target;
+      if (el?.dataset?.copyLivePath) {
+        commitCopyLiveSession();
+      }
+    });
+
     mount.addEventListener('input', e => {
       const el = e.target;
+      if (el?.dataset?.copyLivePath) {
+        const path = el.dataset.copyLivePath;
+        if (!copyLiveSession || copyLiveSession.path !== path) {
+          copyLiveSession = { path, before: snapshot() };
+        }
+        applyLiveCopyValue(path, el.value, el.dataset.copyLines === '1');
+        return;
+      }
+      if (el.id === 'copy-replace-find') { copyReplaceFind = el.value; return; }
+      if (el.id === 'copy-replace-with') { copyReplaceWith = el.value; return; }
       if (el.id === 'catalog-search-input') { catalogQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); $('catalog-search-input')?.focus(); return; }
       if (el.id === 'copy-search-input') { copyQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); $('copy-search-input')?.focus(); return; }
       if (el.id === 'layer-search-input') { layerQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); $('layer-search-input')?.focus(); return; }
@@ -3418,7 +3845,10 @@
     window.addEventListener('blur', hideDrop);
     window.addEventListener('resize', () => {
       if (!unlocked) return;
-      try { const m = C.analyzePrintMetrics(board()); renderRulers(m.widthMm, m.heightMm); } catch (_) {}
+      if (!userCustomZoom && mode !== 'review') scheduleFitZoom(false);
+      else {
+        try { const m = C.analyzePrintMetrics(board()); renderRulers(m.widthMm, m.heightMm); } catch (_) {}
+      }
     });
 
     // Focal-point zoom & pinch-to-zoom
@@ -3466,9 +3896,14 @@
 
     document.addEventListener('keydown', e => {
       if (!unlocked || e.isComposing) return;
+      if (e.key === 'Escape' && activeModal) {
+        e.preventDefault();
+        activeModal = null;
+        renderModal();
+        return;
+      }
       const cmd = e.metaKey || e.ctrlKey;
       if (cmd && e.key.toLowerCase() === 's') { e.preventDefault(); saveProject(false); return; }
-      if (e.target.id === 'copy-edit-area' && cmd && e.key === 'Enter') { e.preventDefault(); handleAction('copy-apply', e.target); return; }
       if (editor) return;
       const inField = typeof e.target?.matches === 'function' && e.target.matches('input,textarea,select');
       if (inField) return;
@@ -3489,7 +3924,7 @@
       if (cmd && e.key.toLowerCase() === 'z') { e.preventDefault(); restoreHistory(e.shiftKey ? redo : undo, e.shiftKey ? undo : redo); return; }
       if (cmd && (e.key === '=' || e.key === '+')) { e.preventDefault(); setZoom(zoom + 0.12); return; }
       if (cmd && e.key === '-') { e.preventDefault(); setZoom(zoom - 0.12); return; }
-      if (cmd && e.key === '0') { e.preventDefault(); setZoom(1); return; }
+      if (cmd && e.key === '0') { e.preventDefault(); applyFitZoom(); return; }
       if (mode === 'layout' && activeScene() && selectedNodes.size) {
         const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
         if (mv) {
@@ -3518,8 +3953,12 @@
         const b = board();
         return {
           mode, activeDrawer, drawerOpen, inspectorOpen, theme, grayscale, a4Preview,
+          zoom, userCustomZoom, activeModal,
           boardId: b.id, boardKind: b.kind, sceneEnabled: sceneMode(b), boardCount: project.boards.length,
           selectedGroupId, editingGroupId, selected,
+          hasPreBakeSnapshot: Boolean(C.findPreBakeRevision(b)),
+          catalogCount: allTemplates.length,
+          catalogSummary,
           layerCount: b.scene?.layers?.length || 0,
           edgeCount: b.scene?.edges?.length || 0,
           auditIssueCount: sceneMode(b) && typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b).length : 0
@@ -3538,6 +3977,7 @@
           activeDrawer = res.format === 'svg' ? (hasLayerSpec ? 'structure' : 'copy') : 'structure';
           drawerOpen = true;
           render();
+          scheduleFitZoom(true);
         }
         return res;
       },
@@ -3545,6 +3985,18 @@
         const b = board();
         const svg = C.renderBoardSVG(b, { editing: false, showChecks: b.showChecks, grayscale });
         return C.serializeSVGForExport(b, svg, { grayscale });
+      },
+      exportPngDataUrl: async () => {
+        const b = board();
+        const svg = C.renderBoardSVG(b, { editing: false, showChecks: b.showChecks, grayscale });
+        const res = await C.exportBoardPNG(b, svg, { grayscale });
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('PNG 읽기 실패'));
+          reader.readAsDataURL(res.blob);
+        });
+        return { dataUrl, widthPx: res.widthPx, heightPx: res.heightPx, sizeBytes: res.blob.size };
       }
     };
   }
@@ -3552,7 +4004,7 @@
   // Preserved Login Gate
   const gate = document.createElement('div');
   gate.id = 'auth-gate';
-  gate.innerHTML = `<main class="auth-shell"><section class="auth-panel" aria-label="diff.plate 로그인"><div class="auth-brand-lockup"><div class="auth-brand-mark" role="img" aria-label="diff.plate">${WORDMARK_LIGHT}</div></div><form id="authForm" class="auth-form" novalidate><div class="auth-controls"><label class="auth-field" for="passcodeInput"><span class="auth-visually-hidden">비밀번호</span><span class="auth-input-wrap"><input id="passcodeInput" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="PASSCODE" required><button type="button" id="passcodeToggle" class="auth-eye" aria-label="비밀번호 보기" aria-pressed="false"><svg id="eyeShow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="5"/><circle cx="12" cy="12" r="3"/></svg><svg id="eyeHide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><ellipse cx="12" cy="12" rx="9" ry="5"/><circle cx="12" cy="12" r="3"/><line x1="4" y1="20" x2="20" y2="4"/></svg></button></span></label><button type="submit" id="authSubmit" class="auth-submit">로그인</button></div><p id="authStatus" class="auth-status" role="status" aria-live="polite"></p></form></section></main>`;
+  gate.innerHTML = `<main class="auth-shell"><section class="auth-panel" aria-label="diff.plate 로그인"><div class="auth-brand-lockup"><div class="auth-brand-mark" role="img" aria-label="diff.plate">${WORDMARK_LIGHT}</div></div><form id="authForm" class="auth-form" novalidate><div class="auth-controls"><label class="auth-field" for="passcodeInput"><span class="auth-visually-hidden">비밀번호</span><span class="auth-input-wrap"><input id="passcodeInput" type="password" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="PASSCODE" required><button type="button" id="passcodeToggle" class="auth-eye" aria-label="비밀번호 보기" aria-pressed="false"><svg id="eyeShow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="12" rx="9" ry="5"/><circle cx="12" cy="12" r="3"/></svg><svg id="eyeHide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><ellipse cx="12" cy="12" rx="9" ry="5"/><circle cx="12" cy="12" r="3"/><line x1="4" y1="20" x2="20" y2="4"/></svg></button></span></label><button type="submit" id="authSubmit" class="auth-submit">로그인</button></div><p id="authStatus" class="auth-status" role="status" aria-live="polite"></p></form><footer class="auth-guide"><p class="auth-purpose">보고서·발표용 SVG/PNG 도식 제작·재작업 워크벤치</p><p class="auth-contact">접근 코드 및 사용 문의는 담당자에게 연락해 주세요.</p></footer></section></main>`;
   mount.parentNode.insertBefore(gate, mount);
 
   const authForm = $('authForm');
@@ -3579,6 +4031,7 @@
     mode = sceneMode(board()) ? 'copy' : 'structure';
     activeDrawer = mode === 'copy' ? 'copy' : 'structure';
     render();
+    scheduleFitZoom(true);
   }
 
   function lockApp() {
