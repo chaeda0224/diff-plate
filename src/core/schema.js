@@ -293,7 +293,7 @@
     return {
       id: nextId(), kicker: '도식', title: named(title) ? title : '새 도식',
       revision: 1, brief: '', kind: own(BOARD_KINDS, kind) ? kind : 'bento',
-      mm: 160, dpi: 300, face: 'reportPair', palette: 'cobalt', scaleMode: 'normal', showChecks: true,
+      mm: 160, dpi: 300, face: 'reportPair', palette: 'cobalt', scaleMode: 'normal', ragMode: 'off', showChecks: true,
       ...cardDefaults,
       process: { cols: 3, steps: [], feedback: { enabled: false, fromIndex: 3, toIndex: 0, label: '' }, pillarsTitle: '', pillars: [] },
       ...newEngineDefaults(),
@@ -612,7 +612,7 @@
           (!fields(board[kind], spec.required) || !optionalFields(board[kind], spec.optional))) return false;
     }
     if (!optionalFields(board, {
-      ...cardFields, scaleMode: oneOf(['normal', 'compact']), scene: validateScene,
+      ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), scene: validateScene,
       sourceMeta: validateSourceMeta, styleOverrides: validateStyleOverrides,
       revisions: snapshot ? value => value === undefined : validateRevisions
     })) return false;
@@ -627,6 +627,7 @@
   function normalizeBoard(board) {
     const normalized = { ...newEngineDefaults(), ...cardDefaults, ...clone(board) };
     normalized.scaleMode ??= 'normal';
+    normalized.ragMode ??= 'off';
     if (normalized.scene) normalizeScene(normalized.scene);
     if (Array.isArray(normalized.revisions)) {
       normalized.revisions = normalized.revisions.map(rev => ({ ...rev, snapshot: withoutMail(rev.snapshot) }));
@@ -1336,6 +1337,10 @@
     if ((oldBoard.scaleMode ?? 'normal') !== (newBoard.scaleMode ?? 'normal')) {
       changes.push('가독성 모드를 ' + (newBoard.scaleMode === 'compact' ? '축소 고가독성' : '기본') + '으로 변경했습니다.');
     }
+    if ((oldBoard.ragMode ?? 'off') !== (newBoard.ragMode ?? 'off')) {
+      const ragLabel = { off: '꺼짐', natural: '자연스럽게', 'near-perfect': '정돈' };
+      changes.push('문단 래그 보정(Good Rag)을 ' + (ragLabel[newBoard.ragMode] || '꺼짐') + '으로 변경했습니다.');
+    }
     if ((oldBoard.cardPadding ?? cardDefaults.cardPadding) !== (newBoard.cardPadding ?? cardDefaults.cardPadding)) {
       changes.push('카드 여백을 변경했습니다.');
     }
@@ -1407,8 +1412,10 @@
     if (!baseBoard || !currentBoard) {
       return { summary, metaChanges, itemChanges, sceneChanges, stats: { added: 0, removed: 0, modified: 0, total: 0 } };
     }
-    for (const key of ['title', 'kicker', 'kind', 'palette', 'face', 'mm', 'dpi', 'scaleMode', 'cardPadding', 'cardLeading', 'showChecks']) {
-      if (baseBoard[key] !== currentBoard[key]) metaChanges.push({ field: key, before: baseBoard[key], after: currentBoard[key] });
+    for (const key of ['title', 'kicker', 'kind', 'palette', 'face', 'mm', 'dpi', 'scaleMode', 'ragMode', 'cardPadding', 'cardLeading', 'showChecks']) {
+      const prevVal = key === 'ragMode' ? (baseBoard[key] ?? 'off') : key === 'scaleMode' ? (baseBoard[key] ?? 'normal') : baseBoard[key];
+      const nextVal = key === 'ragMode' ? (currentBoard[key] ?? 'off') : key === 'scaleMode' ? (currentBoard[key] ?? 'normal') : currentBoard[key];
+      if (prevVal !== nextVal) metaChanges.push({ field: key, before: prevVal, after: nextVal });
     }
     const defaults = newEngineDefaults();
     for (const [engine, lists] of Object.entries(engineListings)) {

@@ -152,10 +152,25 @@
     }
   };
   const measuringCanvas = root.document?.createElement('canvas').getContext('2d');
+  const measureCache = new Map();
+  const MEASURE_CACHE_LIMIT = 8000;
+  function clearTextMeasureCache() {
+    measureCache.clear();
+  }
   function textMeasure(size, family = Core.FACES.reportPair.bodyStack, weight = 500, approximation = family) {
     if (measuringCanvas) {
-      measuringCanvas.font = weight + ' ' + size + 'px ' + family;
-      return value => measuringCanvas.measureText(value).width;
+      const fontSpec = weight + ' ' + size + 'px ' + family;
+      return value => {
+        const str = String(value ?? '');
+        const key = fontSpec + '\u0000' + str;
+        const cached = measureCache.get(key);
+        if (cached !== undefined) return cached;
+        measuringCanvas.font = fontSpec;
+        const measured = measuringCanvas.measureText(str).width;
+        if (measureCache.size >= MEASURE_CACHE_LIMIT) measureCache.clear();
+        measureCache.set(key, measured);
+        return measured;
+      };
     }
     const firstFamily = approximation.split(',', 1)[0].trim().replace(/["']/g, '');
     const bold = Number(weight) >= 600;
@@ -297,7 +312,10 @@
       checks: options.showChecks ?? board.showChecks, forExport: Boolean(options.forExport),
       grayscale: isGray,
       color: isGray ? grayscale : color => color,
-      editorialWeights: new Set()
+      editorialWeights: new Set(),
+      ragMode: Object.hasOwn(Core.RAG_PRESETS || {}, board.ragMode) ? board.ragMode : 'off',
+      ragAudit: Array.isArray(options.ragAudit) ? options.ragAudit : null,
+      ragAuditMode: options.ragAuditMode || null
     };
   }
 
@@ -309,6 +327,39 @@
     ctx.editorialWeights.add(snapped);
     const family = Core.editorialFontFamily ? Core.editorialFontFamily(snapped) : baseStack;
     return { family, approx: baseStack };
+  }
+
+  function inferFieldRole(path, style) {
+    if (style.role) return style.role;
+    if (style.heading) return 'header';
+    if (!path) return 'body';
+    const last = path.split('.').pop();
+    if (['kicker', 'code', 'badge', 'diffBadge', 'duration', 'owner', 'category', 'period', 'mono', 'raci'].includes(last)) return 'badge';
+    if (['metric', 'value', 'delta'].includes(last)) return 'metric';
+    if (['title', 'label', 'header', 'leftHeader', 'rightHeader', 'arrowLabel', 'yAxis', 'xAxis', 'summaryTitle', 'pillarsTitle', 'diagramTitle', 'tableTitle', 'leftTitle', 'rightTitle', 'kpiTitle', 'periodLabel', 'sideLabel'].includes(last)) return 'header';
+    return 'body';
+  }
+
+  function recordRagAudit(ctx, info, ragResult) {
+    if (!ctx.ragAudit || !ragResult) return;
+    const preview = String(info.text || '').replace(/\s+/g, ' ').trim();
+    if (!preview) return;
+    ctx.ragAudit.push({
+      path: info.path || '',
+      id: info.id || '',
+      label: shortLabel(preview),
+      textPreview: preview.length > 60 ? preview.slice(0, 60) + '...' : preview,
+      width: round(info.width),
+      fontSize: round(info.fontSize),
+      role: info.role || 'body',
+      applied: Boolean(ragResult.applied),
+      skippedReason: ragResult.skippedReason || null,
+      before: ragResult.before,
+      after: ragResult.after,
+      maxTrackingUnits: ragResult.maxTrackingUnits || 0,
+      limitTrackingUnits: ragResult.limitTrackingUnits || 0,
+      lineCount: ragResult.lines ? ragResult.lines.length : 0
+    });
   }
 
   function field(ctx, value, path, id, kind, width, style = {}) {
@@ -329,9 +380,42 @@
     const weight = style.weight || (heading ? 700 : 500);
     const { family, approx } = resolveFieldFont(ctx, heading, weight);
     const measure = textMeasure(size, family, weight, approx);
-    const lines = wrap(clean, width, size, measure).map(value => ({
-      value, fitLength: width > 0 && measure(value) > width ? round(width) : undefined
-    }));
+    const baseWrapped = wrap(clean, width, size, measure);
+    let ragResult = null;
+    const useRagEngine = (ctx.ragMode !== 'off' || Boolean(ctx.ragAudit)) && typeof Core.computeGoodRagLines === 'function';
+    if (useRagEngine && clean.trim()) {
+      const role = inferFieldRole(path, style);
+      const evalMode = ctx.ragMode !== 'off' ? ctx.ragMode : (ctx.ragAuditMode || 'natural');
+      ragResult = Core.computeGoodRagLines(clean, {
+        maxWidth: width,
+        fontSize: size,
+        fontFamily: family,
+        fontWeight: weight,
+        mode: evalMode,
+        align,
+        role,
+        isHeading: heading,
+        mm: ctx.board.mm,
+        viewWidth: WIDTH,
+        measure,
+        maxLines: style.constrainLines ? baseWrapped.length : undefined
+      });
+      recordRagAudit(ctx, { path, id, text: clean, width, fontSize: size, role }, ragResult);
+    }
+    const ragApplied = ctx.ragMode !== 'off' && Boolean(ragResult?.applied);
+    const lines = ragApplied
+      ? ragResult.lines.map(entry => ({
+          value: entry.text,
+          trackingEm: entry.trackingEm || 0,
+          wordSpacingPx: entry.wordSpacingPx || 0,
+          fitLength: width > 0 && entry.width > width + 0.25 ? round(width) : undefined
+        }))
+      : baseWrapped.map(lineValue => ({
+          value: lineValue,
+          trackingEm: 0,
+          wordSpacingPx: 0,
+          fitLength: width > 0 && measure(lineValue) > width ? round(width) : undefined
+        }));
     const height = Math.ceil(size * (style.endLeading ?? REGULAR_LEADING)) + (lines.length - 1) * lineHeight;
     const hit = ctx.editing && path ? {
       'data-hit': '1', 'data-path': path, 'data-edit-mode': isLines ? 'lines' : 'text',
@@ -346,16 +430,45 @@
         const highlight = selected ? rect(x - 3, y - 1, width + 6, height + 2, {
           rx: 3, fill: 'none', stroke: ctx.palette.accent, 'stroke-width': Math.max(2, ctx.stroke), 'stroke-dasharray': '3 2'
         }) : '';
-        const text = lines.map(({ value, fitLength }, index) => {
-          if (!value) return '';
-          const fragments = ctx.checks ? value.split(MARK) : [value];
-          const mark = tag('tspan', { class: 'check-overlay' }, escape(MARK));
-          return tag('text', {
-            x: round(x + alignOffset), y: round(y + index * lineHeight + size), 'text-anchor': anchor,
-            'font-size': size, 'font-family': family, 'font-weight': weight, fill: color,
-            textLength: fitLength, lengthAdjust: fitLength === undefined ? undefined : 'spacingAndGlyphs'
-          }, fragments.map(escape).join(mark));
-        }).join('');
+        let text = '';
+        if (ragApplied) {
+          const nonEmpty = lines.map((entry, idx) => ({ ...entry, idx })).filter(entry => entry.value);
+          if (nonEmpty.length) {
+            const tx = round(x + alignOffset);
+            const firstY = round(y + nonEmpty[0].idx * lineHeight + size);
+            let prevIdx = nonEmpty[0].idx;
+            const spans = nonEmpty.map((entry, pos) => {
+              const dy = pos === 0 ? 0 : round((entry.idx - prevIdx) * lineHeight);
+              prevIdx = entry.idx;
+              const fragments = ctx.checks ? entry.value.split(MARK) : [entry.value];
+              const mark = tag('tspan', { class: 'check-overlay' }, escape(MARK));
+              return tag('tspan', {
+                x: tx,
+                dy,
+                'letter-spacing': entry.trackingEm ? entry.trackingEm + 'em' : undefined,
+                'word-spacing': entry.wordSpacingPx ? entry.wordSpacingPx + 'px' : undefined,
+                textLength: entry.fitLength,
+                lengthAdjust: entry.fitLength === undefined ? undefined : 'spacingAndGlyphs'
+              }, fragments.map(escape).join(mark));
+            }).join('');
+            text = tag('text', {
+              x: tx, y: firstY, 'text-anchor': anchor,
+              'font-size': size, 'font-family': family, 'font-weight': weight, fill: color,
+              'data-good-rag': ctx.ragMode
+            }, spans);
+          }
+        } else {
+          text = lines.map(({ value, fitLength }, index) => {
+            if (!value) return '';
+            const fragments = ctx.checks ? value.split(MARK) : [value];
+            const mark = tag('tspan', { class: 'check-overlay' }, escape(MARK));
+            return tag('text', {
+              x: round(x + alignOffset), y: round(y + index * lineHeight + size), 'text-anchor': anchor,
+              'font-size': size, 'font-family': family, 'font-weight': weight, fill: color,
+              textLength: fitLength, lengthAdjust: fitLength === undefined ? undefined : 'spacingAndGlyphs'
+            }, fragments.map(escape).join(mark));
+          }).join('');
+        }
         const hidden = hiddenMark && !ctx.forExport ? tag('g', { class: 'check-overlay', display: 'none' }, '') : '';
         return tag('g', hit, highlight + target + text + hidden);
       }
@@ -2070,30 +2183,96 @@
     const visible = Boolean(title.trim());
     const family = visible ? graphicFont(ctx, weight) : ctx.face.titleStack;
     const measure = textMeasure(size, family, weight, ctx.face.titleStack);
-    const lines = visible ? wrapGraphicText(title, w, measure) : [];
+    const baseLines = visible ? wrapGraphicText(title, w, measure) : [];
+    let ragResult = null;
+    const useRagEngine = visible && (ctx.ragMode !== 'off' || Boolean(ctx.ragAudit)) && typeof Core.computeGoodRagLines === 'function';
+    if (useRagEngine) {
+      const isHeading = node.role === 'header' || (size >= 20 && (weight || 400) >= 700);
+      const role = node.role || (isHeading ? 'header' : 'body');
+      const evalMode = ctx.ragMode !== 'off' ? ctx.ragMode : (ctx.ragAuditMode || 'natural');
+      ragResult = Core.computeGoodRagLines(title, {
+        maxWidth: w,
+        fontSize: size,
+        fontFamily: family,
+        fontWeight: weight,
+        mode: evalMode,
+        align,
+        role,
+        isHeading,
+        mm: ctx.board.mm,
+        viewWidth: WIDTH,
+        measure,
+        maxLines: baseLines.length
+      });
+      recordRagAudit(ctx, { path: path + '.title', id: node.id, text: title, width: w, fontSize: size, role }, ragResult);
+    }
+    const ragApplied = ctx.ragMode !== 'off' && Boolean(ragResult?.applied);
+    const lines = ragApplied ? ragResult.lines : baseLines.map(value => ({ text: value, trackingEm: 0, wordSpacingPx: 0, width: null }));
     const offset = align === 'center' ? w / 2 : align === 'right' ? w : 0;
     const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
     let requiredWidth = 0;
     let top = Infinity;
     let bottom = -Infinity;
-    const text = lines.map((value, index) => {
-      const pitch = baseline + index * lineHeight;
-      const metrics = value ? measuringCanvas?.measureText(value) : null;
-      const ascent = value ? (metrics?.actualBoundingBoxAscent ?? size * .9) : 0;
-      const descent = value ? (metrics?.actualBoundingBoxDescent ?? size * .22) : 0;
-      requiredWidth = Math.max(requiredWidth, metrics?.width ?? measure(value));
-      top = Math.min(top, pitch - ascent);
-      bottom = Math.max(bottom, pitch + descent);
-      if (!value) return '';
-      const fragments = ctx.checks ? value.split(MARK) : [value];
-      const mark = tag('tspan', { class: 'check-overlay' }, escape(MARK));
-      return tag('text', {
-        x: round(x + offset), y: round(y + pitch), 'text-anchor': anchor,
-        'font-size': round(size), 'font-family': family, 'font-weight': weight,
-        ...paint, 'paint-order': 'stroke', 'xml:space': 'preserve', style: 'white-space: pre',
-        'pointer-events': ctx.editing ? 'all' : undefined
-      }, fragments.map(escape).join(mark));
-    }).join('');
+    if (measuringCanvas && visible) measuringCanvas.font = weight + ' ' + size + 'px ' + family;
+    let text = '';
+    if (ragApplied) {
+      const nonEmpty = [];
+      lines.forEach((entry, index) => {
+        const value = entry.text;
+        const pitch = baseline + index * lineHeight;
+        const metrics = value && measuringCanvas ? measuringCanvas.measureText(value) : null;
+        const ascent = value ? (metrics?.actualBoundingBoxAscent ?? size * .9) : 0;
+        const descent = value ? (metrics?.actualBoundingBoxDescent ?? size * .22) : 0;
+        requiredWidth = Math.max(requiredWidth, entry.width ?? metrics?.width ?? measure(value));
+        top = Math.min(top, pitch - ascent);
+        bottom = Math.max(bottom, pitch + descent);
+        if (value) nonEmpty.push({ ...entry, index });
+      });
+      if (nonEmpty.length) {
+        const tx = round(x + offset);
+        const firstY = round(y + baseline + nonEmpty[0].index * lineHeight);
+        let prevIdx = nonEmpty[0].index;
+        const spans = nonEmpty.map((entry, pos) => {
+          const dy = pos === 0 ? 0 : round((entry.index - prevIdx) * lineHeight);
+          prevIdx = entry.index;
+          const fragments = ctx.checks ? entry.text.split(MARK) : [entry.text];
+          const mark = tag('tspan', { class: 'check-overlay' }, escape(MARK));
+          return tag('tspan', {
+            x: tx,
+            dy,
+            'letter-spacing': entry.trackingEm ? entry.trackingEm + 'em' : undefined,
+            'word-spacing': entry.wordSpacingPx ? entry.wordSpacingPx + 'px' : undefined
+          }, fragments.map(escape).join(mark));
+        }).join('');
+        text = tag('text', {
+          x: tx, y: firstY, 'text-anchor': anchor,
+          'font-size': round(size), 'font-family': family, 'font-weight': weight,
+          ...paint, 'paint-order': 'stroke', 'xml:space': 'preserve', style: 'white-space: pre',
+          'pointer-events': ctx.editing ? 'all' : undefined,
+          'data-good-rag': ctx.ragMode
+        }, spans);
+      }
+    } else {
+      text = lines.map((entry, index) => {
+        const value = entry.text;
+        const pitch = baseline + index * lineHeight;
+        const metrics = value && measuringCanvas ? measuringCanvas.measureText(value) : null;
+        const ascent = value ? (metrics?.actualBoundingBoxAscent ?? size * .9) : 0;
+        const descent = value ? (metrics?.actualBoundingBoxDescent ?? size * .22) : 0;
+        requiredWidth = Math.max(requiredWidth, metrics?.width ?? measure(value));
+        top = Math.min(top, pitch - ascent);
+        bottom = Math.max(bottom, pitch + descent);
+        if (!value) return '';
+        const fragments = ctx.checks ? value.split(MARK) : [value];
+        const mark = tag('tspan', { class: 'check-overlay' }, escape(MARK));
+        return tag('text', {
+          x: round(x + offset), y: round(y + pitch), 'text-anchor': anchor,
+          'font-size': round(size), 'font-family': family, 'font-weight': weight,
+          ...paint, 'paint-order': 'stroke', 'xml:space': 'preserve', style: 'white-space: pre',
+          'pointer-events': ctx.editing ? 'all' : undefined
+        }, fragments.map(escape).join(mark));
+      }).join('');
+    }
     const hit = ctx.editing ? {
       'data-hit': '1', 'data-path': path + '.title', 'data-edit-mode': 'lines',
       'data-item-id': node.id, 'data-item-kind': 'scene'
@@ -2187,7 +2366,7 @@
 
   function sceneField(ctx, value, path, id, width, style) {
     const endLeading = ctx.board.cardLeading === 'regular' ? undefined : 1.28;
-    return field(ctx, value, path, id, 'scene', width, { ...style, endLeading, optional: true });
+    return field(ctx, value, path, id, 'scene', width, { ...style, endLeading, optional: true, constrainLines: true });
   }
 
   function sceneWatermark(ctx, node, x, y, w, h, color, icon, number) {
@@ -3103,6 +3282,7 @@
   }
 
   Object.assign(Core, {
+    createTextMeasure: textMeasure, clearTextMeasureCache,
     measureSceneLayout, auditSceneLayout, autoFixSceneLayoutIssue, resolveSceneTarget,
     renderBoardSVG, bakeBoardToScene,
     analyzePrintMetrics, serializeSVGForExport, exportBoardPNG

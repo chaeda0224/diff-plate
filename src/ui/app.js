@@ -81,7 +81,8 @@
   const toneLabels = { navy: '남색', blue: '파랑', mint: '청록', white: '흰색', check: '확인 필요' };
   const cardTypography = {
     cardPadding: { balanced: '균형', generous: '넉넉하게' },
-    cardLeading: { tight: '촘촘하게', regular: '보통' }
+    cardLeading: { tight: '촘촘하게', regular: '보통' },
+    ragMode: { off: '꺼짐', natural: '자연스럽게', 'near-perfect': '정돈' }
   };
   const sceneStyles = { card: '카드', plain: '텍스트', band: '강조 띠', outline: '윤곽선', metric: '지표', frame: '그룹 프레임' };
   const sceneTones = { blue: '파랑', teal: '청록', navy: '남색', light: '밝은색', amber: '황색', ink: '잉크색' };
@@ -239,7 +240,7 @@
     if (editorialFontsState || typeof C.loadEditorialFonts !== 'function') return;
     editorialFontsState = 'loading';
     Promise.resolve().then(() => C.loadEditorialFonts(graphicFontWeights))
-      .then(() => { editorialFontsState = 'ready'; if (unlocked) renderCanvas(); },
+      .then(() => { editorialFontsState = 'ready'; C.clearTextMeasureCache?.(); if (unlocked) renderCanvas(); },
         () => { editorialFontsState = 'failed'; });
   }
 
@@ -1005,6 +1006,33 @@
     'low-bw-contrast': '흑백 명도 대비 부족'
   };
 
+  function formatRagSummary(audit) {
+    if (!audit) return '';
+    if (audit.mode === 'off') {
+      return audit.candidateCount > 0
+        ? '꺼짐 · 보정 가능 ' + audit.candidateCount + '문단 · 평균 편차 ' + Math.round(audit.avgBeforeSpreadPct) + '%'
+        : '꺼짐 · 점검 문단 ' + audit.totalCount + '건';
+    }
+    const parts = ['적용 ' + audit.appliedCount + '문단'];
+    if (audit.appliedCount > 0) {
+      parts.push('편차 ' + Math.round(audit.avgBeforeSpreadPct) + '%→' + Math.round(audit.avgAfterSpreadPct) + '%');
+      if (audit.widowsResolved > 0) parts.push('외톨이 ' + audit.widowsResolved + '건 해소');
+      if (audit.dentsResolved > 0) parts.push('패임 ' + audit.dentsResolved + '건 해소');
+    }
+    if (audit.skippedCount > 0) parts.push('제외 ' + audit.skippedCount + '건');
+    return parts.join(' · ');
+  }
+
+  function renderRagModeControl(currentMode, controlId = '') {
+    const cur = currentMode || 'off';
+    const idAttr = controlId ? ` id="${esc(controlId)}"` : '';
+    return `<div${idAttr} class="rag-seg" role="group" aria-label="문단 래그 보정 (Good Rag)">
+      <button type="button" data-action="set-rag-mode" data-rag-mode="off" aria-pressed="${cur === 'off'}">꺼짐</button>
+      <button type="button" data-action="set-rag-mode" data-rag-mode="natural" aria-pressed="${cur === 'natural'}">자연스럽게</button>
+      <button type="button" data-action="set-rag-mode" data-rag-mode="near-perfect" aria-pressed="${cur === 'near-perfect'}">정돈</button>
+    </div>`;
+  }
+
   function renderPreflightDrawer() {
     const b = board();
     const metrics = C.analyzePrintMetrics(b);
@@ -1013,6 +1041,55 @@
     const bwTintRatio = contrastRatio(p.ink, p.tint);
     const screening = C.screenProject(project, { mode: screeningMode });
     const layoutIssues = sceneMode(b) && typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b) : [];
+    const ragAudit = typeof C.auditBoardRag === 'function' ? C.auditBoardRag(b) : null;
+    const ragMode = b.ragMode || 'off';
+    const ragItemsSorted = ragAudit ? [
+      ...ragAudit.items.filter(it => it.applied),
+      ...ragAudit.items.filter(it => !it.applied && it.wouldApply),
+      ...ragAudit.items.filter(it => !it.applied && !it.wouldApply)
+    ] : [];
+    const ragRowsHtml = ragItemsSorted.slice(0, 20).map(it => {
+      if (it.applied) {
+        const fixes = [];
+        if (it.before.hasWidow && !it.after.hasWidow) fixes.push('외톨이 해소');
+        if (it.before.dents > it.after.dents) fixes.push('패임 해소');
+        if (it.before.stairs > it.after.stairs) fixes.push('계단 해소');
+        return `<div class="rag-audit-item applied">
+          <div class="rag-audit-head">
+            <strong class="ellipsis">${esc(it.label)}</strong>
+            <span class="rag-badge applied">적용</span>
+          </div>
+          <div class="rag-audit-meta num">편차 ${Math.round(it.before.spreadPct)}% → ${Math.round(it.after.spreadPct)}% · 자간 ${it.maxTrackingUnits}/${it.limitTrackingUnits}${fixes.length ? ' · ' + esc(fixes.join(', ')) : ''}</div>
+        </div>`;
+      }
+      const detail = ragMode === 'off' && it.wouldApply
+        ? `개선 가능 · 편차 ${Math.round(it.before.spreadPct)}% → ${Math.round(it.after.spreadPct)}%`
+        : it.skippedReason === 'narrow-box'
+          ? `제외: ${esc(it.skippedLabel)} (${Math.round(it.width)}px < 130px)`
+          : it.skippedReason === 'already-balanced'
+            ? `제외: ${esc(it.skippedLabel)} (편차 ${Math.round(it.before.spreadPct)}%)`
+            : `제외: ${esc(it.skippedLabel || '해당 없음')}`;
+      return `<div class="rag-audit-item skipped">
+        <div class="rag-audit-head">
+          <span class="ellipsis">${esc(it.label)}</span>
+          <span class="rag-badge skipped">${esc(ragMode === 'off' && it.wouldApply ? '보정 가능' : (it.skippedLabel || '제외'))}</span>
+        </div>
+        <div class="rag-audit-meta num">${detail}</div>
+      </div>`;
+    }).join('');
+    const skipSummaryParts = ragAudit && ragAudit.skippedCount > 0
+      ? Object.entries(ragAudit.skipCounts || {})
+          .sort((a, b) => b[1] - a[1])
+          .map(([k, count]) => (C.RAG_SKIP_LABELS?.[k] || k) + ' ' + count)
+      : [];
+    const ragAuditHtml = ragAudit ? `<div class="section" id="preflight-rag-audit">
+        <h3>문단 래그 진단 (Good Rag)</h3>
+        ${renderRagModeControl(ragMode, 'preflight-rag-control')}
+        <p class="${ragAudit.appliedCount > 0 ? 'preflight-pass' : 'muted'} num" style="margin-top:6px;word-break:keep-all;">${esc(formatRagSummary(ragAudit))}</p>
+        ${skipSummaryParts.length ? `<p class="muted num" style="margin-top:2px;font-size:11px;word-break:keep-all;">제외 내역: ${esc(skipSummaryParts.join(' · '))}</p>` : ''}
+        ${ragRowsHtml ? `<div class="rag-audit-list">${ragRowsHtml}</div>` : '<p class="muted">진단할 문단이 없습니다.</p>'}
+        ${ragItemsSorted.length > 20 ? `<p class="muted num">외 ${ragItemsSorted.length - 20}건 생략</p>` : ''}
+      </div>` : '';
     const auditHtml = sceneMode(b) ? `<div class="section" id="preflight-layout-audit">
         <h3>레이아웃·겹침 검수 (AI SVG)</h3>
         ${layoutIssues.length ? `
@@ -1063,6 +1140,7 @@
         </div>
       </div>
       ${auditHtml}
+      ${ragAuditHtml}
       <div class="section">
         <h3>개인정보·위생 검수</h3>
         <div class="row grow" style="margin-bottom:6px;">
@@ -1223,6 +1301,8 @@
 
     const pal = C.PALETTES[b.palette] || C.PALETTES.cobalt;
     const swatches = [pal.primary, pal.secondary, pal.accent, pal.tint, pal.border].map(c => `<span style="background:${c};"></span>`).join('');
+    const curRagMode = b.ragMode || 'off';
+    const inspectorRagAudit = curRagMode !== 'off' && typeof C.auditBoardRag === 'function' ? C.auditBoardRag(b) : null;
     body += `<div class="section">
       <h3>보드 스타일 · 출력 규격</h3>
       ${selectField('palette', '팔레트', Object.fromEntries(Object.entries(C.PALETTES).map(([k, v]) => [k, v.label])))}
@@ -1232,6 +1312,9 @@
         ${selectField('cardPadding', '카드 여백', cardTypography.cardPadding, 'balanced')}
         ${selectField('cardLeading', '줄 간격', cardTypography.cardLeading, 'tight')}
       </div>
+      <label>문단 래그 보정 (Good Rag)</label>
+      ${renderRagModeControl(curRagMode, 'rag-mode-control')}
+      ${inspectorRagAudit ? `<p id="rag-live-summary" class="rag-summary num">${esc(formatRagSummary(inspectorRagAudit))}</p>` : ''}
       <div class="field-grid">
         ${inputField('mm', '삽입 폭 (mm)', 'number')}
         ${selectField('dpi', 'PNG 해상도', { 150: '150 ppi', 300: '300 ppi', 600: '600 ppi' })}
@@ -1343,8 +1426,13 @@
       }).join('')}</div>`;
     }
 
+    const reviewRagAudit = (b.ragMode && b.ragMode !== 'off' && typeof C.auditBoardRag === 'function') ? C.auditBoardRag(b) : null;
+    const reviewRagLine = reviewRagAudit
+      ? `<p class="num" style="margin:6px 0;font-size:12.5px;color:#136350;font-weight:600;">Good Rag (${esc(cardTypography.ragMode[b.ragMode] || b.ragMode)}): ${esc(formatRagSummary(reviewRagAudit))} · 최대 자간 ${reviewRagAudit.maxTrackingUnits}/${reviewRagAudit.limitTrackingUnits}</p>`
+      : '';
     const summaryHtml = `<div class="diff-summary-box">
       <h3>변경 요약 (${diff.summary.length}건)</h3>
+      ${reviewRagLine}
       ${diff.summary.length ? `<ul>${diff.summary.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : '<p class="muted">기준 버전과 차이가 없습니다.</p>'}
       <details style="margin-top:8px;">
         <summary style="cursor:pointer;font-weight:600;font-size:12.5px;">수정 설명 메일 초안</summary>
@@ -2701,6 +2789,17 @@
     }
 
     if (action === 'auto-fit') { autoFitCurrentBoard(); return; }
+    if (action === 'set-rag-mode') {
+      const nextRag = el.dataset.ragMode;
+      if (!['off', 'natural', 'near-perfect'].includes(nextRag)) return;
+      if ((b.ragMode || 'off') === nextRag) return;
+      change(() => { b.ragMode = nextRag; });
+      const audit = typeof C.auditBoardRag === 'function' ? C.auditBoardRag(b) : null;
+      status(nextRag === 'off'
+        ? '문단 래그 보정(Good Rag)을 껐습니다.'
+        : 'Good Rag (' + (cardTypography.ragMode[nextRag] || nextRag) + '): ' + formatRagSummary(audit));
+      return;
+    }
     if (action === 'audit-focus') {
       const issues = typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b) : [];
       const issue = issues[Number(el.dataset.issueIdx)];

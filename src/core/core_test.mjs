@@ -13,6 +13,7 @@ await import('./svg-import.js');
 await import('./ir-convert.js');
 await import('./icons.js');
 await import('./editorial-fonts.js');
+await import('./good-rag.js');
 await import('./renderer.js');
 const C = globalThis.DiffPlateCore;
 
@@ -123,7 +124,7 @@ for (const file of ['build.mjs', 'README.md']) {
   if (file.endsWith('.mjs')) execFileSync(process.execPath, ['--check', join(root, file)]);
   assert.equal(C.hasPrivate(src), false, file + ' 개인정보 형식 후보');
 }
-for (const cleanFile of ['docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg']) {
+for (const cleanFile of ['docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg', 'src/core/good-rag.js']) {
   const txt = readFileSync(join(root, cleanFile), 'utf8');
   assert.equal(txt.includes('\u2014'), false, cleanFile + ' em-dash 금지');
 }
@@ -203,7 +204,7 @@ for (const { id, board } of C.DIAGRAM_TEMPLATES) {
 }
 const legacyProjectBoard = C.clone(processBoard);
 legacyProjectBoard.mailBase = C.clone(legacyProjectBoard);
-for (const key of [...addedKinds, 'scaleMode']) {
+for (const key of [...addedKinds, 'scaleMode', 'ragMode']) {
   delete legacyProjectBoard[key];
   delete legacyProjectBoard.mailBase[key];
 }
@@ -614,3 +615,177 @@ assert.ok(contrastIssues.length >= 1, 'low-bw-contrast detected');
 assert.equal(C.autoFixSceneLayoutIssue(contrastBoard, contrastIssues[0]).fixed, true);
 assert.equal(C.auditSceneLayout(contrastBoard).filter(i => i.kind === 'low-bw-contrast').length, 0, 'low-bw-contrast fixed');
 console.log('Layer SVG Spec v1 · 레이어/그룹/연결선 추종 · 라운드트립 · AI 프리플라이트 4종 검수 및 보정 통과');
+
+// Good Rag: analyzeRagQuality, computeGoodRagLines, Smart Skip Guard, renderer & auditBoardRag
+assert.equal(typeof C.analyzeRagQuality, 'function');
+assert.equal(typeof C.computeGoodRagLines, 'function');
+assert.equal(typeof C.auditBoardRag, 'function');
+
+const qBalanced = C.analyzeRagQuality([220, 212, 150], 240, { lineWordCounts: [5, 5, 3] });
+assert.equal(qBalanced.uneven, false);
+assert.equal(qBalanced.dents, 0);
+assert.equal(qBalanced.stairs, 0);
+assert.equal(qBalanced.hasWidow, false);
+assert.equal(qBalanced.hasStub, false);
+
+const qDent = C.analyzeRagQuality([226, 162, 224, 130], 240, { lineWordCounts: [5, 3, 5, 3] });
+assert.equal(qDent.dents, 1);
+assert.equal(qDent.uneven, true);
+
+const qStair = C.analyzeRagQuality([228, 200, 172, 120], 240, { lineWordCounts: [5, 4, 4, 3] });
+assert.ok(qStair.stairs >= 1);
+assert.equal(qStair.uneven, true);
+
+const qWidow = C.analyzeRagQuality([226, 220, 38], 240, { lineWordCounts: [5, 5, 1] });
+assert.equal(qWidow.hasWidow, true);
+assert.equal(qWidow.hasStub, true);
+assert.equal(qWidow.uneven, true);
+
+// English, Korean, and mixed Korean/English medium-width card paragraphs
+const ragSamples = [
+  {
+    name: 'english-widow',
+    width: 240,
+    text: 'Automated typography balancing improves the right edge of multi-line diagram cards while preserving every single character in the report.'
+  },
+  {
+    name: 'korean-uneven',
+    width: 240,
+    text: '단계별 추진 일정과 세부 실행 과제를 표준 양식에 따라 정리하고 현장 점검 결과를 차기 계획 수립 과정에 체계적으로 반영합니다.'
+  },
+  {
+    name: 'mixed-bonds',
+    width: 250,
+    text: 'Figure 3 기준 160 mm 전폭 카드에서 총 12건의 지표와 the pipeline 결과를 점검하고 및 후속 개선 과제를 정리합니다.'
+  }
+];
+
+for (const sample of ragSamples) {
+  for (const mode of ['natural', 'near-perfect']) {
+    const res = C.computeGoodRagLines(sample.text, {
+      maxWidth: sample.width,
+      fontSize: 16,
+      mode,
+      align: 'left',
+      role: 'body',
+      mm: 160
+    });
+    const limitEm = mode === 'natural' ? 0.01 : 0.02;
+    assert.equal(res.lines.map(l => l.text).join(' '), sample.text.trim().replace(/\s+/g, ' '), sample.name + ' text 100% preserved');
+    assert.equal(res.lines.at(-1).trackingEm, 0, sample.name + ' last line trackingEm === 0');
+    assert.equal(res.lines.at(-1).wordSpacingPx, 0, sample.name + ' last line wordSpacingPx === 0');
+    for (const ln of res.lines) {
+      assert.ok(Math.abs(ln.trackingEm) <= limitEm + 1e-6, sample.name + ' tracking bound ' + ln.trackingEm);
+    }
+    if (res.applied) {
+      assert.ok(res.after.spreadPct <= res.before.spreadPct + 0.05 || (res.before.hasWidow && !res.after.hasWidow),
+        sample.name + ' spread improved: ' + res.before.spreadPct + ' -> ' + res.after.spreadPct);
+      assert.equal(res.after.hasWidow, false, sample.name + ' widow eliminated');
+    }
+  }
+}
+
+// Explicit widow elimination check
+const widowText = '표준 분류 체계에 따라 핵심 지표와 운영 기준을 단계적으로 검증하고 일관된 품질을 유지하는 절차를 완료합니다';
+const widowRes = C.computeGoodRagLines(widowText, { maxWidth: 230, fontSize: 16, mode: 'near-perfect', mm: 160 });
+assert.equal(widowRes.applied, true, 'widow paragraph should apply Good Rag');
+assert.equal(widowRes.after.hasWidow, false, 'widow must be eliminated');
+assert.equal(widowRes.lines.map(l => l.text).join(' '), widowText);
+assert.equal(widowRes.lines.at(-1).trackingEm, 0);
+
+// Small-font safety clamp (<= 8pt print size -> negative tracking >= -0.008em)
+const smallFontRes = C.computeGoodRagLines(ragSamples[1].text, {
+  maxWidth: 240, fontSize: 16, mode: 'near-perfect', mm: 90, viewWidth: 600
+});
+for (const ln of smallFontRes.lines) {
+  assert.ok(ln.trackingEm >= -0.008 - 1e-6, 'small font negative tracking clamped >= -0.008em: ' + ln.trackingEm);
+}
+
+// Smart Skip Guard checks
+assert.equal(C.computeGoodRagLines(ragSamples[1].text, { maxWidth: 240, fontSize: 16, mode: 'off' }).skippedReason, 'mode-off');
+assert.equal(C.computeGoodRagLines(ragSamples[1].text, { maxWidth: 112, fontSize: 16, mode: 'near-perfect' }).skippedReason, 'narrow-box');
+assert.equal(C.computeGoodRagLines(ragSamples[1].text, { maxWidth: 240, fontSize: 16, mode: 'near-perfect', isHeading: true }).skippedReason, 'heading');
+assert.equal(C.computeGoodRagLines(ragSamples[1].text, { maxWidth: 240, fontSize: 16, mode: 'near-perfect', role: 'header' }).skippedReason, 'heading');
+assert.equal(C.computeGoodRagLines(ragSamples[1].text, { maxWidth: 240, fontSize: 16, mode: 'near-perfect', role: 'metric' }).skippedReason, 'metric-or-badge');
+assert.equal(C.computeGoodRagLines(ragSamples[1].text, { maxWidth: 240, fontSize: 16, mode: 'near-perfect', align: 'center' }).skippedReason, 'non-left-align');
+assert.equal(C.computeGoodRagLines(ragSamples[1].text, { maxWidth: 240, fontSize: 16, mode: 'near-perfect', align: 'right' }).skippedReason, 'non-left-align');
+assert.equal(C.computeGoodRagLines('짧은 카드 설명입니다', { maxWidth: 240, fontSize: 16, mode: 'near-perfect' }).skippedReason, 'short-text');
+assert.equal(C.computeGoodRagLines('다섯 어절 이지만 한 줄 문구 입니다', { maxWidth: 480, fontSize: 16, mode: 'near-perfect' }).skippedReason, 'single-line');
+// Already balanced paragraph (fixed deterministic measurer: 10px per char)
+const fixedMeasure = s => s.length * 10;
+const balancedText = 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu';
+const balancedCheck = C.computeGoodRagLines(balancedText, {
+  maxWidth: 240, fontSize: 16, mode: 'near-perfect', measure: fixedMeasure
+});
+assert.equal(balancedCheck.applied, false);
+assert.equal(balancedCheck.skippedReason, 'already-balanced');
+
+// Structural board ragMode off vs near-perfect rendering & auditBoardRag
+const ragBoard = C.createEmptyBoard('compare', 'Good Rag 도식 검증');
+ragBoard.compare.pairs = [
+  {
+    id: 'p1', category: '문단 조판',
+    leftTitle: '기존 단순 줄바꿈',
+    leftDesc: '단계별 추진 일정과 세부 실행 과제를 표준 양식에 따라 정리하고 현장 점검 결과를 차기 계획 수립 과정에 체계적으로 반영합니다.',
+    rightTitle: 'Good Rag 보정 적용',
+    rightDesc: 'Automated typography balancing improves the right edge of multi-line diagram cards while preserving every single character in the report.',
+    badge: '개선', status: 'highlight'
+  },
+  {
+    id: 'p2', category: '혼합 구문',
+    leftTitle: '한영 혼합 설명',
+    leftDesc: 'Figure 3 기준 160 mm 전폭 카드에서 총 12건의 지표와 the pipeline 결과를 점검하고 및 후속 개선 과제를 정리합니다.',
+    rightTitle: '품질 기준 검증',
+    rightDesc: '표준 분류 체계에 따라 핵심 지표와 운영 기준을 단계적으로 검증하고 일관된 품질을 유지하는 절차를 완료합니다.',
+    badge: '검증', status: 'normal'
+  }
+];
+const svgRagOff = C.renderBoardSVG({ ...ragBoard, ragMode: 'off' }, { asString: true });
+assert.doesNotMatch(svgRagOff, /data-good-rag=/);
+assert.doesNotMatch(svgRagOff, /letter-spacing=/);
+const ragBoardOn = { ...ragBoard, ragMode: 'near-perfect' };
+const svgRagOn = C.renderBoardSVG(ragBoardOn, { asString: true });
+assert.match(svgRagOn, /data-good-rag="near-perfect"/);
+assert.match(svgRagOn, /<tspan\b[^>]*letter-spacing="[^"]+em"/);
+assert.equal(C.hasPrivate(svgRagOn), false);
+const ragAudit = C.auditBoardRag(ragBoardOn);
+assert.ok(ragAudit.appliedCount >= 2, 'ragAudit appliedCount >= 2, got ' + ragAudit.appliedCount);
+assert.ok(ragAudit.avgAfterSpreadPct <= ragAudit.avgBeforeSpreadPct, 'ragAudit spread improved');
+assert.ok(ragAudit.skippedCount >= 1, 'headings/badges skipped');
+assert.ok(C.diffBoards(ragBoard, ragBoardOn).some(line => line.includes('Good Rag')));
+assert.ok(C.computeBoardDiff(ragBoard, ragBoardOn).metaChanges.some(c => c.field === 'ragMode'));
+
+// Scene board Good Rag integration (no overflow, <tspan letter-spacing> emitted)
+const ragSceneBoard = C.createEmptyBoard('process', 'Scene Good Rag 검증');
+ragSceneBoard.ragMode = 'near-perfect';
+ragSceneBoard.scene = {
+  width: 600, height: 320, enabled: true, edges: [],
+  layers: [
+    { id: 'layer-bg', name: '배경', visible: true, locked: false },
+    { id: 'layer-cards', name: '카드', visible: true, locked: false }
+  ],
+  nodes: [
+    C.createSceneNode({
+      id: 'sc-card', x: 24, y: 24, w: 244, h: 220, layerId: 'layer-cards', groupId: 'grp-1', role: 'card',
+      graphic: { ...C.createGraphic('rect'), fill: '#F8FAFC', stroke: '#002F8D', strokeWidth: 1.5, radius: 8 }
+    }),
+    C.createSceneNode({
+      id: 'sc-head', x: 38, y: 38, w: 216, h: 28, title: '혼합 문단 카드 제목', titleSize: 18,
+      layerId: 'layer-cards', groupId: 'grp-1', role: 'header',
+      graphic: { ...C.createGraphic('text'), fill: '#002F8D', fontWeight: 700, lineHeight: 24, baseline: 19 }
+    }),
+    C.createSceneNode({
+      id: 'sc-body', x: 38, y: 74, w: 216, h: 150,
+      title: 'Figure 3 기준 160 mm 전폭 카드에서 총 12건의 지표와 the pipeline 결과를 점검하고 및 후속 개선 과제를 체계적으로 정리합니다.',
+      titleSize: 16, layerId: 'layer-cards', groupId: 'grp-1', role: 'body',
+      graphic: { ...C.createGraphic('text'), fill: '#121C2D', fontWeight: 500, lineHeight: 22, baseline: 17 }
+    })
+  ]
+};
+assert.equal(C.measureSceneLayout(ragSceneBoard).overflow.length, 0, 'scene Good Rag must not overflow');
+const sceneRagSvg = C.renderBoardSVG(ragSceneBoard, { asString: true });
+assert.match(sceneRagSvg, /data-good-rag="near-perfect"/);
+assert.match(sceneRagSvg, /<tspan\b[^>]*letter-spacing="[^"]+em"/);
+const sceneRagExport = C.serializeSVGForExport(ragSceneBoard);
+assert.match(sceneRagExport, /<tspan\b[^>]*letter-spacing="[^"]+em"/);
+console.log('Good Rag 엔진: 원문 100% 보존·외톨이 해소·한영 결합·소형 글자 클램프·자동 스킵·SVG 렌더/검수 통과');
