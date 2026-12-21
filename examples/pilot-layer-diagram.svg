@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0,0,600,590">
+  <title>연구과제 3단계 추진체계 및 핵심 성과지표 매트릭스</title>
+  <g id="layer-bg" data-dp-label="배경·프레임">
+    <rect x="0" y="0" width="600" height="590" fill="#ffffff" data-dp-role="bg"/>
+    <line x1="20" y1="98" x2="580" y2="98" stroke="#002F8D" stroke-width="2.2" data-dp-role="bg"/>
+    <rect x="20" y="346" width="560" height="196" rx="10" fill="#F8FAFC" stroke="#9FB5D6" stroke-width="1.6" data-dp-role="bg"/>
+  </g>
+  <g id="layer-connectors" data-dp-label="연결선·화살표">
+    <line id="edge-stage-12" data-from="card-01" data-to="card-02" data-from-port="e" data-to-port="w" data-kind="flow" data-dp-role="connector" x1="190" y1="202" x2="215" y2="202" stroke="#002F8D" stroke-width="2.8"/>
+    <line id="edge-stage-23" data-from="card-02" data-to="card-03" data-from-port="e" data-to-port="w" data-kind="flow" data-dp-role="connector" x1="385" y1="202" x2="410" y2="202" stroke="#002F8D" stroke-width="2.8"/>
+    <polyline id="edge-feedback-31" data-from="card-03" data-to="card-01" data-from-port="s" data-to-port="s" data-kind="feedback" data-label="성과 환류 · 차기 반영" data-dp-role="connector" points="495,288 495,318 105,318 105,288" fill="none" stroke="#0F766E" stroke-width="2.6" stroke-dasharray="7 4"/>
+  </g>
+  <g id="layer-cards" data-dp-label="단계 카드·성과표">
+    <g data-dp-group="card-01" data-dp-label="01단계: 기반 설계">
+      <rect x="20" y="114" width="170" height="174" rx="8" fill="#EDF2FC" stroke="#002F8D" stroke-width="1.8" data-dp-role="card"/>
+      <rect x="32" y="126" width="146" height="28" rx="5" fill="#002F8D" stroke="none" data-dp-role="badge"/>
+      <text x="105" y="146" text-anchor="middle" font-size="16" font-weight="700" fill="#FFFFFF" data-dp-role="badge">01 · 기반 설계</text>
+      <text x="32" y="178" font-size="17" font-weight="700" fill="#121C2D" data-dp-role="header">요구 분석·기준 수립</text>
+      <text x="32" y="206" font-size="16" font-weight="500" fill="#1E293B" data-dp-role="body"><tspan x="32" dy="0">현황 진단 및 범위 확정</tspan><tspan x="32" dy="24">표준 분류 체계 정의</tspan><tspan x="32" dy="24">추진 일정·역할 배정</tspan></text>
+    </g>
+    <g data-dp-group="card-02" data-dp-label="02단계: 시범 구축">
+      <rect x="215" y="114" width="170" height="174" rx="8" fill="#E3F4EF" stroke="#0F766E" stroke-width="1.8" data-dp-role="card"/>
+      <rect x="227" y="126" width="146" height="28" rx="5" fill="#0F766E" stroke="none" data-dp-role="badge"/>
+      <text x="300" y="146" text-anchor="middle" font-size="16" font-weight="700" fill="#FFFFFF" data-dp-role="badge">02 · 시범 구축</text>
+      <text x="227" y="178" font-size="17" font-weight="700" fill="#121C2D" data-dp-role="header">핵심 모듈 구현·검증</text>
+      <text x="227" y="206" font-size="16" font-weight="500" fill="#1E293B" data-dp-role="body"><tspan x="227" dy="0">시범 모델 연계 개발</tspan><tspan x="227" dy="24">품질 지표 계측 점검</tspan><tspan x="227" dy="24">현장 시범 적용·보완</tspan></text>
+    </g>
+    <g data-dp-group="card-03" data-dp-label="03단계: 확산 정착">
+      <rect x="410" y="114" width="170" height="174" rx="8" fill="#FFFFFF" stroke="#1E3A8A" stroke-width="2" data-dp-role="card"/>
+      <rect x="422" y="126" width="146" height="28" rx="5" fill="#1E3A8A" stroke="none" data-dp-role="badge"/>
+      <text x="495" y="146" text-anchor="middle" font-size="16" font-weight="700" fill="#FFFFFF" data-dp-role="badge">03 · 확산 정착</text>
+      <text x="422" y="178" font-size="17" font-weight="700" fill="#121C2D" data-dp-role="header">전면 확산·성과 환류</text>
+      <text x="422" y="206" font-size="16" font-weight="500" fill="#1E293B" data-dp-role="body"><tspan x="422" dy="0">운영 매뉴얼 표준화</tspan><tspan x="422" dy="24">정기 성과 평가 시행</tspan><tspan x="422" dy="24">차기 고도화 과제 도출</tspan></text>
+    </g>
+    <g data-dp-group="kpi-01" data-dp-label="성과지표 A: 처리 효율">
+      <rect x="34" y="388" width="168" height="138" rx="7" fill="#FFFFFF" stroke="#64748B" stroke-width="1.6" data-dp-role="card"/>
+      <text x="46" y="414" font-size="16" font-weight="700" fill="#002F8D" data-dp-role="header">A · 처리 효율</text>
+      <text x="46" y="452" font-size="22" font-weight="800" fill="#121C2D" data-dp-role="metric">35% 단축</text>
+      <text x="46" y="482" font-size="16" font-weight="500" fill="#334155" data-dp-role="body"><tspan x="46" dy="0">검토 주기 표준화</tspan><tspan x="46" dy="22">재작업 비율 최소화</tspan></text>
+    </g>
+    <g data-dp-group="kpi-02" data-dp-label="성과지표 B: 품질 적합">
+      <rect x="216" y="388" width="168" height="138" rx="7" fill="#FFFFFF" stroke="#0F766E" stroke-width="1.6" data-dp-role="card"/>
+      <text x="228" y="414" font-size="16" font-weight="700" fill="#0F766E" data-dp-role="header">B · 품질 적합</text>
+      <text x="228" y="452" font-size="22" font-weight="800" fill="#121C2D" data-dp-role="metric">98% 이상</text>
+      <text x="228" y="482" font-size="16" font-weight="500" fill="#334155" data-dp-role="body"><tspan x="228" dy="0">인쇄 가독성 통과</tspan><tspan x="228" dy="22">명도 대비 기준 준수</tspan></text>
+    </g>
+    <g data-dp-group="kpi-03" data-dp-label="성과지표 C: 현장 확산">
+      <rect x="398" y="388" width="168" height="138" rx="7" fill="#FFFFFF" stroke="#1E3A8A" stroke-width="1.6" data-dp-role="card"/>
+      <text x="410" y="414" font-size="16" font-weight="700" fill="#1E3A8A" data-dp-role="header">C · 현장 확산</text>
+      <text x="410" y="452" font-size="22" font-weight="800" fill="#121C2D" data-dp-role="metric">3개 부문</text>
+      <text x="410" y="482" font-size="16" font-weight="500" fill="#334155" data-dp-role="body"><tspan x="410" dy="0">표준 양식 보급</tspan><tspan x="410" dy="22">운영 이력 상시 공유</tspan></text>
+    </g>
+  </g>
+  <g id="layer-labels" data-dp-label="제목·라벨">
+    <g data-dp-group="title-block" data-dp-label="상단 머리말·제목">
+      <text x="20" y="34" font-size="16" font-weight="700" fill="#0F766E" data-dp-role="badge">연구추진체계 · 합성 파일럿</text>
+      <text x="20" y="66" font-size="24" font-weight="800" fill="#002F8D" data-dp-role="header">연구과제 3단계 추진체계 및 성과 매트릭스</text>
+      <text x="20" y="88" font-size="16" font-weight="500" fill="#334155" data-dp-role="body">단계별 핵심 과업과 환류 검증·성과지표를 통합 관리합니다</text>
+    </g>
+    <g data-dp-group="matrix-heading" data-dp-label="성과표 섹션 제목">
+      <text x="34" y="374" font-size="17" font-weight="700" fill="#002F8D" data-dp-role="header">핵심 성과지표 매트릭스 (3열 요약)</text>
+    </g>
+  </g>
+  <g id="layer-annotations" data-dp-label="주석·콜아웃">
+    <g data-dp-group="legend-note" data-dp-label="범례 및 인쇄 안내">
+      <text x="20" y="572" font-size="16" font-weight="500" fill="#334155" data-dp-role="callout">표기 기준: 실선(순차 추진) · 파선(성과 환류) · 번호(01~03 단계 및 지표 A~C)</text>
+    </g>
+  </g>
+</svg>

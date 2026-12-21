@@ -602,6 +602,36 @@ p { margin: 5px 0; line-height: 1.45; }
   stroke-width: 1.5px;
   pointer-events: none;
 }
+.scene-editable .scene-group-frame {
+  fill: rgba(0, 47, 141, 0.04);
+  stroke: #002F8D;
+  stroke-width: 2px;
+  pointer-events: none;
+}
+.scene-editable .scene-group-editing-frame {
+  fill: none;
+  stroke: #0f766e;
+  stroke-width: 1.8px;
+  stroke-dasharray: 6 3;
+  pointer-events: none;
+}
+.scene-editable .scene-group-tag {
+  fill: #002F8D;
+  pointer-events: none;
+}
+.scene-editable .scene-group-tag-text {
+  fill: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  pointer-events: none;
+}
+.scene-editable .scene-audit-highlight {
+  fill: rgba(217, 119, 6, 0.14);
+  stroke: #d97706;
+  stroke-width: 2.4px;
+  stroke-dasharray: 5 3;
+  pointer-events: none;
+}
 .scene-editable [data-scene-handle] {
   fill: #ffffff;
   stroke: #002F8D;
@@ -714,6 +744,110 @@ p { margin: 5px 0; line-height: 1.45; }
 }
 .finding-card.err { border-left: 3px solid var(--plate-warn); }
 .finding-card .snippet { font-family: var(--font-mono); font-size: 11.5px; color: var(--plate-muted); word-break: break-all; margin: 3px 0; }
+
+/* 3-Level Layer Tree (Layer -> Group -> Element) */
+.layer-tree { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.lt-folder { border-bottom: 1px solid var(--plate-line); padding-bottom: 4px; }
+.lt-folder:last-child { border-bottom: 0; }
+.lt-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 28px;
+}
+.lt-row.lt-layer-head { font-weight: 650; }
+.lt-row.lt-group-head { padding-left: 12px; }
+.lt-row.lt-item-row { padding-left: 24px; }
+.lt-row.lt-item-row.ungrouped { padding-left: 12px; }
+.lt-row.is-hidden > .lt-main { opacity: 0.45; }
+.lt-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  text-align: left;
+  padding: 4px 6px;
+  font-size: 12px;
+  border-color: transparent;
+  background: transparent;
+}
+.lt-main:hover { background: var(--plate-elevated); border-color: var(--plate-line); }
+.lt-main[aria-pressed="true"] {
+  background: var(--plate-pale);
+  color: var(--plate-active-ink);
+  border-color: var(--plate-active-line);
+}
+.lt-caret {
+  width: 18px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--plate-muted);
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-size: 10px;
+}
+.lt-icon-btn {
+  width: 20px;
+  height: 22px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-size: 10.5px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--plate-muted);
+}
+.lt-icon-btn:hover { background: var(--plate-elevated); border-color: var(--plate-line); color: var(--plate-ink); }
+.lt-icon-btn[aria-pressed="true"] { background: var(--plate-pale); color: var(--plate-active-ink); border-color: var(--plate-active-line); }
+.lt-icon-btn svg { width: 13px; height: 13px; stroke-width: 2; }
+.lt-role { font-size: 10.5px; color: var(--plate-muted); flex: none; }
+
+/* Group Internal Edit Mode Bar */
+.group-edit-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 12px;
+  background: var(--plate-ok-bg);
+  color: var(--plate-ok);
+  border-bottom: 1px solid var(--plate-line);
+  font-size: 12px;
+  font-weight: 600;
+}
+.group-edit-bar button { padding: 3px 8px; font-size: 11.5px; }
+.inspector-group-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--plate-ok-bg);
+  color: var(--plate-ok);
+  font-size: 12px;
+  font-weight: 600;
+}
+.svg-paste-box { font-family: var(--font-mono); font-size: 11.5px; min-height: 76px; }
+.audit-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.audit-card {
+  padding: 7px 8px;
+  border: 1px solid var(--plate-line);
+  border-left: 3px solid var(--plate-warn);
+  border-radius: var(--radius-sm);
+  background: var(--plate-bg);
+  font-size: 12px;
+}
+.audit-card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 3px; }
+.audit-card-msg { color: var(--plate-ink); line-height: 1.4; margin-bottom: 5px; word-break: keep-all; }
+.audit-card .row button { padding: 3px 7px; font-size: 11.5px; }
 
 .json-box { font-family: var(--font-mono); font-size: 11.5px; min-height: 180px; }
 

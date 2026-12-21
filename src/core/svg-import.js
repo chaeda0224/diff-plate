@@ -290,13 +290,24 @@
     return [minX, minY, maxX, maxY];
   }
 
+  const LAYER_DEFAULT_NAMES = {
+    'layer-bg': '배경·프레임',
+    'layer-connectors': '연결선·화살표',
+    'layer-cards': '카드·항목',
+    'layer-labels': '제목·라벨',
+    'layer-annotations': '주석·콜아웃'
+  };
+  const VALID_ROLES = new Set(['card', 'header', 'body', 'badge', 'metric', 'arrow', 'connector', 'callout', 'bg']);
+  const VALID_PORTS = new Set(['auto', 'n', 'e', 's', 'w']);
+  const VALID_EDGE_KINDS = new Set(['flow', 'hierarchy', 'feedback']);
+
   function estimateTextWidth(text, fontSize) {
     let total = 0;
     for (const ch of String(text ?? '')) {
-      if (/\s/.test(ch)) total += .34;
-      else if (/[ilIjt.,:;!'|]/.test(ch)) total += .36;
-      else if (/[\x20-\x7e]/.test(ch)) total += .66;
-      else total += 1.04;
+      if (/\s/.test(ch)) total += .30;
+      else if (/[ilIjt.,:;!'|·]/.test(ch)) total += .36;
+      else if (/[\x20-\x7e]/.test(ch)) total += .58;
+      else total += .88;
     }
     return total * fontSize;
   }
@@ -304,21 +315,35 @@
   function collectTextLines(el) {
     const lines = [];
     let direct = '';
+    let detectedDy = 0;
+    let prevY = el.attrs.y !== undefined ? parseLength(el.attrs.y, NaN) : NaN;
     for (const child of el.children) {
       if (child.tag === '#text') {
         direct += child.text;
       } else if (child.tag === 'tspan') {
         const spanText = child.children.filter(c => c.tag === '#text').map(c => c.text).join('');
-        if (child.attrs.dy && parseFloat(child.attrs.dy) > 0 && (direct || lines.length)) {
+        const dy = child.attrs.dy !== undefined ? parseLength(child.attrs.dy, 0) : 0;
+        const explicitY = child.attrs.y !== undefined ? parseLength(child.attrs.y, NaN) : NaN;
+        const yStep = Number.isFinite(explicitY) && Number.isFinite(prevY) ? explicitY - prevY : 0;
+        if (dy > 0 && (direct || lines.length)) {
           if (direct) { lines.push(direct); direct = ''; }
           lines.push(spanText);
+          if (!detectedDy) detectedDy = dy;
+        } else if (yStep > 2 && (direct || lines.length)) {
+          if (direct) { lines.push(direct); direct = ''; }
+          lines.push(spanText);
+          if (!detectedDy) detectedDy = yStep;
+          prevY = explicitY;
         } else {
           direct += spanText;
+          if (Number.isFinite(explicitY)) prevY = explicitY;
         }
       }
     }
     if (direct || !lines.length) lines.push(direct);
-    return lines.filter((line, idx) => line.length > 0 || idx === 0);
+    const cleaned = lines.filter((line, idx) => line.length > 0 || idx === 0);
+    cleaned.detectedDy = detectedDy;
+    return cleaned;
   }
 
   function snapWeight(raw) {
@@ -358,35 +383,132 @@
     const docTitle = titleEl ? titleEl.children.filter(c => c.tag === '#text').map(c => c.text).join('').trim() : '';
 
     const nodes = [];
+    const pendingEdges = [];
+    const layers = [];
+    const layerMap = new Map();
+    const usedIds = new Set();
+    const groupIds = new Set();
     const warnings = [];
-    const stats = { textNodes: 0, shapes: 0, lines: 0, rawSvgNodes: 0, strippedDangerous };
+    const stats = { textNodes: 0, shapes: 0, lines: 0, rawSvgNodes: 0, edges: 0, layers: 0, groups: 0, strippedDangerous };
     if (strippedDangerous > 0) warnings.push('안전하지 않은 SVG 요소 또는 속성 ' + strippedDangerous + '개를 제거했습니다.');
     let serial = 0;
-    const nextNodeId = prefix => prefix + '-' + (++serial);
+    const nextNodeId = prefix => {
+      let candidate;
+      do { candidate = prefix + '-' + (++serial); } while (usedIds.has(candidate));
+      usedIds.add(candidate);
+      return candidate;
+    };
+    const claimId = (rawId, prefix) => {
+      const cleaned = typeof rawId === 'string' ? rawId.trim() : '';
+      if (cleaned && !usedIds.has(cleaned) && !['__proto__', 'constructor', 'prototype'].includes(cleaned)) {
+        usedIds.add(cleaned);
+        return cleaned;
+      }
+      return nextNodeId(prefix);
+    };
 
     const groupTextByParent = Boolean(options.groupTextByParent);
+
+    function registerLayer(layerId, el) {
+      if (layerMap.has(layerId)) return layerMap.get(layerId);
+      const name = (el?.attrs?.['data-dp-label'] || LAYER_DEFAULT_NAMES[layerId] || layerId).slice(0, 120);
+      const visible = el ? (el.attrs.display !== 'none' && el.attrs.visibility !== 'hidden') : true;
+      const locked = el ? el.attrs['data-dp-locked'] === 'true' : false;
+      const entry = { id: layerId, name, visible, locked };
+      layerMap.set(layerId, entry);
+      layers.push(entry);
+      return entry;
+    }
 
     function mergeStyle(parentStyle, el) {
       const inline = parseStyleAttr(el.attrs.style);
       const pick = key => inline[key] ?? el.attrs[key];
       const next = { ...parentStyle };
-      for (const key of ['fill', 'stroke', 'stroke-width', 'font-size', 'font-weight', 'text-anchor', 'opacity', 'color']) {
+      for (const key of ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'font-size', 'font-weight', 'text-anchor', 'opacity', 'color']) {
         const val = pick(key);
         if (val !== undefined) next[key] = val;
       }
       return next;
     }
 
-    function pushNode(node) {
+    function resolveNodeMeta(el, ctx) {
+      const meta = {};
+      const layerId = ctx.layerId;
+      const groupId = (el.attrs['data-dp-group'] || ctx.groupId || '').trim().slice(0, 80);
+      const groupLabel = (el.attrs['data-dp-group'] ? (el.attrs['data-dp-label'] || ctx.groupLabel) : ctx.groupLabel || '').trim().slice(0, 160);
+      const rawRole = (el.attrs['data-dp-role'] || ctx.role || '').trim().toLowerCase();
+      const locked = el.attrs['data-dp-locked'] === 'true' || Boolean(ctx.locked);
+      const hidden = el.attrs['data-dp-hidden'] === 'true' || Boolean(ctx.hidden);
+      if (layerId) meta.layerId = layerId;
+      if (groupId) {
+        meta.groupId = groupId;
+        groupIds.add(groupId);
+        if (groupLabel) meta.groupLabel = groupLabel;
+      }
+      if (VALID_ROLES.has(rawRole)) meta.role = rawRole;
+      if (locked) meta.locked = true;
+      if (hidden) meta.hidden = true;
+      return meta;
+    }
+
+    function pushNode(node, meta = {}) {
       if (nodes.length >= 400) return;
       const x = clamp(round(node.x), 0, 599);
       const y = clamp(round(node.y), 0, Math.max(0, sceneHeight - 1));
       const w = clamp(round(node.w), 1, Math.max(1, round(600 - x)));
       const h = clamp(round(node.h), 1, Math.max(1, round(sceneHeight - y)));
-      nodes.push(Core.createSceneNode({ ...node, x, y, w, h }));
+      nodes.push(Core.createSceneNode({ ...node, ...meta, x, y, w, h }));
     }
 
-    function addRawElement(el, m, style) {
+    function collectConnectorEdge(el, m, style, ctx) {
+      const from = (el.attrs['data-from'] || '').trim();
+      const to = (el.attrs['data-to'] || '').trim();
+      if (!from || !to || from === to) return false;
+      const rawFromPort = (el.attrs['data-from-port'] || 'auto').trim().toLowerCase();
+      const rawToPort = (el.attrs['data-to-port'] || 'auto').trim().toLowerCase();
+      const rawKind = (el.attrs['data-kind'] || 'flow').trim().toLowerCase();
+      const fromPort = VALID_PORTS.has(rawFromPort) ? rawFromPort : 'auto';
+      const toPort = VALID_PORTS.has(rawToPort) ? rawToPort : 'auto';
+      const kind = VALID_EDGE_KINDS.has(rawKind) ? rawKind : 'flow';
+      const label = (el.attrs['data-label'] || '').trim().slice(0, 160);
+      // Inspect child wire styling if this is a wrapper <g>
+      let wireStyle = style;
+      if (el.tag === 'g' && Array.isArray(el.children)) {
+        const wireEl = el.children.find(c =>
+          (c.tag === 'polyline' || c.tag === 'line' || c.tag === 'path') &&
+          c.attrs.stroke && c.attrs.stroke !== 'transparent' && c.attrs.stroke.toLowerCase() !== '#ffffff'
+        );
+        if (wireEl) wireStyle = mergeStyle(style, wireEl);
+      }
+      const strokeHex = normalizeColor(wireStyle.stroke);
+      const dash = (wireStyle['stroke-dasharray'] || '').trim();
+      const rawEdgeStyle = (el.attrs['data-edge-style'] || '').trim().toLowerCase();
+      let edgeStyle = 'solid';
+      if (['solid', 'dashed', 'both', 'line'].includes(rawEdgeStyle)) edgeStyle = rawEdgeStyle;
+      else if (kind === 'feedback' || (dash && dash !== 'none')) edgeStyle = 'dashed';
+      else if (el.attrs['data-arrow'] === 'both') edgeStyle = 'both';
+      else if (el.attrs['data-arrow'] === 'none') edgeStyle = 'line';
+      const sw = clamp(round(parseLength(wireStyle['stroke-width'], 2.8) * Math.hypot(m[0], m[1])), .5, 16);
+      const headAttr = el.attrs['data-head'] !== undefined ? clamp(round(parseLength(el.attrs['data-head'], 11)), 0, 40) : 11;
+      const edge = {
+        id: claimId(el.attrs.id, 'edge'),
+        from, to, fromPort, toPort,
+        style: edgeStyle,
+        kind,
+        tone: kind === 'feedback' ? 'teal' : 'blue',
+        label,
+        via: [],
+        labelAt: null,
+        weight: sw,
+        head: headAttr
+      };
+      if (strokeHex && strokeHex !== 'none') edge.color = strokeHex;
+      if (ctx.layerId) edge.layerId = ctx.layerId;
+      pendingEdges.push(edge);
+      return true;
+    }
+
+    function addRawElement(el, m, style, meta = {}) {
       let localBox = null;
       if (el.tag === 'path') localBox = pathBounds(el.attrs.d);
       else if (el.tag === 'polygon' || el.tag === 'polyline') localBox = pointsBounds(el.attrs.points);
@@ -430,9 +552,9 @@
       const markup = '<g ' + gAttrs + '>' + safeInner + '</g>';
       stats.rawSvgNodes++;
       pushNode({
-        id: nextNodeId('svg'),
+        id: claimId(el.attrs.id, 'svg'),
         x: x1, y: y1, w, h,
-        title: el.tag === 'svg' ? '아이콘' : el.tag === 'polygon' ? '화살촉·도형' : '벡터 요소',
+        title: el.attrs['data-dp-label'] || (el.tag === 'svg' ? '아이콘' : el.tag === 'polygon' ? '화살촉·도형' : '벡터 요소'),
         graphic: {
           ...Core.createGraphic('rawSvg'),
           fill: fill || 'none',
@@ -442,26 +564,54 @@
           origW: w,
           origH: h
         }
-      });
+      }, meta);
     }
 
-    function walk(container, parentM, parentStyle) {
+    function walk(container, parentM, parentStyle, ctx) {
       const children = container.children || [];
       let i = 0;
       while (i < children.length && nodes.length < 400) {
         const el = children[i];
         i++;
         if (el.tag === '#text' || SKIP_TAGS.has(el.tag) || el.tag === 'title') continue;
-        if (el.attrs.display === 'none' || el.attrs.visibility === 'hidden') continue;
+        const isLayerGroup = el.tag === 'g' && typeof el.attrs.id === 'string' && el.attrs.id.startsWith('layer-');
+        if (!isLayerGroup && (el.attrs.display === 'none' || el.attrs.visibility === 'hidden')) continue;
         const style = mergeStyle(parentStyle, el);
         const m = el.attrs.transform ? mulMatrix(parentM, parseTransform(el.attrs.transform)) : parentM;
 
         if (el.tag === 'g') {
-          walk(el, m, style);
+          if (el.attrs['data-from'] && el.attrs['data-to']) {
+            collectConnectorEdge(el, m, style, ctx);
+            continue;
+          }
+          const nextCtx = { ...ctx };
+          if (isLayerGroup) {
+            registerLayer(el.attrs.id, el);
+            nextCtx.layerId = el.attrs.id;
+          }
+          if (el.attrs['data-dp-group']) {
+            nextCtx.groupId = el.attrs['data-dp-group'].trim().slice(0, 80);
+            groupIds.add(nextCtx.groupId);
+            if (el.attrs['data-dp-label']) nextCtx.groupLabel = el.attrs['data-dp-label'].trim().slice(0, 160);
+          }
+          if (el.attrs['data-dp-role'] && VALID_ROLES.has(el.attrs['data-dp-role'].trim().toLowerCase())) {
+            nextCtx.role = el.attrs['data-dp-role'].trim().toLowerCase();
+          }
+          if (el.attrs['data-dp-locked'] === 'true') nextCtx.locked = true;
+          walk(el, m, style, nextCtx);
           continue;
         }
+
+        if ((el.tag === 'line' || el.tag === 'polyline' || el.tag === 'path') &&
+            el.attrs['data-from'] && el.attrs['data-to']) {
+          collectConnectorEdge(el, m, style, ctx);
+          continue;
+        }
+
+        const meta = resolveNodeMeta(el, ctx);
+
         if (el.tag === 'svg') {
-          addRawElement(el, m, style);
+          addRawElement(el, m, style, meta);
           continue;
         }
 
@@ -483,11 +633,13 @@
             continue;
           }
           const radius = clamp(round(parseLength(el.attrs.rx ?? el.attrs.ry, 0) * m[0]), 0, 80);
+          const dash = style['stroke-dasharray'] && style['stroke-dasharray'] !== 'none' ? String(style['stroke-dasharray']).slice(0, 32) : '';
           stats.shapes++;
           pushNode({
-            id: nextNodeId('rect'), x, y, w, h, title: '사각형',
-            graphic: { ...Core.createGraphic('rect'), fill, stroke, strokeWidth, radius }
-          });
+            id: claimId(el.attrs.id, 'rect'), x, y, w, h,
+            title: el.attrs['data-dp-label'] || (meta.role === 'card' ? '카드 배경' : meta.role === 'badge' ? '배지 배경' : '사각형'),
+            graphic: { ...Core.createGraphic('rect'), fill, stroke, strokeWidth, radius, ...(dash ? { strokeDash: dash } : {}) }
+          }, meta);
           continue;
         }
 
@@ -504,11 +656,13 @@
           const stroke = normalizeColor(style.stroke) ?? 'none';
           const strokeWidth = stroke === 'none' ? 0 : clamp(round(parseLength(style['stroke-width'], 1) * m[0]), 0, 20);
           if (fill === 'none' && stroke === 'none') continue;
+          const dash = style['stroke-dasharray'] && style['stroke-dasharray'] !== 'none' ? String(style['stroke-dasharray']).slice(0, 32) : '';
           stats.shapes++;
           pushNode({
-            id: nextNodeId('ellipse'), x: cx - rx, y: cy - ry, w: rx * 2, h: ry * 2, title: '원',
-            graphic: { ...Core.createGraphic('ellipse'), fill, stroke, strokeWidth }
-          });
+            id: claimId(el.attrs.id, 'ellipse'), x: cx - rx, y: cy - ry, w: rx * 2, h: ry * 2,
+            title: el.attrs['data-dp-label'] || '원',
+            graphic: { ...Core.createGraphic('ellipse'), fill, stroke, strokeWidth, ...(dash ? { strokeDash: dash } : {}) }
+          }, meta);
           continue;
         }
 
@@ -526,11 +680,13 @@
           const by = maxY - minY < 2 ? minY - 1 : minY;
           const start = [clamp(round((x1 - bx) / w), 0, 1), clamp(round((y1 - by) / h), 0, 1)];
           const end = [clamp(round((x2 - bx) / w), 0, 1), clamp(round((y2 - by) / h), 0, 1)];
+          const dash = style['stroke-dasharray'] && style['stroke-dasharray'] !== 'none' ? String(style['stroke-dasharray']).slice(0, 32) : '';
           stats.lines++;
           pushNode({
-            id: nextNodeId('line'), x: bx, y: by, w, h, title: '선',
-            graphic: { ...Core.createGraphic('line'), stroke, strokeWidth, start, end, head: 0 }
-          });
+            id: claimId(el.attrs.id, 'line'), x: bx, y: by, w, h,
+            title: el.attrs['data-dp-label'] || '선',
+            graphic: { ...Core.createGraphic('line'), stroke, strokeWidth, start, end, head: 0, ...(dash ? { strokeDash: dash } : {}) }
+          }, meta);
           continue;
         }
 
@@ -544,9 +700,9 @@
           const stroke = normalizeColor(style.stroke) ?? 'none';
           const strokeWidth = stroke === 'none' ? 0 : clamp(round(parseLength(style['stroke-width'], 0) * m[0]), 0, 20);
           const [tx, ty] = applyMatrix(m, parseLength(el.attrs.x, 0), parseLength(el.attrs.y, 0));
-          let lineHeight = clamp(round(fontSize * 1.24), 8, 120);
+          let lineHeight = clamp(round(lines.detectedDy > 0 ? lines.detectedDy * Math.hypot(m[0], m[1]) : fontSize * 1.24), 8, 120);
 
-          if (groupTextByParent) {
+          if (groupTextByParent || Boolean(ctx.role)) {
             let lastY = ty;
             while (i < children.length && children[i].tag === 'text') {
               const sibling = children[i];
@@ -571,14 +727,14 @@
           if (!content) continue;
           const attrLen = parseLength(el.attrs.textlength, 0) * m[0];
           const longest = Math.max(attrLen, ...lines.map(l => estimateTextWidth(l, fontSize)));
-          const boxW = clamp(round(longest * 1.12 + 8), 16, 598);
+          const boxW = clamp(round(longest * 1.04 + 6), 16, 598);
           const baseline = clamp(round(fontSize * 1.05), 4, 120);
           const boxH = clamp(round(baseline + (lines.length - 1) * lineHeight + fontSize * .42), Math.ceil(fontSize * 1.35), sceneHeight);
           const boxX = align === 'center' ? tx - boxW / 2 : align === 'right' ? tx - boxW : tx;
           const boxY = ty - baseline;
           stats.textNodes++;
           pushNode({
-            id: nextNodeId('text'),
+            id: claimId(el.attrs.id, 'text'),
             x: clamp(boxX, 0, Math.max(0, 600 - boxW)),
             y: clamp(boxY, 0, Math.max(0, sceneHeight - boxH)),
             w: boxW,
@@ -587,20 +743,33 @@
             titleSize: fontSize,
             align,
             graphic: { ...Core.createGraphic('text'), fill, stroke, strokeWidth, fontWeight, lineHeight, baseline }
-          });
+          }, meta);
           continue;
         }
 
         if (el.tag === 'path' || el.tag === 'polygon' || el.tag === 'polyline' || el.tag === 'rect' || el.tag === 'circle' || el.tag === 'ellipse') {
-          addRawElement(el, m, style);
+          addRawElement(el, m, style, meta);
         }
       }
     }
 
-    walk(svg, baseMatrix, { fill: '#121C2D', stroke: 'none', 'font-size': '16', 'font-weight': '500', 'text-anchor': 'start' });
+    walk(svg, baseMatrix, { fill: '#121C2D', stroke: 'none', 'font-size': '16', 'font-weight': '500', 'text-anchor': 'start' }, {});
+
+    const validTargets = new Set();
+    for (const n of nodes) {
+      validTargets.add(n.id);
+      if (n.groupId) validTargets.add(n.groupId);
+    }
+    const edges = pendingEdges.filter(e => validTargets.has(e.from) && validTargets.has(e.to) && e.from !== e.to);
+    stats.edges = edges.length;
+    stats.layers = layers.length;
+    stats.groups = groupIds.size;
+
+    const scene = { width: 600, height: sceneHeight, enabled: true, nodes, edges };
+    if (layers.length) scene.layers = layers;
 
     return {
-      scene: { width: 600, height: sceneHeight, enabled: true, nodes, edges: [] },
+      scene,
       title: docTitle,
       warnings,
       stats

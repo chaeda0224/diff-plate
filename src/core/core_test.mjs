@@ -117,15 +117,19 @@ function checkPublicFiles(directory) {
   }
 }
 
-for (const directory of [assets, here, join(root, 'src/ui')]) checkPublicFiles(directory);
+for (const directory of [assets, here, join(root, 'src/ui'), join(root, 'docs'), join(root, 'examples')]) checkPublicFiles(directory);
 for (const file of ['build.mjs', 'README.md']) {
   const src = readFileSync(join(root, file), 'utf8');
   if (file.endsWith('.mjs')) execFileSync(process.execPath, ['--check', join(root, file)]);
   assert.equal(C.hasPrivate(src), false, file + ' 개인정보 형식 후보');
 }
+for (const cleanFile of ['docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg']) {
+  const txt = readFileSync(join(root, cleanFile), 'utf8');
+  assert.equal(txt.includes('\u2014'), false, cleanFile + ' em-dash 금지');
+}
 assert.equal(C.hasPrivate('x' + String.fromCharCode(64) + 'example.test'), true);
 assert.equal(C.hasPrivate(Array(7).fill('8').join('-')), true);
-console.log('공개 검사 — 에셋과 코어·UI·빌드 소스의 문법 통과, 개인정보 형식 후보 0건');
+console.log('공개 검사: 에셋과 코어·UI·문서·예시·빌드 소스의 문법 통과, 개인정보 형식 후보 0건');
 
 const project = C.validateProject(C.INITIAL_PROJECT);
 assert.ok(project);
@@ -495,3 +499,118 @@ const lyOutline = C.parseOutlineToBoard('응용 계층\n  서비스\n인프라 �
 assert.equal(lyOutline.layers.tiers.length, 2);
 assert.ok(normalizeBoard(lyOutline));
 console.log('개요 파서 — 11종 엔진(timeline·swimlane·layers 포함) 통과');
+
+// Layer SVG Spec v1 prompt helper, synthetic pilot import, group move edge follow, roundtrip & AI preflight
+assert.ok(typeof C.LAYER_SVG_SPEC_PROMPT === 'string' && C.LAYER_SVG_SPEC_PROMPT.includes('layer-connectors'));
+assert.equal(C.getLayerSvgPromptTemplate(), C.LAYER_SVG_SPEC_PROMPT);
+assert.equal(C.hasPrivate(C.LAYER_SVG_SPEC_PROMPT), false);
+assert.equal(C.LAYER_SVG_SPEC_PROMPT.includes('\u2014'), false);
+
+const pilotSvg = readFileSync(join(root, 'examples/pilot-layer-diagram.svg'), 'utf8');
+const pilotIngest = C.ingestDiagramPayload(pilotSvg, { filename: 'pilot-layer-diagram.svg' });
+assert.equal(pilotIngest.ok, true);
+assert.equal(pilotIngest.format, 'svg');
+assert.equal(pilotIngest.sourceMeta.protectOriginal, true);
+const pilotBoard = pilotIngest.project.boards[0];
+assert.ok(Array.isArray(pilotBoard.scene.layers) && pilotBoard.scene.layers.length >= 5);
+for (const lid of ['layer-bg', 'layer-connectors', 'layer-cards', 'layer-labels', 'layer-annotations']) {
+  assert.ok(pilotBoard.scene.layers.some(l => l.id === lid), 'missing layer: ' + lid);
+}
+const pilotGroups = new Set(pilotBoard.scene.nodes.map(n => n.groupId).filter(Boolean));
+for (const gid of ['card-01', 'card-02', 'card-03', 'kpi-01', 'kpi-02', 'kpi-03']) {
+  assert.ok(pilotGroups.has(gid), 'missing group: ' + gid);
+}
+assert.equal(pilotBoard.scene.edges.length, 3);
+assert.ok(pilotBoard.scene.edges.some(e => e.from === 'card-01' && e.to === 'card-02' && e.kind === 'flow'));
+assert.ok(pilotBoard.scene.edges.some(e => e.from === 'card-02' && e.to === 'card-03' && e.kind === 'flow'));
+assert.ok(pilotBoard.scene.edges.some(e => e.from === 'card-03' && e.to === 'card-01' && e.kind === 'feedback'));
+assert.deepEqual(C.auditSceneLayout(pilotBoard), [], 'clean pilot should have 0 audit issues');
+assert.deepEqual(C.analyzePrintMetrics(pilotBoard).warnings, [], 'clean pilot should have 0 print warnings');
+
+// Moving card-02 group updates bound edge endpoints dynamically
+function extractEdgePolyline(svgStr, edgeId) {
+  const m = svgStr.match(new RegExp('<g[^>]*id="' + edgeId + '"[^>]*>[\\s\\S]*?<polyline points="([^"]+)"[^>]*stroke="(?!#ffffff)[^"]+"'));
+  assert.ok(m, 'edge polyline not found: ' + edgeId);
+  return m[1].split(',').map(Number);
+}
+const beforeMoveSvg = C.renderBoardSVG(pilotBoard, { asString: true, editing: false });
+const e12Before = extractEdgePolyline(beforeMoveSvg, 'edge-stage-12');
+const e23Before = extractEdgePolyline(beforeMoveSvg, 'edge-stage-23');
+const movedPilot = C.clone(pilotBoard);
+for (const n of movedPilot.scene.nodes) {
+  if (n.groupId === 'card-02') { n.x += 12; n.y += 28; }
+}
+const afterMoveSvg = C.renderBoardSVG(movedPilot, { asString: true, editing: false });
+const e12After = extractEdgePolyline(afterMoveSvg, 'edge-stage-12');
+const e23After = extractEdgePolyline(afterMoveSvg, 'edge-stage-23');
+assert.notDeepEqual(e12After, e12Before, 'card-01->card-02 edge must follow card-02 move');
+assert.notDeepEqual(e23After, e23Before, 'card-02->card-03 edge must follow card-02 move');
+assert.ok(e12After.at(-1) > e12Before.at(-1), 'card-01->card-02 end Y moved down');
+assert.ok(e23After[1] > e23Before[1], 'card-02->card-03 start Y moved down');
+
+// Export roundtrip preserves layers, groups, roles, and dynamic connectors losslessly
+const pilotExport = C.serializeSVGForExport(pilotBoard);
+assert.match(pilotExport, /id="layer-bg"/);
+assert.match(pilotExport, /id="layer-connectors"/);
+assert.match(pilotExport, /id="layer-cards"/);
+assert.match(pilotExport, /data-dp-group="card-02"/);
+assert.match(pilotExport, /data-dp-role="card"/);
+assert.match(pilotExport, /data-from="card-01"/);
+assert.match(pilotExport, /data-to="card-02"/);
+assert.equal(C.hasPrivate(pilotExport.replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/g, '')), false);
+const roundtrip = C.parseSvgToScene(pilotExport);
+assert.ok(roundtrip);
+assert.equal(roundtrip.stats.layers, pilotIngest.stats.layers);
+assert.equal(roundtrip.stats.groups, pilotIngest.stats.groups);
+assert.equal(roundtrip.stats.edges, pilotIngest.stats.edges);
+assert.equal(roundtrip.stats.textNodes, pilotIngest.stats.textNodes);
+
+// AI SVG Preflight: 4 issue types detection + autoFix resolution
+// 1) text-overlap
+const overlapBoard = C.clone(pilotBoard);
+const refText = overlapBoard.scene.nodes.find(n => n.groupId === 'card-01' && n.role === 'header');
+overlapBoard.scene.nodes.push(C.createSceneNode({
+  id: 'overlap-inject', x: refText.x + 2, y: refText.y + 2, w: 120, h: 24,
+  title: '겹침 주입 문구', titleSize: 16, layerId: 'layer-cards', groupId: 'card-01', role: 'body',
+  graphic: { ...C.createGraphic('text'), fill: '#121C2D', fontWeight: 500, lineHeight: 20, baseline: 17 }
+}));
+const overlapIssues = C.auditSceneLayout(overlapBoard).filter(i => i.kind === 'text-overlap');
+assert.ok(overlapIssues.length >= 1, 'text-overlap detected');
+const fixOverlap = C.autoFixSceneLayoutIssue(overlapBoard, overlapIssues[0]);
+assert.equal(fixOverlap.fixed, true);
+assert.equal(C.auditSceneLayout(overlapBoard).filter(i => i.kind === 'text-overlap').length, 0, 'text-overlap fixed');
+
+// 2) card-overflow
+const overflowBoard = C.clone(pilotBoard);
+const card1Body = overflowBoard.scene.nodes.find(n => n.groupId === 'card-01' && n.role === 'body');
+card1Body.x += 120;
+const overflowIssues = C.auditSceneLayout(overflowBoard).filter(i => i.kind === 'card-overflow');
+assert.ok(overflowIssues.length >= 1, 'card-overflow detected');
+const fixOverflow = C.autoFixSceneLayoutIssue(overflowBoard, overflowIssues[0]);
+assert.equal(fixOverflow.fixed, true);
+assert.equal(C.auditSceneLayout(overflowBoard).filter(i => i.kind === 'card-overflow').length, 0, 'card-overflow fixed');
+
+// 3) small-text & thin-stroke
+const smallBoard = C.clone(pilotBoard);
+const smText = smallBoard.scene.nodes.find(n => n.groupId === 'card-02' && n.role === 'header');
+smText.titleSize = 9;
+const smRect = smallBoard.scene.nodes.find(n => n.groupId === 'card-02' && n.role === 'card');
+smRect.graphic.strokeWidth = 0.3;
+const smallIssues = C.auditSceneLayout(smallBoard);
+const smallTextIssue = smallIssues.find(i => i.kind === 'small-text');
+const thinStrokeIssue = smallIssues.find(i => i.kind === 'thin-stroke');
+assert.ok(smallTextIssue, 'small-text detected');
+assert.ok(thinStrokeIssue, 'thin-stroke detected');
+assert.equal(C.autoFixSceneLayoutIssue(smallBoard, smallTextIssue).fixed, true);
+assert.equal(C.autoFixSceneLayoutIssue(smallBoard, thinStrokeIssue).fixed, true);
+assert.equal(C.auditSceneLayout(smallBoard).filter(i => i.kind === 'small-text' || i.kind === 'thin-stroke').length, 0, 'small-text & thin-stroke fixed');
+
+// 4) low-bw-contrast
+const contrastBoard = C.clone(pilotBoard);
+const lowText = contrastBoard.scene.nodes.find(n => n.groupId === 'card-03' && n.role === 'body');
+lowText.graphic.fill = '#CBD5E1';
+const contrastIssues = C.auditSceneLayout(contrastBoard).filter(i => i.kind === 'low-bw-contrast');
+assert.ok(contrastIssues.length >= 1, 'low-bw-contrast detected');
+assert.equal(C.autoFixSceneLayoutIssue(contrastBoard, contrastIssues[0]).fixed, true);
+assert.equal(C.auditSceneLayout(contrastBoard).filter(i => i.kind === 'low-bw-contrast').length, 0, 'low-bw-contrast fixed');
+console.log('Layer SVG Spec v1 · 레이어/그룹/연결선 추종 · 라운드트립 · AI 프리플라이트 4종 검수 및 보정 통과');

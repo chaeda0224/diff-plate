@@ -2015,16 +2015,21 @@
   const sceneColor = (ctx, color) => ctx.board.palette === 'mono' ? grayscale(color) : ctx.color(color);
   const sceneSelected = (ctx, path) => ctx.editing && (ctx.selectedPath === path || ctx.selectedPath?.startsWith(path + '.'));
 
-  function sceneNodeMarkup(ctx, node, path, markup, isFrame = false) {
+  function sceneNodeMarkup(ctx, node, path, markup, isFrame = false, inLayerGroup = false) {
     const { x, y, w, h } = node;
     const selection = sceneSelected(ctx, path) ? rect(x - 2, y - 2, w + 4, h + 4, {
       rx: 7, fill: 'none', stroke: ctx.palette.accent, 'stroke-width': 2.7, 'stroke-dasharray': '7 3', 'pointer-events': 'none'
     }) : '';
-    return tag('g', {
+    const attrs = {
       'data-scene-node': ctx.editing ? node.id : undefined,
       'data-path': ctx.editing ? path : undefined,
-      'data-scene-frame': ctx.editing && isFrame ? 'true' : undefined
-    }, markup + selection);
+      'data-scene-frame': ctx.editing && isFrame ? 'true' : undefined,
+      'data-dp-role': node.role || undefined,
+      'data-dp-group': !inLayerGroup && node.groupId ? node.groupId : (ctx.editing && node.groupId ? node.groupId : undefined),
+      'data-dp-locked': node.locked ? 'true' : undefined,
+      display: node.hidden ? 'none' : undefined
+    };
+    return tag('g', attrs, markup + selection);
   }
 
   const freesentationNames = {
@@ -2110,7 +2115,10 @@
     const geometry = ([x2, y2]) => ({ x1: round(x1), y1: round(y1), x2: round(x2), y2: round(y2) });
     const { stroke, 'stroke-width': width } = paint;
     const head = Math.min(graphic.head, Math.hypot(end[0] - start[0], end[1] - start[1]));
-    const shaft = tag('line', { ...geometry(triangleShaftEnd(end, start, head)), stroke, 'stroke-width': width });
+    const shaft = tag('line', {
+      ...geometry(triangleShaftEnd(end, start, head)), stroke, 'stroke-width': width,
+      'stroke-dasharray': graphic.strokeDash || undefined
+    });
     const arrow = arrowHead(start, end, stroke, head, true);
     if (!ctx.editing) return shaft + arrow;
     const hitWidth = Math.max(12, width ?? 0);
@@ -2126,7 +2134,7 @@
     const attributes = shapeName === 'rect'
       ? { x: round(x), y: round(y), width: round(w), height: round(h), rx: round(Math.min(graphic.radius, w / 2, h / 2)) }
       : { cx: round(x + w / 2), cy: round(y + h / 2), rx: round(w / 2), ry: round(h / 2) };
-    const shape = tag(shapeName, { ...attributes, ...paint });
+    const shape = tag(shapeName, { ...attributes, ...paint, 'stroke-dasharray': graphic.strokeDash || undefined });
     if (!ctx.editing || paint.fill !== 'none') return shape;
     const hit = tag(shapeName, {
       ...attributes, fill: 'none', stroke: 'transparent', 'stroke-width': 8, 'pointer-events': 'stroke'
@@ -2301,7 +2309,7 @@
     return Math.abs(dx) * node.h >= Math.abs(dy) * node.w ? (dx < 0 ? 'w' : 'e') : (dy < 0 ? 'n' : 's');
   }
 
-  function automaticSceneBends(start, end, fromPort, toPort) {
+  function automaticSceneBends(start, end, fromPort, toPort, clearance = 12) {
     const from = PORTS[fromPort];
     const to = PORTS[toPort];
     if (Math.abs(start[0] - end[0]) < 1 && from[1] !== 0 && to[1] !== 0) return [];
@@ -2315,31 +2323,51 @@
       return [[start[0], middle], [end[0], middle]];
     }
     if (from[0] !== 0 && to[0] !== 0) {
-      const x = (from[0] < 0 ? Math.min(start[0], end[0]) : Math.max(start[0], end[0])) + from[0] * 12;
+      const x = (from[0] < 0 ? Math.min(start[0], end[0]) : Math.max(start[0], end[0])) + from[0] * clearance;
       return [[x, start[1]], [x, end[1]]];
     }
     if (from[1] !== 0 && to[1] !== 0) {
-      const y = (from[1] < 0 ? Math.min(start[1], end[1]) : Math.max(start[1], end[1])) + from[1] * 12;
+      const y = (from[1] < 0 ? Math.min(start[1], end[1]) : Math.max(start[1], end[1])) + from[1] * clearance;
       return [[start[0], y], [end[0], y]];
     }
     return from[0] ? [[end[0], start[1]]] : [[start[0], end[1]]];
   }
 
-  function sceneEdge(ctx, scene, edge, indexed, index) {
-    const from = indexed.get(edge.from);
-    const to = indexed.get(edge.to);
-    if (!from || !to) return { wire: '', label: '' };
+  function resolveSceneTarget(scene, indexed, targetId) {
+    const groupNodes = scene.nodes.filter(n => n.groupId === targetId);
+    if (groupNodes.length) {
+      const visible = groupNodes.filter(n => !n.hidden);
+      const pool = visible.length ? visible : groupNodes;
+      const cards = pool.filter(n => n.role === 'card');
+      if (cards.length) {
+        const card = cards.reduce((best, item) => (item.w * item.h > best.w * best.h ? item : best), cards[0]);
+        return { x: card.x, y: card.y, w: card.w, h: card.h };
+      }
+      const minX = Math.min(...pool.map(n => n.x));
+      const minY = Math.min(...pool.map(n => n.y));
+      const maxX = Math.max(...pool.map(n => n.x + n.w));
+      const maxY = Math.max(...pool.map(n => n.y + n.h));
+      return { x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) };
+    }
+    return indexed.get(targetId) || null;
+  }
+
+  function sceneEdge(ctx, scene, edge, indexed, index, preserveSpec = false) {
+    const from = resolveSceneTarget(scene, indexed, edge.from);
+    const to = resolveSceneTarget(scene, indexed, edge.to);
+    if (!from || !to) return { wire: '', label: '', combined: '' };
     const via = edge.via || [];
     const center = node => [node.x + node.w / 2, node.y + node.h / 2];
     const out = Object.hasOwn(PORTS, edge.fromPort) ? edge.fromPort : facingScenePort(from, via[0] || center(to));
     const into = Object.hasOwn(PORTS, edge.toPort) ? edge.toPort : facingScenePort(to, via.at(-1) || center(from));
     const start = scenePort(from, out);
     const end = scenePort(to, into);
-    const bends = via.length ? via : automaticSceneBends(start, end, out, into)
+    const clearance = edge.kind === 'feedback' ? 28 : 12;
+    const bends = via.length ? via : automaticSceneBends(start, end, out, into, clearance)
       .map(([x, y]) => [bound(x, 3, scene.width - 3), bound(y, 3, scene.height - 3)]);
     const points = [start, ...bends, end]
       .filter((point, i, all) => i === 0 || point.some((value, axis) => value !== all[i - 1][axis]));
-    if (points.length < 2) return { wire: '', label: '' };
+    if (points.length < 2) return { wire: '', label: '', combined: '' };
     if (edge.gap) {
       const startNeighbor = points[1];
       const endNeighbor = points.at(-2);
@@ -2351,31 +2379,48 @@
     const style = edge.style || 'solid';
     const path = 'scene.edges.' + index;
     const selected = sceneSelected(ctx, path);
-    const stroke = style === 'dashed' ? '9 6' : undefined;
+    const stroke = style === 'dashed' ? '7 4' : undefined;
     const lineWidth = edge.weight ?? (style === 'line' ? 2.5 : 3.35);
-    const customHead = edge.head != null;
+    const customHead = edge.head != null && !edge.kind;
     const head = edge.head ?? 11.5;
     const hasStartHead = style === 'both' && head > 0;
     const hasEndHead = style !== 'line' && head > 0;
     const shaft = points.slice();
     const headShare = points.length === 2 && hasStartHead ? .45 : 1;
     const fittedHead = (tip, neighbor) => Math.min(head, Math.hypot(tip[0] - neighbor[0], tip[1] - neighbor[1]) * headShare);
-    const startHead = customHead && hasStartHead ? fittedHead(points[0], points[1]) : head;
-    const endHead = customHead && hasEndHead ? fittedHead(points.at(-1), points.at(-2)) : head;
-    if (customHead && hasStartHead) shaft[0] = triangleShaftEnd(points[0], points[1], startHead);
-    if (customHead && hasEndHead) shaft[shaft.length - 1] = triangleShaftEnd(points.at(-1), points.at(-2), endHead);
-    const coordinates = route => route.map(point => point.map(round).join(',')).join(' ');
+    const startHead = (customHead || edge.kind) && hasStartHead ? fittedHead(points[0], points[1]) : head;
+    const endHead = (customHead || edge.kind) && hasEndHead ? fittedHead(points.at(-1), points.at(-2)) : head;
+    if (hasStartHead) {
+      shaft[0] = customHead ? triangleShaftEnd(points[0], points[1], startHead) : toward(points[0], points[1], startHead * .68, .45);
+    }
+    if (hasEndHead) {
+      shaft[shaft.length - 1] = customHead ? triangleShaftEnd(points.at(-1), points.at(-2), endHead) : toward(points.at(-1), points.at(-2), endHead * .68, .45);
+    }
+    const coordinates = route => route.flat().map(round).join(',');
     const pointsAttribute = coordinates(shaft);
     const halo = edge.halo === false ? '' : tag('polyline', { points: pointsAttribute, fill: 'none', stroke: '#ffffff',
-      'stroke-width': lineWidth + 2.7, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
-    const wire = tag('polyline', { points: pointsAttribute, fill: 'none', stroke: ink, 'stroke-width': selected ? lineWidth + 2 : lineWidth,
+      'stroke-width': round(lineWidth + 2.7), 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
+    const wire = tag('polyline', { points: pointsAttribute, fill: 'none', stroke: ink, 'stroke-width': round(selected ? lineWidth + 2 : lineWidth),
       'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'stroke-dasharray': stroke });
     const endArrow = hasEndHead ? arrowHead(points.at(-2), points.at(-1), ink, endHead, customHead) : '';
     const startArrow = hasStartHead ? arrowHead(points[1], points[0], ink, startHead, customHead) : '';
     const hit = ctx.editing ? tag('polyline', { points: coordinates(points), stroke: 'transparent', fill: 'none',
       'stroke-width': Math.max(15, lineWidth), 'pointer-events': 'stroke' }) : '';
-    const attrs = ctx.editing ? { 'data-scene-edge': edge.id, 'data-path': path } : {};
-    let label = '';
+    const editAttrs = ctx.editing ? { 'data-scene-edge': edge.id, 'data-path': path } : {};
+    const specAttrs = preserveSpec ? {
+      id: edge.id,
+      'data-from': edge.from,
+      'data-to': edge.to,
+      'data-from-port': edge.fromPort || 'auto',
+      'data-to-port': edge.toPort || 'auto',
+      'data-kind': edge.kind || 'flow',
+      'data-edge-style': style,
+      'data-label': edge.label || undefined,
+      'data-head': edge.head != null ? round(edge.head) : undefined,
+      'data-dp-role': 'connector'
+    } : {};
+    const attrs = { ...specAttrs, ...editAttrs };
+    let labelInner = '';
     if (edge.label?.trim()) {
       const longest = points.slice(1).reduce((best, b, i) => {
         const a = points[i];
@@ -2389,26 +2434,459 @@
         weight: 700, color: ink, align: 'center'
       });
       const top = bound(y - text.height / 2, 2, scene.height - text.height - 3);
-      if (text.height) label = tag('g', attrs, rect(left - 5, top - 1, width + 10, text.height + 3, { rx: 4, fill: '#ffffff' }) +
-        text.draw(left, top));
+      if (text.height) labelInner = rect(left - 5, top - 1, width + 10, text.height + 3, { rx: 4, fill: '#ffffff' }) +
+        text.draw(left, top);
     }
-    return { wire: tag('g', attrs, halo + wire + endArrow + startArrow + hit), label };
+    const label = labelInner ? tag('g', editAttrs, labelInner) : '';
+    const wireMarkup = tag('g', attrs, halo + wire + endArrow + startArrow + hit);
+    const combined = tag('g', attrs, halo + wire + endArrow + startArrow + labelInner + hit);
+    return { wire: wireMarkup, label, combined, edge, points };
   }
 
   function renderScene(ctx, scene) {
-    const nodes = scene.nodes.map((node, index) => ({ ...sceneNode(ctx, node, index), node }));
+    const hasLayers = (Array.isArray(scene.layers) && scene.layers.length > 0) ||
+      scene.nodes.some(n => n.layerId || n.groupId) ||
+      scene.edges.some(e => e.layerId || e.kind);
+    const layerMetaMap = new Map((scene.layers || []).map(l => [l.id, l]));
+    const isNodeHidden = node => Boolean(node.hidden) || (node.layerId && layerMetaMap.get(node.layerId)?.visible === false);
+    const nodes = scene.nodes.map((node, index) => ({ ...sceneNode(ctx, node, index), node, index }));
     const indexed = new Map(scene.nodes.map(node => [node.id, node]));
-    const edges = scene.edges.map((edge, index) => sceneEdge(ctx, scene, edge, indexed, index));
-    const overflowDetails = nodes.filter(item => item.layout.overflow).map(item => item.layout);
+    const edges = scene.edges.map((edge, index) => sceneEdge(ctx, scene, edge, indexed, index, hasLayers));
+    const overflowDetails = nodes.filter(item => !isNodeHidden(item.node) && item.layout.overflow).map(item => item.layout);
+
+    if (!hasLayers) {
+      return {
+        markup: nodes.filter(item => Core.isSceneFrame(item.node)).map(item => item.markup).join('') +
+          edges.map(edge => edge.wire).join('') +
+          nodes.filter(item => !Core.isSceneFrame(item.node)).map(item => item.markup).join('') +
+          edges.map(edge => edge.label).join(''),
+        layout: nodes.map(item => item.layout),
+        overflow: overflowDetails.map(item => item.id),
+        overflowDetails
+      };
+    }
+
+    const orderedLayers = [];
+    const seenLayerIds = new Set();
+    const ensureLayer = (id, fallbackName) => {
+      if (seenLayerIds.has(id)) return;
+      seenLayerIds.add(id);
+      const existing = layerMetaMap.get(id);
+      orderedLayers.push(existing || { id, name: fallbackName || id, visible: true, locked: false });
+    };
+    for (const layer of (scene.layers || [])) ensureLayer(layer.id, layer.name);
+    for (const item of nodes) ensureLayer(item.node.layerId || 'layer-cards', '카드·항목');
+    for (const item of edges) ensureLayer(item.edge.layerId || 'layer-connectors', '연결선·화살표');
+
+    const layerMarkup = orderedLayers.map(layer => {
+      const layerNodes = nodes.filter(item => (item.node.layerId || 'layer-cards') === layer.id);
+      const layerEdges = edges.filter(item => (item.edge.layerId || 'layer-connectors') === layer.id);
+      const renderedGroups = new Set();
+      let inner = '';
+      for (const item of layerNodes) {
+        const gid = item.node.groupId;
+        if (gid) {
+          if (renderedGroups.has(gid)) continue;
+          renderedGroups.add(gid);
+          const members = layerNodes.filter(m => m.node.groupId === gid);
+          const gLabel = members.find(m => m.node.groupLabel)?.node.groupLabel;
+          const gHidden = members.every(m => m.node.hidden);
+          inner += tag('g', {
+            'data-dp-group': gid,
+            'data-dp-label': gLabel || undefined,
+            display: gHidden ? 'none' : undefined
+          }, members.map(m => m.markup).join(''));
+        } else {
+          inner += item.markup;
+        }
+      }
+      for (const edgeItem of layerEdges) inner += edgeItem.combined;
+      return tag('g', {
+        id: layer.id,
+        'data-dp-label': layer.name,
+        'data-dp-locked': layer.locked ? 'true' : undefined,
+        display: layer.visible === false ? 'none' : undefined
+      }, inner);
+    }).join('');
+
     return {
-      markup: nodes.filter(item => Core.isSceneFrame(item.node)).map(item => item.markup).join('') +
-        edges.map(edge => edge.wire).join('') +
-        nodes.filter(item => !Core.isSceneFrame(item.node)).map(item => item.markup).join('') +
-        edges.map(edge => edge.label).join(''),
+      markup: layerMarkup,
       layout: nodes.map(item => item.layout),
       overflow: overflowDetails.map(item => item.id),
       overflowDetails
     };
+  }
+
+  function hexLuminance(hex) {
+    if (!isHexColor(hex)) return 0.5;
+    const [r, g, b] = [1, 3, 5].map(offset => {
+      const c = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+      const a = 0.055;
+      return c <= 0.04 ? c / 12.92 : Math.pow((c + a) / (1 + a), 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  function bwContrastRatio(fgHex, bgHex) {
+    const l1 = hexLuminance(grayscale(fgHex));
+    const l2 = hexLuminance(grayscale(bgHex));
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+
+  function shortLabel(text) {
+    const cleaned = String(text ?? '').replace(/\s+/g, ' ').trim();
+    return cleaned.length > 18 ? cleaned.slice(0, 18) + '...' : cleaned;
+  }
+
+  function auditSceneLayout(board) {
+    if (!board?.scene || board.scene.enabled === false) return [];
+    const scene = board.scene;
+    const issues = [];
+    const measured = measureSceneLayout(board);
+    const layoutById = new Map((measured?.layout || []).map(item => [item.id, item]));
+    const layerById = new Map((scene.layers || []).map(l => [l.id, l]));
+    const isVisibleNode = n => !n.hidden && !(n.layerId && layerById.get(n.layerId)?.visible === false);
+    const isVisibleEdge = e => !(e.layerId && layerById.get(e.layerId)?.visible === false);
+    const visibleNodes = scene.nodes.filter(isVisibleNode);
+
+    const textBoxOf = node => {
+      const layout = layoutById.get(node.id);
+      if (node.graphic?.kind === 'text') {
+        const tw = Math.max(4, Math.min(node.w, layout?.requiredWidth || node.w));
+        const tx = node.align === 'center' ? node.x + (node.w - tw) / 2
+          : node.align === 'right' ? node.x + node.w - tw : node.x;
+        const topOff = Number.isFinite(layout?.textTop) ? Math.max(0, layout.textTop) : 0;
+        const th = Math.max(layout?.titleHeight || 0, (node.titleSize || 14) * 1.05);
+        return { x: tx, y: node.y + topOff, w: tw, h: th };
+      }
+      return { x: node.x, y: node.y, w: node.w, h: node.h };
+    };
+
+    // 1. text-overlap
+    const textNodes = visibleNodes.filter(n => n.graphic?.kind === 'text' && (n.title || '').trim());
+    const textBoxes = textNodes.map(n => ({ node: n, box: textBoxOf(n) }));
+    for (let i = 0; i < textBoxes.length; i++) {
+      for (let j = i + 1; j < textBoxes.length; j++) {
+        const a = textBoxes[i], b = textBoxes[j];
+        const ox = Math.min(a.box.x + a.box.w, b.box.x + b.box.w) - Math.max(a.box.x, b.box.x);
+        const oy = Math.min(a.box.y + a.box.h, b.box.y + b.box.h) - Math.max(a.box.y, b.box.y);
+        if (ox > 2 && oy > 2) {
+          issues.push({
+            id: 'overlap-' + a.node.id + '-' + b.node.id,
+            kind: 'text-overlap',
+            severity: 'error',
+            message: '텍스트 겹침: "' + shortLabel(a.node.title) + '" / "' + shortLabel(b.node.title) + '"',
+            nodeIds: [a.node.id, b.node.id],
+            groupId: a.node.groupId && a.node.groupId === b.node.groupId ? a.node.groupId : null,
+            fixable: true
+          });
+        }
+      }
+    }
+
+    // 2. card-overflow (grouped card bounds & standard scene node overflow)
+    const grouped = new Map();
+    for (const n of visibleNodes) {
+      if (!n.groupId) continue;
+      if (!grouped.has(n.groupId)) grouped.set(n.groupId, []);
+      grouped.get(n.groupId).push(n);
+    }
+    const flaggedOverflow = new Set();
+    for (const [gid, members] of grouped.entries()) {
+      const cards = members.filter(n => n.role === 'card');
+      const rects = members.filter(n => n.graphic?.kind === 'rect');
+      const container = cards.length
+        ? cards.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a), cards[0])
+        : (rects.length ? rects.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a), rects[0]) : null);
+      if (!container) continue;
+      for (const tn of members) {
+        if (tn.graphic?.kind !== 'text' || !(tn.title || '').trim()) continue;
+        const tb = textBoxOf(tn);
+        const layout = layoutById.get(tn.id);
+        const outside = tb.x < container.x - 1.5 || tb.y < container.y - 1.5 ||
+          tb.x + tb.w > container.x + container.w + 1.5 || tb.y + tb.h > container.y + container.h + 1.5;
+        if (outside || layout?.overflow) {
+          flaggedOverflow.add(tn.id);
+          issues.push({
+            id: 'overflow-' + tn.id,
+            kind: 'card-overflow',
+            severity: 'error',
+            message: '카드 경계 넘침: "' + shortLabel(tn.title) + '"',
+            nodeIds: [tn.id, container.id],
+            groupId: gid,
+            fixable: true
+          });
+        }
+      }
+    }
+    for (const n of visibleNodes) {
+      if (flaggedOverflow.has(n.id)) continue;
+      const layout = layoutById.get(n.id);
+      if (layout?.overflow) {
+        issues.push({
+          id: 'overflow-' + n.id,
+          kind: 'card-overflow',
+          severity: 'error',
+          message: '카드 안전여백 부족: "' + shortLabel(n.title || n.body || n.id) + '"',
+          nodeIds: [n.id],
+          groupId: n.groupId || null,
+          fixable: true
+        });
+      }
+    }
+
+    // 3. small-text & thin-stroke
+    const widthMm = board.mm || 160;
+    const pt = printPoint(widthMm, WIDTH);
+    const minFontPt = widthMm <= 95 ? 7.5 : widthMm >= 145 ? 9.0 : 8.0;
+    for (const n of visibleNodes) {
+      if (n.graphic?.kind === 'text' && (n.title || '').trim()) {
+        const fontPt = (n.titleSize || 16) * pt;
+        if (fontPt < minFontPt - 0.05) {
+          issues.push({
+            id: 'small-text-' + n.id,
+            kind: 'small-text',
+            severity: 'warning',
+            message: '최소 글자 미달 (' + fontPt.toFixed(1) + 'pt < ' + minFontPt.toFixed(1) + 'pt): "' + shortLabel(n.title) + '"',
+            nodeIds: [n.id],
+            groupId: n.groupId || null,
+            fixable: true
+          });
+        }
+      } else if (!n.graphic && ((n.title || '').trim() || (n.body || '').trim())) {
+        const minPx = Math.min(
+          (n.title || '').trim() ? (n.titleSize || 18) : 99,
+          (n.body || '').trim() ? (n.bodySize || 16) : 99
+        );
+        const fontPt = minPx * pt;
+        if (fontPt < minFontPt - 0.05) {
+          issues.push({
+            id: 'small-text-' + n.id,
+            kind: 'small-text',
+            severity: 'warning',
+            message: '최소 글자 미달 (' + fontPt.toFixed(1) + 'pt < ' + minFontPt.toFixed(1) + 'pt): "' + shortLabel(n.title || n.body) + '"',
+            nodeIds: [n.id],
+            groupId: n.groupId || null,
+            fixable: true
+          });
+        }
+      }
+      if (n.graphic && isHexColor(n.graphic.stroke) && n.graphic.strokeWidth > 0) {
+        const strokePt = n.graphic.strokeWidth * pt;
+        if (strokePt < 0.5 - 0.01) {
+          issues.push({
+            id: 'thin-stroke-' + n.id,
+            kind: 'thin-stroke',
+            severity: 'warning',
+            message: '최소 선 굵기 미달 (' + strokePt.toFixed(2) + 'pt < 0.50pt): ' + (n.title || n.id),
+            nodeIds: [n.id],
+            groupId: n.groupId || null,
+            fixable: true
+          });
+        }
+      }
+    }
+    for (const e of scene.edges.filter(isVisibleEdge)) {
+      const weight = e.weight ?? (e.style === 'line' ? 2.5 : 3.35);
+      const strokePt = weight * pt;
+      if (strokePt < 0.5 - 0.01) {
+        issues.push({
+          id: 'thin-stroke-' + e.id,
+          kind: 'thin-stroke',
+          severity: 'warning',
+          message: '연결선 굵기 미달 (' + strokePt.toFixed(2) + 'pt < 0.50pt): ' + (e.label || e.id),
+          nodeIds: [e.id],
+          groupId: null,
+          fixable: true
+        });
+      }
+    }
+
+    // 4. low-bw-contrast
+    const layerOrder = new Map((scene.layers || []).map((l, idx) => [l.id, idx]));
+    const visualOrder = visibleNodes.slice().sort((a, b) => {
+      const la = layerOrder.has(a.layerId) ? layerOrder.get(a.layerId) : 50;
+      const lb = layerOrder.has(b.layerId) ? layerOrder.get(b.layerId) : 50;
+      if (la !== lb) return la - lb;
+      return scene.nodes.indexOf(a) - scene.nodes.indexOf(b);
+    });
+    const orderIndex = new Map(visualOrder.map((n, idx) => [n.id, idx]));
+    const filledShapes = visualOrder.filter(n =>
+      (n.graphic?.kind === 'rect' || n.graphic?.kind === 'ellipse') && isHexColor(n.graphic.fill)
+    );
+    for (const { node: tn, box: tb } of textBoxes) {
+      const fg = isHexColor(tn.graphic.fill) ? tn.graphic.fill : '#121C2D';
+      const cx = tb.x + tb.w / 2;
+      const cy = tb.y + tb.h / 2;
+      const tnOrd = orderIndex.get(tn.id) ?? 0;
+      let bg = '#FFFFFF';
+      for (const sh of filledShapes) {
+        if ((orderIndex.get(sh.id) ?? 0) >= tnOrd) continue;
+        if (cx >= sh.x && cx <= sh.x + sh.w && cy >= sh.y && cy <= sh.y + sh.h) {
+          bg = sh.graphic.fill;
+        }
+      }
+      const ratio = bwContrastRatio(fg, bg);
+      const isLarge = (tn.titleSize || 16) >= 20 || ((tn.titleSize || 16) >= 18 && (tn.graphic.fontWeight || 400) >= 700);
+      const req = isLarge ? 3.0 : 4.5;
+      if (ratio < req - 0.05) {
+        issues.push({
+          id: 'contrast-' + tn.id,
+          kind: 'low-bw-contrast',
+          severity: 'warning',
+          message: '흑백 명도 대비 부족 (' + ratio.toFixed(1) + ':1 < ' + req.toFixed(1) + ':1): "' + shortLabel(tn.title) + '"',
+          nodeIds: [tn.id],
+          groupId: tn.groupId || null,
+          fixable: true
+        });
+      }
+    }
+
+    return issues;
+  }
+
+  function autoFixSceneLayoutIssue(board, issue) {
+    if (!board?.scene || !issue) return { fixed: false, board, message: '보정할 항목이 없습니다.' };
+    const scene = board.scene;
+    const findNode = id => scene.nodes.find(n => n.id === id);
+    const widthMm = board.mm || 160;
+    const pt = printPoint(widthMm, WIDTH);
+
+    if (issue.kind === 'text-overlap' && issue.nodeIds?.length >= 2) {
+      const a = findNode(issue.nodeIds[0]);
+      const b = findNode(issue.nodeIds[1]);
+      if (!a || !b) return { fixed: false, board, message: '대상 요소를 찾지 못했습니다.' };
+      const [topNode, bottomNode] = a.y <= b.y ? [a, b] : [b, a];
+      const measured = measureSceneLayout(board);
+      const layoutMap = new Map((measured?.layout || []).map(l => [l.id, l]));
+      const heightOf = n => Math.max(n.h, layoutMap.get(n.id)?.requiredHeight || n.h);
+      const topH = heightOf(topNode);
+      let nextY = round(topNode.y + topH + 6);
+      const botH = heightOf(bottomNode);
+      const otherTexts = scene.nodes.filter(n =>
+        n.id !== bottomNode.id && !n.hidden && n.graphic?.kind === 'text' && (n.title || '').trim() &&
+        n.x < bottomNode.x + bottomNode.w && n.x + n.w > bottomNode.x
+      );
+      for (let guard = 0; guard < 20; guard++) {
+        const hit = otherTexts.find(o => {
+          const oh = heightOf(o);
+          return nextY < o.y + oh + 2 && nextY + botH > o.y - 2;
+        });
+        if (!hit) break;
+        nextY = round(hit.y + heightOf(hit) + 6);
+      }
+      if (nextY + botH > scene.height - 8) {
+        scene.height = Math.min(2400, Math.ceil(nextY + botH + 20));
+      }
+      bottomNode.y = bound(nextY, 0, scene.height - bottomNode.h);
+      if (bottomNode.groupId) {
+        const card = scene.nodes.find(n => n.groupId === bottomNode.groupId && n.role === 'card');
+        if (card && bottomNode.y + botH + 10 > card.y + card.h) {
+          card.h = bound(round(bottomNode.y + botH + 10 - card.y), card.h, scene.height - card.y);
+        }
+      }
+      return { fixed: true, board, message: '겹친 텍스트의 세로 간격을 확보했습니다.' };
+    }
+
+    if (issue.kind === 'card-overflow' && issue.nodeIds?.length >= 1) {
+      const target = findNode(issue.nodeIds[0]);
+      const container = issue.nodeIds[1] ? findNode(issue.nodeIds[1]) : null;
+      if (!target) return { fixed: false, board, message: '대상 요소를 찾지 못했습니다.' };
+      const measured = measureSceneLayout(board);
+      const layout = measured?.layout?.find(l => l.id === target.id);
+      if (layout?.widthOverflow && layout.requiredWidth > target.w) {
+        target.w = bound(Math.ceil(layout.requiredWidth + 10), 10, 600 - target.x);
+      }
+      if (layout?.heightOverflow && layout.requiredHeight > target.h) {
+        target.h = bound(Math.ceil(layout.requiredHeight + 10), 12, 2400 - target.y);
+      }
+      if (container) {
+        const reqRight = target.x + Math.max(target.w, layout?.requiredWidth || target.w) + 12;
+        const reqBottom = target.y + Math.max(target.h, layout?.requiredHeight || target.h) + 12;
+        if (target.x < container.x + 6) {
+          const shift = Math.max(0, target.x - 10);
+          const rightEdge = Math.max(container.x + container.w, reqRight);
+          container.x = round(shift);
+          container.w = bound(round(rightEdge - container.x), 20, 600 - container.x);
+        }
+        if (reqRight > container.x + container.w) {
+          container.w = bound(round(reqRight - container.x), container.w, 600 - container.x);
+        }
+        if (target.y < container.y + 6) {
+          const topY = Math.max(0, target.y - 10);
+          const botEdge = Math.max(container.y + container.h, reqBottom);
+          container.y = round(topY);
+          container.h = bound(round(botEdge - container.y), 20, 2400 - container.y);
+        }
+        if (reqBottom > container.y + container.h) {
+          container.h = bound(round(reqBottom - container.y), container.h, 2400 - container.y);
+        }
+        scene.height = Math.max(scene.height, Math.min(2400, Math.ceil(container.y + container.h + 16)));
+      } else {
+        scene.height = Math.max(scene.height, Math.min(2400, Math.ceil(target.y + target.h + 16)));
+      }
+      return { fixed: true, board, message: '카드 폭·높이를 문구 크기에 맞게 확장했습니다.' };
+    }
+
+    if (issue.kind === 'small-text' && issue.nodeIds?.length >= 1) {
+      const target = findNode(issue.nodeIds[0]);
+      if (!target) return { fixed: false, board, message: '대상 텍스트를 찾지 못했습니다.' };
+      const minFontPt = widthMm <= 95 ? 7.5 : widthMm >= 145 ? 9.0 : 8.0;
+      const minPx = Math.ceil(minFontPt / pt);
+      if (target.graphic?.kind === 'text') {
+        const oldSize = target.titleSize || 16;
+        const nextSize = bound(Math.max(oldSize, minPx), 8, 96);
+        const ratio = nextSize / Math.max(8, oldSize);
+        target.titleSize = nextSize;
+        target.graphic.lineHeight = bound(round((target.graphic.lineHeight || oldSize * 1.24) * ratio), 8, 120);
+        target.graphic.baseline = bound(round(nextSize * 1.05), 4, 120);
+        target.w = bound(round(target.w * ratio + 4), target.w, 600 - target.x);
+        target.h = bound(round(target.h * ratio + 4), target.h, scene.height - target.y);
+      } else {
+        target.titleSize = bound(Math.max(target.titleSize || 18, minPx), 8, 96);
+        target.bodySize = bound(Math.max(target.bodySize || 16, minPx), 8, 96);
+      }
+      return { fixed: true, board, message: '최소 가독성 기준 이상으로 글자 크기를 상향했습니다.' };
+    }
+
+    if (issue.kind === 'thin-stroke' && issue.nodeIds?.length >= 1) {
+      const minPx = round(Math.max(1.5, 0.52 / pt));
+      const target = findNode(issue.nodeIds[0]);
+      if (target?.graphic) {
+        target.graphic.strokeWidth = bound(Math.max(target.graphic.strokeWidth || 0, minPx), 0.5, 20);
+        return { fixed: true, board, message: '선 굵기를 최소 인쇄 기준 이상으로 보정했습니다.' };
+      }
+      const edge = scene.edges.find(e => e.id === issue.nodeIds[0]);
+      if (edge) {
+        edge.weight = bound(Math.max(edge.weight || 0, minPx), 0.5, 16);
+        return { fixed: true, board, message: '연결선 굵기를 최소 인쇄 기준 이상으로 보정했습니다.' };
+      }
+    }
+
+    if (issue.kind === 'low-bw-contrast' && issue.nodeIds?.length >= 1) {
+      const target = findNode(issue.nodeIds[0]);
+      if (!target?.graphic) return { fixed: false, board, message: '대상 텍스트를 찾지 못했습니다.' };
+      const layerOrder = new Map((scene.layers || []).map((l, idx) => [l.id, idx]));
+      const visualOrder = scene.nodes.slice().sort((a, b) => {
+        const la = layerOrder.has(a.layerId) ? layerOrder.get(a.layerId) : 50;
+        const lb = layerOrder.has(b.layerId) ? layerOrder.get(b.layerId) : 50;
+        if (la !== lb) return la - lb;
+        return scene.nodes.indexOf(a) - scene.nodes.indexOf(b);
+      });
+      const cx = target.x + target.w / 2;
+      const cy = target.y + target.h / 2;
+      let bg = '#FFFFFF';
+      for (const sh of visualOrder) {
+        if (sh.id === target.id) break;
+        if ((sh.graphic?.kind === 'rect' || sh.graphic?.kind === 'ellipse') && isHexColor(sh.graphic.fill)) {
+          if (cx >= sh.x && cx <= sh.x + sh.w && cy >= sh.y && cy <= sh.y + sh.h) bg = sh.graphic.fill;
+        }
+      }
+      target.graphic.fill = hexLuminance(grayscale(bg)) > 0.42 ? '#121C2D' : '#FFFFFF';
+      return { fixed: true, board, message: '흑백 명도 대비를 확보하도록 글자 색상을 보정했습니다.' };
+    }
+
+    return { fixed: false, board, message: '자동 보정을 적용하지 못했습니다.' };
   }
 
   function measureSceneLayout(board) {
@@ -2625,7 +3103,8 @@
   }
 
   Object.assign(Core, {
-    measureSceneLayout, renderBoardSVG, bakeBoardToScene,
+    measureSceneLayout, auditSceneLayout, autoFixSceneLayoutIssue, resolveSceneTarget,
+    renderBoardSVG, bakeBoardToScene,
     analyzePrintMetrics, serializeSVGForExport, exportBoardPNG
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

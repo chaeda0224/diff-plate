@@ -93,7 +93,23 @@
   const sceneTextLimits = { title: 500, body: 5000, number: 16, label: 160 };
 
   const reportExamples = C.REPORT_TEMPLATES || [];
-  const allTemplates = [...reportExamples.map(t => ({ ...t, category: '보고서 예시', kind: t.board.kind, tags: ['보고서', '조판'] })), ...(C.DIAGRAM_TEMPLATES || [])];
+  const pilotExamples = C.PILOT_LAYER_SVG ? (() => {
+    const b = C.importSvgToBoard(C.PILOT_LAYER_SVG, 'pilot-layer-diagram.svg');
+    return b ? [{
+      id: 'pilot-layer-diagram',
+      name: '연구과제 3단계 추진체계 (레이어 SVG)',
+      category: '보고서 예시',
+      desc: 'Layer SVG Spec v1 합성 파일럿(5레이어·9그룹·동적 화살표)',
+      kind: b.kind,
+      tags: ['보고서', '레이어', '파일럿', '화살표'],
+      board: b
+    }] : [];
+  })() : [];
+  const allTemplates = [
+    ...pilotExamples,
+    ...reportExamples.map(t => ({ ...t, category: '보고서 예시', kind: t.board.kind, tags: ['보고서', '조판'] })),
+    ...(C.DIAGRAM_TEMPLATES || [])
+  ];
 
   function starterProject() {
     const starter = copy(C.INITIAL_PROJECT);
@@ -117,6 +133,11 @@
   let inspectorOpen = true;
   let selected = null;
   let selectedNodes = new Set(); // multi-select node paths in layout mode
+  let selectedGroupId = null;
+  let editingGroupId = null;
+  let collapsedLayerIds = new Set();
+  let collapsedGroupIds = new Set();
+  let auditFocusIds = new Set();
   let hiddenLayerIds = new Set();
   let lockedLayerIds = new Set();
   let zoom = 1;
@@ -209,8 +230,7 @@
     if (!from.length) return;
     to.push(snapshot());
     project = from.pop();
-    selected = null;
-    selectedNodes.clear();
+    clearSceneSelection();
     persist();
     render();
   }
@@ -245,8 +265,128 @@
       return item.title?.trim().split(/\r?\n/, 1)[0].trim() || sceneGraphicKinds[item.graphic?.kind] || item.id;
     }
     const sc = activeScene();
-    const label = id => sceneName(sc?.nodes.find(n => n.id === id) || { id }, 'nodes');
-    return label(item.from) + ' → ' + label(item.to);
+    const label = id => {
+      const grp = sc?.nodes.find(n => n.groupId === id && n.groupLabel);
+      if (grp) return grp.groupLabel;
+      const node = sc?.nodes.find(n => n.id === id);
+      return node ? sceneName(node, 'nodes') : id;
+    };
+    return (item.label ? item.label + ' · ' : '') + label(item.from) + ' → ' + label(item.to);
+  }
+
+  function groupNodeEntries(sc, groupId) {
+    if (!sc || !groupId) return [];
+    const list = [];
+    sc.nodes.forEach((node, idx) => {
+      if (node.groupId === groupId) list.push({ node, idx, path: 'scene.nodes.' + idx });
+    });
+    return list;
+  }
+
+  function groupLabelOf(sc, groupId) {
+    const entries = groupNodeEntries(sc, groupId);
+    const labeled = entries.find(e => e.node.groupLabel);
+    if (labeled) return labeled.node.groupLabel;
+    const header = entries.find(e => e.node.role === 'header' && e.node.title?.trim());
+    return header ? header.node.title.trim().split(/\r?\n/, 1)[0] : groupId;
+  }
+
+  function groupBounds(sc, groupId) {
+    const entries = groupNodeEntries(sc, groupId);
+    if (!entries.length) return null;
+    const minX = Math.min(...entries.map(e => e.node.x));
+    const minY = Math.min(...entries.map(e => e.node.y));
+    const maxX = Math.max(...entries.map(e => e.node.x + e.node.w));
+    const maxY = Math.max(...entries.map(e => e.node.y + e.node.h));
+    return { x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY), label: groupLabelOf(sc, groupId), count: entries.length };
+  }
+
+  function isNodeLocked(sc, node) {
+    if (!node) return false;
+    if (node.locked || lockedLayerIds.has(node.id)) return true;
+    if (node.layerId && Array.isArray(sc?.layers)) {
+      const layer = sc.layers.find(l => l.id === node.layerId);
+      if (layer?.locked) return true;
+    }
+    return false;
+  }
+
+  function isNodeHidden(sc, node) {
+    if (!node) return false;
+    if (node.hidden || hiddenLayerIds.has(node.id)) return true;
+    if (node.layerId && Array.isArray(sc?.layers)) {
+      const layer = sc.layers.find(l => l.id === node.layerId);
+      if (layer?.visible === false) return true;
+    }
+    return false;
+  }
+
+  function clearSceneSelection() {
+    selected = null;
+    selectedNodes.clear();
+    selectedGroupId = null;
+    editingGroupId = null;
+    auditFocusIds.clear();
+  }
+
+  function selectGroup(groupId) {
+    const sc = activeScene();
+    const entries = groupNodeEntries(sc, groupId);
+    if (!entries.length) return;
+    selectedGroupId = groupId;
+    editingGroupId = null;
+    selectedNodes = new Set(entries.map(e => e.path));
+    const cardEntry = entries.find(e => e.node.role === 'card') || entries[0];
+    selected = cardEntry.path;
+  }
+
+  function enterGroupEdit(groupId, focusPath) {
+    const sc = activeScene();
+    const entries = groupNodeEntries(sc, groupId);
+    if (!entries.length) return;
+    editingGroupId = groupId;
+    selectedGroupId = groupId;
+    const picked = entries.find(e => e.path === focusPath) ||
+      entries.find(e => e.node.graphic?.kind === 'text') ||
+      entries[0];
+    selected = picked.path;
+    selectedNodes = new Set([picked.path]);
+  }
+
+  function exitGroupEdit() {
+    if (!editingGroupId) return;
+    const prevGroup = editingGroupId;
+    editingGroupId = null;
+    if (prevGroup && groupNodeEntries(activeScene(), prevGroup).length) {
+      selectGroup(prevGroup);
+    }
+  }
+
+  function importSvgCodeAsNewBoard(svgText, filename = 'clipboard-layer.svg') {
+    finishEdit(true);
+    const res = C.ingestDiagramPayload(svgText, { filename, screeningMode });
+    if (!res.ok || !res.project) {
+      status('SVG 불러오기 실패: ' + (res.error || '유효한 SVG 코드가 아닙니다.'), true);
+      return res;
+    }
+    const imported = copy(res.project.boards[0]);
+    imported.id = uid('b');
+    const before = snapshot();
+    project.boards.push(imported);
+    project.activeBoardId = imported.id;
+    clearSceneSelection();
+    protectBanner = false;
+    const hasLayerSpec = Boolean(imported.scene?.layers?.length || imported.scene?.nodes?.some(n => n.groupId));
+    mode = hasLayerSpec ? 'layout' : 'copy';
+    activeDrawer = hasLayerSpec ? 'structure' : 'copy';
+    drawerOpen = true;
+    remember(before);
+    render();
+    const st = res.stats || {};
+    status(hasLayerSpec
+      ? '레이어 SVG를 새 보드로 열었습니다 (레이어 ' + (st.layers || 0) + ' · 그룹 ' + (st.groups || 0) + ' · 연결선 ' + (st.edges || 0) + ').'
+      : 'SVG를 새 보드로 열었습니다.');
+    return res;
   }
 
   function optionsHtml(entries, current) {
@@ -403,9 +543,18 @@
           <button type="button" class="primary" data-action="open">파일 열기</button>
           <button type="button" data-action="open-folder"${canDir ? '' : ' title="브라우저 폴더 API 미지원 시 다중 파일 선택"'}>폴더 열기</button>
         </div>
-        <p class="muted">JSON(v4, v5)과 로컬 SVG를 창에 여러 개 끌어다 놓을 수 있습니다.</p>
+        <p class="muted">JSON(v4, v5)과 로컬 SVG를 창에 여러 개 끌어다 놓거나 ⌘V로 SVG 코드를 바로 붙여넣으세요.</p>
         ${workspaceDirName ? `<p class="muted">폴더: <strong>${esc(workspaceDirName)}</strong> (${workspaceFiles.length}개)</p>` : ''}
         ${wsCards ? `<div class="ws-grid">${wsCards}</div>` : ''}
+      </div>
+      <div class="section">
+        <h3 style="margin-top:0;">SVG 코드 붙여넣기 · AI 규격</h3>
+        <textarea id="svg-paste-input" class="svg-paste-box" rows="3" placeholder="<svg viewBox=&quot;0,0,600,500&quot;>...</svg>"></textarea>
+        <div class="row grow" style="margin-top:6px;">
+          <button type="button" class="primary" data-action="svg-paste-import">레이어 SVG 열기</button>
+          <button type="button" data-action="copy-layer-spec">AI 규격 복사</button>
+        </div>
+        ${C.PILOT_LAYER_SVG ? `<button type="button" data-action="load-pilot-svg" style="width:100%;margin-top:6px;">합성 파일럿 레이어 예시 열기</button>` : ''}
       </div>
       <div class="section">
         <div class="row-nowrap" style="justify-content:space-between;">
@@ -542,23 +691,29 @@
     return s;
   }
 
-  function renderStructureDrawer() {
-    const b = board();
-    const free = sceneMode(b);
-    if (free) {
-      const sc = b.scene;
-      const q = layerQuery.trim().toLowerCase();
+  const treeIcons = {
+    eyeOn: '<svg viewBox="0,0,24,24" fill="none" stroke="currentColor"><path d="M2,12s4-7,10-7s10,7,10,7s-4,7-10,7S2,12,2,12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    eyeOff: '<svg viewBox="0,0,24,24" fill="none" stroke="currentColor"><path d="M2,12s4-7,10-7s10,7,10,7s-4,7-10,7S2,12,2,12z"/><line x1="3" y1="21" x2="21" y2="3"/></svg>',
+    lockOn: '<svg viewBox="0,0,24,24" fill="none" stroke="currentColor"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8,11V7a4,4,0,0,1,8,0v4"/></svg>',
+    lockOff: '<svg viewBox="0,0,24,24" fill="none" stroke="currentColor"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8,11V7a4,4,0,0,1,7.5-2"/></svg>'
+  };
+
+  function renderLayerTree(sc, q) {
+    const hasLayerTree = Boolean((sc.layers && sc.layers.length) || sc.nodes.some(n => n.layerId || n.groupId));
+    if (!hasLayerTree) {
       const filteredNodes = sc.nodes.map((n, idx) => ({ n, idx, path: 'scene.nodes.' + idx }))
         .filter(({ n }) => !q || sceneName(n, 'nodes').toLowerCase().includes(q) || n.id.toLowerCase().includes(q));
       const nodeRows = filteredNodes.map(({ n, path }) => {
         const isSel = selected === path || selectedNodes.has(path);
-        const isLocked = lockedLayerIds.has(n.id);
+        const isLocked = isNodeLocked(sc, n);
+        const isHid = isNodeHidden(sc, n);
         return `<li><div class="row-nowrap">
           <button type="button" style="flex:1;" data-action="scene-select" data-path="${path}" aria-pressed="${isSel}">
             <span class="ellipsis">${esc(sceneName(n, 'nodes'))}</span>
             <span class="muted">${n.graphic ? esc(n.graphic.kind) : esc(n.style)}</span>
           </button>
-          <button type="button" data-action="layer-lock" data-node-id="${esc(n.id)}" aria-pressed="${isLocked}" title="잠금">${isLocked ? '잠금' : '열림'}</button>
+          <button type="button" class="lt-icon-btn" data-action="node-vis" data-node-id="${esc(n.id)}" aria-pressed="${isHid}" title="${isHid ? '보이기' : '숨김'}">${isHid ? treeIcons.eyeOff : treeIcons.eyeOn}</button>
+          <button type="button" class="lt-icon-btn" data-action="layer-lock" data-node-id="${esc(n.id)}" aria-pressed="${isLocked}" title="${isLocked ? '잠금 해제' : '잠금'}">${isLocked ? treeIcons.lockOn : treeIcons.lockOff}</button>
         </div></li>`;
       }).join('');
       const edgeRows = sc.edges.map((e, idx) => {
@@ -566,6 +721,137 @@
         return `<li><button type="button" data-action="scene-select" data-path="${path}" aria-pressed="${selected === path}">
           <span class="ellipsis">${esc(sceneName(e, 'edges'))}</span></button></li>`;
       }).join('');
+      return `<h3>요소 (${sc.nodes.length})</h3>
+        <ul class="layer-list">${nodeRows || '<li class="muted">요소 없음</li>'}</ul>
+        <h3>연결선 (${sc.edges.length})</h3>
+        <ul class="layer-list">${edgeRows || '<li class="muted">연결선 없음</li>'}</ul>`;
+    }
+
+    const layerList = [];
+    const seenLayers = new Set();
+    const addLayer = (id, name, visible = true, locked = false) => {
+      if (seenLayers.has(id)) return;
+      seenLayers.add(id);
+      layerList.push({ id, name, visible, locked });
+    };
+    (sc.layers || []).forEach(l => addLayer(l.id, l.name, l.visible !== false, Boolean(l.locked)));
+    sc.nodes.forEach(n => addLayer(n.layerId || 'layer-cards', n.layerId || '카드·항목', true, false));
+    sc.edges.forEach(e => addLayer(e.layerId || 'layer-connectors', e.layerId || '연결선·화살표', true, false));
+
+    const matchQuery = text => !q || String(text || '').toLowerCase().includes(q);
+    const folders = layerList.map((layer, lIdx) => {
+      const lNodes = sc.nodes.map((n, idx) => ({ n, idx, path: 'scene.nodes.' + idx }))
+        .filter(({ n }) => (n.layerId || 'layer-cards') === layer.id);
+      const lEdges = sc.edges.map((e, idx) => ({ e, idx, path: 'scene.edges.' + idx }))
+        .filter(({ e }) => (e.layerId || 'layer-connectors') === layer.id);
+      const totalCount = lNodes.length + lEdges.length;
+      const collapsed = collapsedLayerIds.has(layer.id) && !q;
+
+      // Group nodes within this layer by data-dp-group
+      const groupOrder = [];
+      const groupBuckets = new Map();
+      const ungrouped = [];
+      for (const entry of lNodes) {
+        const gid = entry.n.groupId;
+        if (gid) {
+          if (!groupBuckets.has(gid)) { groupBuckets.set(gid, []); groupOrder.push(gid); }
+          groupBuckets.get(gid).push(entry);
+        } else {
+          ungrouped.push(entry);
+        }
+      }
+
+      let childrenHtml = '';
+      if (!collapsed) {
+        for (const gid of groupOrder) {
+          const members = groupBuckets.get(gid);
+          const gLabel = groupLabelOf(sc, gid);
+          const matchedMembers = members.filter(({ n }) => matchQuery(gLabel) || matchQuery(gid) || matchQuery(sceneName(n, 'nodes')) || matchQuery(n.id));
+          if (!matchedMembers.length) continue;
+          const gHidden = members.every(({ n }) => Boolean(n.hidden));
+          const gLocked = members.every(({ n }) => Boolean(n.locked || lockedLayerIds.has(n.id)));
+          const gFolded = collapsedGroupIds.has(gid) && !q && editingGroupId !== gid;
+          const gSelected = selectedGroupId === gid;
+          const gItems = gFolded ? '' : matchedMembers.map(({ n, path }) => {
+            const isSel = selected === path || (editingGroupId === gid && selectedNodes.has(path));
+            const nHid = Boolean(n.hidden || hiddenLayerIds.has(n.id));
+            const nLock = Boolean(n.locked || lockedLayerIds.has(n.id));
+            return `<div class="lt-row lt-item-row${nHid ? ' is-hidden' : ''}">
+              <button type="button" class="lt-main" data-action="scene-select" data-path="${path}" aria-pressed="${isSel}">
+                <span class="ellipsis">${esc(sceneName(n, 'nodes'))}</span>
+                <span class="lt-role">${esc(n.role || n.graphic?.kind || n.style)}</span>
+              </button>
+              <button type="button" class="lt-icon-btn" data-action="node-vis" data-node-id="${esc(n.id)}" aria-pressed="${nHid}" title="${nHid ? '보이기' : '숨김'}">${nHid ? treeIcons.eyeOff : treeIcons.eyeOn}</button>
+              <button type="button" class="lt-icon-btn" data-action="layer-lock" data-node-id="${esc(n.id)}" aria-pressed="${nLock}" title="${nLock ? '잠금 해제' : '잠금'}">${nLock ? treeIcons.lockOn : treeIcons.lockOff}</button>
+            </div>`;
+          }).join('');
+          childrenHtml += `<div class="lt-group">
+            <div class="lt-row lt-group-head${gHidden ? ' is-hidden' : ''}">
+              <button type="button" class="lt-caret" data-action="toggle-group-fold" data-group-id="${esc(gid)}" title="펼치기/접기">${gFolded ? '▸' : '▾'}</button>
+              <button type="button" class="lt-main" data-action="group-select" data-group-id="${esc(gid)}" aria-pressed="${gSelected}">
+                <span class="ellipsis">${esc(gLabel)}</span>
+                <span class="lt-role">${members.length}</span>
+              </button>
+              <button type="button" class="lt-icon-btn" data-action="group-vis" data-group-id="${esc(gid)}" aria-pressed="${gHidden}" title="${gHidden ? '그룹 보이기' : '그룹 숨김'}">${gHidden ? treeIcons.eyeOff : treeIcons.eyeOn}</button>
+              <button type="button" class="lt-icon-btn" data-action="group-lock" data-group-id="${esc(gid)}" aria-pressed="${gLocked}" title="${gLocked ? '그룹 잠금 해제' : '그룹 잠금'}">${gLocked ? treeIcons.lockOn : treeIcons.lockOff}</button>
+            </div>
+            ${gItems}
+          </div>`;
+        }
+        for (const { n, path } of ungrouped) {
+          if (!matchQuery(sceneName(n, 'nodes')) && !matchQuery(n.id) && !matchQuery(layer.name)) continue;
+          const isSel = selected === path || selectedNodes.has(path);
+          const nHid = Boolean(n.hidden || hiddenLayerIds.has(n.id));
+          const nLock = Boolean(n.locked || lockedLayerIds.has(n.id));
+          childrenHtml += `<div class="lt-row lt-item-row ungrouped${nHid ? ' is-hidden' : ''}">
+            <button type="button" class="lt-main" data-action="scene-select" data-path="${path}" aria-pressed="${isSel}">
+              <span class="ellipsis">${esc(sceneName(n, 'nodes'))}</span>
+              <span class="lt-role">${esc(n.role || n.graphic?.kind || n.style)}</span>
+            </button>
+            <button type="button" class="lt-icon-btn" data-action="node-vis" data-node-id="${esc(n.id)}" aria-pressed="${nHid}" title="${nHid ? '보이기' : '숨김'}">${nHid ? treeIcons.eyeOff : treeIcons.eyeOn}</button>
+            <button type="button" class="lt-icon-btn" data-action="layer-lock" data-node-id="${esc(n.id)}" aria-pressed="${nLock}" title="${nLock ? '잠금 해제' : '잠금'}">${nLock ? treeIcons.lockOn : treeIcons.lockOff}</button>
+          </div>`;
+        }
+        for (const { e, path } of lEdges) {
+          if (!matchQuery(sceneName(e, 'edges')) && !matchQuery(e.id) && !matchQuery(layer.name)) continue;
+          childrenHtml += `<div class="lt-row lt-item-row ungrouped">
+            <button type="button" class="lt-main" data-action="scene-select" data-path="${path}" aria-pressed="${selected === path}">
+              <span class="ellipsis">${esc(sceneName(e, 'edges'))}</span>
+              <span class="lt-role">${esc(e.kind || 'flow')}</span>
+            </button>
+          </div>`;
+        }
+      }
+
+      if (q && !matchQuery(layer.name) && !matchQuery(layer.id) && !childrenHtml) return '';
+      const isHidden = layer.visible === false;
+      const isLocked = Boolean(layer.locked);
+      return `<div class="lt-folder" data-layer-folder="${esc(layer.id)}">
+        <div class="lt-row lt-layer-head${isHidden ? ' is-hidden' : ''}">
+          <button type="button" class="lt-caret" data-action="toggle-layer-fold" data-layer-id="${esc(layer.id)}" title="펼치기/접기">${collapsed ? '▸' : '▾'}</button>
+          <button type="button" class="lt-main" data-action="toggle-layer-fold" data-layer-id="${esc(layer.id)}">
+            <span class="ellipsis">${esc(layer.name)}</span>
+            <span class="lt-role">${totalCount}</span>
+          </button>
+          <button type="button" class="lt-icon-btn" data-action="layer-move-up" data-layer-id="${esc(layer.id)}"${lIdx === 0 ? ' disabled' : ''} title="레이어 위로">↑</button>
+          <button type="button" class="lt-icon-btn" data-action="layer-move-down" data-layer-id="${esc(layer.id)}"${lIdx === layerList.length - 1 ? ' disabled' : ''} title="레이어 아래로">↓</button>
+          <button type="button" class="lt-icon-btn" data-action="layer-vis" data-layer-id="${esc(layer.id)}" aria-pressed="${isHidden}" title="${isHidden ? '레이어 보이기' : '레이어 숨김'}">${isHidden ? treeIcons.eyeOff : treeIcons.eyeOn}</button>
+          <button type="button" class="lt-icon-btn" data-action="layer-lock-folder" data-layer-id="${esc(layer.id)}" aria-pressed="${isLocked}" title="${isLocked ? '레이어 잠금 해제' : '레이어 잠금'}">${isLocked ? treeIcons.lockOn : treeIcons.lockOff}</button>
+        </div>
+        ${childrenHtml}
+      </div>`;
+    }).join('');
+
+    return `<h3>레이어 트리 (${layerList.length} 레이어 · ${sc.nodes.length} 요소 · ${sc.edges.length} 연결선)</h3>
+      <div class="layer-tree">${folders || '<p class="muted">일치하는 레이어가 없습니다.</p>'}</div>`;
+  }
+
+  function renderStructureDrawer() {
+    const b = board();
+    const free = sceneMode(b);
+    if (free) {
+      const sc = b.scene;
+      const q = layerQuery.trim().toLowerCase();
       return `<div class="wb-panel-head"><h2>레이어·정밀 조판</h2><button type="button" data-action="close-drawer">닫기</button></div>
         <div class="section">
           ${inputField('title', '보드 제목')}
@@ -579,17 +865,14 @@
             <button type="button" data-action="scene-add-edge">＋ 연결선</button>
           </div>
           <div class="row-nowrap" style="margin-top:6px;">
-            <select id="scene-graphic-kind">${optionsHtml(sceneGraphicKinds, 'text')}</select>
-            <button type="button" data-action="scene-add-graphic">＋ 그래픽</button>
+            <select id="scene-graphic-kind" style="flex:1;min-width:0;">${optionsHtml(sceneGraphicKinds, 'text')}</select>
+            <button type="button" style="flex:none;" data-action="scene-add-graphic">＋ 그래픽</button>
           </div>
           <label>캔버스 높이 (SVG px)<input type="number" step="10" min="80" max="2400" data-scene-number data-path="scene.height" value="${esc(sc.height)}"></label>
         </div>
         <div class="section">
-          <label>레이어 검색<input id="layer-search-input" type="search" value="${esc(layerQuery)}" placeholder="이름 또는 ID"></label>
-          <h3>요소 (${sc.nodes.length})</h3>
-          <ul class="layer-list">${nodeRows || '<li class="muted">요소 없음</li>'}</ul>
-          <h3>연결선 (${sc.edges.length})</h3>
-          <ul class="layer-list">${edgeRows || '<li class="muted">연결선 없음</li>'}</ul>
+          <label>레이어 검색<input id="layer-search-input" type="search" value="${esc(layerQuery)}" placeholder="레이어, 그룹 또는 요소 검색"></label>
+          ${renderLayerTree(sc, q)}
         </div>`;
     }
 
@@ -714,6 +997,14 @@
     return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
   }
 
+  const auditKindLabels = {
+    'text-overlap': '텍스트 겹침',
+    'card-overflow': '카드 경계 넘침',
+    'small-text': '최소 글자 미달',
+    'thin-stroke': '최소 선 굵기 미달',
+    'low-bw-contrast': '흑백 명도 대비 부족'
+  };
+
   function renderPreflightDrawer() {
     const b = board();
     const metrics = C.analyzePrintMetrics(b);
@@ -721,6 +1012,25 @@
     const bwRatio = contrastRatio(p.primary, p.paper);
     const bwTintRatio = contrastRatio(p.ink, p.tint);
     const screening = C.screenProject(project, { mode: screeningMode });
+    const layoutIssues = sceneMode(b) && typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b) : [];
+    const auditHtml = sceneMode(b) ? `<div class="section" id="preflight-layout-audit">
+        <h3>레이아웃·겹침 검수 (AI SVG)</h3>
+        ${layoutIssues.length ? `
+          <p class="preflight-issue">검출 ${layoutIssues.length}건 (겹침·넘침·가독성·흑백 대비)</p>
+          ${layoutIssues.filter(it => it.fixable).length >= 2 ? `<button type="button" class="primary" data-action="audit-fix-all" style="width:100%;margin-bottom:6px;">전체 항목 일괄 자동 보정</button>` : ''}
+          <div class="audit-list">${layoutIssues.map((it, idx) => `<div class="audit-card" data-audit-kind="${esc(it.kind)}">
+            <div class="audit-card-head">
+              <strong>${esc(auditKindLabels[it.kind] || it.kind)}</strong>
+              <span class="muted">${it.severity === 'error' ? '오류' : '경고'}</span>
+            </div>
+            <div class="audit-card-msg">${esc(it.message)}</div>
+            <div class="row grow">
+              <button type="button" data-action="audit-focus" data-issue-idx="${idx}">캔버스 위치</button>
+              ${it.fixable ? `<button type="button" class="primary" data-action="audit-fix-one" data-issue-idx="${idx}">자동 보정</button>` : ''}
+            </div>
+          </div>`).join('')}</div>
+        ` : '<p class="preflight-pass">겹침·카드 넘침·가독성·흑백 대비 통과 (0건)</p>'}
+      </div>` : '';
     const rows = project.boards.map(item => {
       const m = C.analyzePrintMetrics(item);
       const maxH = project.printStyle?.maxHeightMm || 250;
@@ -752,6 +1062,7 @@
           <button type="button" data-action="apply-common-style">전체 보드 규격 통일</button>
         </div>
       </div>
+      ${auditHtml}
       <div class="section">
         <h3>개인정보·위생 검수</h3>
         <div class="row grow" style="margin-bottom:6px;">
@@ -783,7 +1094,42 @@
     const free = sceneMode(b);
     let body = '';
 
-    if (free && selectedNodes.size >= 2) {
+    if (free && editingGroupId) {
+      const gLabel = groupLabelOf(b.scene, editingGroupId);
+      body += `<div class="inspector-group-banner">
+        <span class="ellipsis">그룹 편집 중: ${esc(gLabel)} · Esc로 나가기</span>
+        <button type="button" data-action="exit-group-edit">나가기</button>
+      </div>`;
+    }
+
+    if (free && selectedGroupId && !editingGroupId) {
+      const sc = b.scene;
+      const gb = groupBounds(sc, selectedGroupId);
+      const entries = groupNodeEntries(sc, selectedGroupId);
+      const pxToMm = v => (v * b.mm / 600).toFixed(1);
+      if (gb) {
+        const textEntries = entries.filter(e => e.node.graphic?.kind === 'text');
+        const gHidden = entries.every(e => Boolean(e.node.hidden));
+        const gLocked = entries.every(e => Boolean(e.node.locked || lockedLayerIds.has(e.node.id)));
+        body += `<div class="section">
+          <h3>그룹 선택: ${esc(gb.label)}</h3>
+          <p class="muted num">ID: ${esc(selectedGroupId)} · 요소 ${gb.count}개 · ${pxToMm(gb.w)}×${pxToMm(gb.h)}mm</p>
+          <p class="muted">캔버스에서 드래그·방향키로 그룹 전체를 이동하면 연결 화살표가 자동 추종합니다. 더블클릭하면 내부 요소를 편집합니다.</p>
+          <div class="row grow" style="margin-top:6px;">
+            <button type="button" class="primary" data-action="enter-group-edit" data-group-id="${esc(selectedGroupId)}">그룹 내부 편집</button>
+          </div>
+          <div class="row grow" style="margin-top:6px;">
+            <button type="button" data-action="group-vis" data-group-id="${esc(selectedGroupId)}">${gHidden ? '그룹 보이기' : '그룹 숨김'}</button>
+            <button type="button" data-action="group-lock" data-group-id="${esc(selectedGroupId)}">${gLocked ? '잠금 해제' : '그룹 잠금'}</button>
+            <button type="button" data-action="group-delete" data-group-id="${esc(selectedGroupId)}">삭제</button>
+          </div>
+          ${textEntries.length ? `<h3 style="margin-top:10px;">그룹 내 문구</h3>` + textEntries.map(e =>
+            `<label>${esc(e.node.role || '텍스트')}<textarea rows="2" data-path="${esc(e.path)}.title">${esc(e.node.title)}</textarea></label>`
+          ).join('') : ''}
+        </div>`;
+      }
+      body += renderBoardColorSwatches(b.scene);
+    } else if (free && selectedNodes.size >= 2) {
       body += `<div class="section"><h3>다중 선택 (${selectedNodes.size}개)</h3>
         <div class="align-bar">
           <button type="button" data-action="align-nodes" data-align="left">좌정렬</button>
@@ -1018,19 +1364,67 @@
   function renderSceneOverlays(svg) {
     svg.querySelector('[data-scene-overlay]')?.remove();
     const sc = activeScene();
-    if (!sc || mode !== 'layout') return;
+    if (!sc || (mode !== 'layout' && !auditFocusIds.size)) return;
     const scale = Math.abs(svg.getScreenCTM()?.a || 1);
     const hs = 8 / scale;
     const ns = svg.namespaceURI;
-    const el = (tag, attrs) => {
+    const el = (tag, attrs, textContent) => {
       const node = document.createElementNS(ns, tag);
       for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+      if (textContent !== undefined) node.textContent = textContent;
       return node;
     };
     const group = el('g', { 'data-scene-overlay': '1' });
 
-    // Multi-selection frames
-    if (selectedNodes.size >= 2) {
+    // Audit highlight boxes
+    if (auditFocusIds.size) {
+      for (const nid of auditFocusIds) {
+        const node = sc.nodes.find(n => n.id === nid);
+        if (!node) continue;
+        group.appendChild(el('rect', {
+          class: 'scene-audit-highlight',
+          x: Math.max(0, node.x - 3), y: Math.max(0, node.y - 3),
+          width: node.w + 6, height: node.h + 6, rx: 4,
+          'vector-effect': 'non-scaling-stroke'
+        }));
+      }
+    }
+
+    if (mode !== 'layout') {
+      svg.appendChild(group);
+      return;
+    }
+
+    // Group selection or group internal edit bounding frame
+    if (editingGroupId) {
+      const gb = groupBounds(sc, editingGroupId);
+      if (gb) {
+        group.appendChild(el('rect', {
+          class: 'scene-group-editing-frame',
+          x: Math.max(0, gb.x - 4), y: Math.max(0, gb.y - 4),
+          width: gb.w + 8, height: gb.h + 8, rx: 6,
+          'vector-effect': 'non-scaling-stroke'
+        }));
+      }
+    } else if (selectedGroupId) {
+      const gb = groupBounds(sc, selectedGroupId);
+      if (gb) {
+        group.appendChild(el('rect', {
+          class: 'scene-group-frame',
+          x: Math.max(0, gb.x - 2), y: Math.max(0, gb.y - 2),
+          width: gb.w + 4, height: gb.h + 4, rx: 6,
+          'vector-effect': 'non-scaling-stroke'
+        }));
+        const tagText = gb.label.slice(0, 20);
+        const tagW = Math.min(180, Math.max(56, tagText.length * 8 + 14));
+        const tagY = gb.y >= 20 ? gb.y - 18 : gb.y + 2;
+        group.appendChild(el('rect', { class: 'scene-group-tag', x: Math.max(0, gb.x - 2), y: tagY, width: tagW, height: 15, rx: 3 }));
+        group.appendChild(el('text', { class: 'scene-group-tag-text', x: Math.max(4, gb.x + 4), y: tagY + 11 }, tagText));
+      }
+    }
+
+    // Multi-selection frames (skip individual boxes when a single group is selected)
+    if (!selectedGroupId && selectedNodes.size >= 2) {
       for (const p of selectedNodes) {
         const picked = sceneItem(p);
         if (!picked || picked.collection !== 'nodes') continue;
@@ -1039,9 +1433,9 @@
       }
     }
 
-    // Single node 8-direction handles
+    // Single node 8-direction handles (or active child inside group edit mode)
     const picked = sceneItem();
-    if (selectedNodes.size <= 1 && picked?.collection === 'nodes') {
+    if ((!selectedGroupId || editingGroupId) && selectedNodes.size <= 1 && picked?.collection === 'nodes') {
       const { item, path } = picked;
       const { x, y, w, h } = item;
       group.appendChild(el('rect', { class: 'scene-transform-frame', x, y, width: w, height: h, 'vector-effect': 'non-scaling-stroke' }));
@@ -1069,10 +1463,11 @@
         }));
       });
       if (item.label?.trim()) {
-        const fromNode = sc.nodes.find(n => n.id === item.from);
-        const toNode = sc.nodes.find(n => n.id === item.to);
-        const defPt = fromNode && toNode
-          ? [(fromNode.x + fromNode.w / 2 + toNode.x + toNode.w / 2) / 2, (fromNode.y + fromNode.h / 2 + toNode.y + toNode.h / 2) / 2]
+        const indexed = new Map(sc.nodes.map(n => [n.id, n]));
+        const fromBox = C.resolveSceneTarget ? C.resolveSceneTarget(sc, indexed, item.from) : indexed.get(item.from);
+        const toBox = C.resolveSceneTarget ? C.resolveSceneTarget(sc, indexed, item.to) : indexed.get(item.to);
+        const defPt = fromBox && toBox
+          ? [(fromBox.x + fromBox.w / 2 + toBox.x + toBox.w / 2) / 2, (fromBox.y + fromBox.h / 2 + toBox.y + toBox.h / 2) / 2]
           : [300, 200];
         const lpt = item.labelAt || defPt;
         group.appendChild(el('rect', {
@@ -1166,6 +1561,16 @@
     $('gray-chk').checked = grayscale;
     $('snap-chk').checked = gridSnap;
     $('snap-wrap').hidden = !free || mode !== 'layout';
+    const gBar = $('group-edit-bar');
+    if (gBar) {
+      if (free && mode === 'layout' && editingGroupId) {
+        gBar.hidden = false;
+        gBar.innerHTML = `<span>그룹 편집 중: <strong>${esc(groupLabelOf(b.scene, editingGroupId))}</strong> · Esc로 나가기</span>
+          <button type="button" data-action="exit-group-edit">그룹 나가기 (Esc)</button>`;
+      } else {
+        gBar.hidden = true;
+      }
+    }
     const mmSel = $('mm-select');
     if (mmSel) mmSel.value = [75, 90, 120, 160, 170].includes(b.mm) ? String(b.mm) : 'custom';
   }
@@ -1199,7 +1604,9 @@
       bodyEl.classList.toggle('inspector-closed', !inspectorOpen);
     }
     const scr = C.screenProject(project, { mode: screeningMode });
-    const hasWarn = !scr.ok || C.analyzePrintMetrics(board()).warnings.length > 0;
+    const b = board();
+    const layoutWarns = sceneMode(b) && typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b).length : 0;
+    const hasWarn = !scr.ok || C.analyzePrintMetrics(b).warnings.length > 0 || layoutWarns > 0;
     mount.querySelectorAll('.wb-rail button[data-drawer]').forEach(btn => {
       btn.setAttribute('aria-selected', String(drawerOpen && btn.dataset.drawer === activeDrawer));
     });
@@ -1307,6 +1714,7 @@
             <button type="button" data-action="zoom-in">＋</button>
             <button type="button" data-action="zoom-fit">맞춤</button>
           </div>
+          <div id="group-edit-bar" class="group-edit-bar" hidden></div>
           <div class="stage-ruler-grid">
             <div class="ruler-corner">mm</div>
             <div id="ruler-h" class="ruler-h"></div>
@@ -1429,8 +1837,10 @@
         opened++;
         recentFiles = await (Storage?.recordRecent({ name: file.name, format: res.format, boardCount: res.project.boards.length }) || Promise.resolve(recentFiles));
         if (res.format === 'svg') {
-          mode = 'copy';
-          activeDrawer = 'copy';
+          const importedBoard = res.project.boards[0];
+          const hasLayers = Boolean(importedBoard?.scene?.layers?.length || importedBoard?.scene?.nodes?.some(n => n.groupId));
+          mode = hasLayers ? 'layout' : 'copy';
+          activeDrawer = hasLayers ? 'structure' : 'copy';
         }
         if (res.warnings?.length) msgs.push(res.warnings[0]);
       } catch (err) {
@@ -1438,8 +1848,7 @@
       }
     }
     if (opened > 0) {
-      selected = null;
-      selectedNodes.clear();
+      clearSceneSelection();
       protectBanner = false;
       persist();
       render();
@@ -1737,8 +2146,7 @@
       if (mode === 'copy') { activeDrawer = 'copy'; drawerOpen = true; }
       else if (mode === 'review') { activeDrawer = 'versions'; drawerOpen = true; }
       else if (mode === 'structure' || mode === 'layout') { activeDrawer = 'structure'; drawerOpen = true; }
-      selected = null;
-      selectedNodes.clear();
+      clearSceneSelection();
       render();
       return;
     }
@@ -1778,12 +2186,41 @@
     if (action === 'switch') {
       finishEdit(true);
       project.activeBoardId = el.dataset.id;
-      selected = null;
-      selectedNodes.clear();
+      clearSceneSelection();
       diffBaseRevId = '';
       mode = sceneMode(board()) ? 'layout' : 'structure';
       persist();
       render();
+      return;
+    }
+    if (action === 'svg-paste-import') {
+      const box = $('svg-paste-input');
+      const code = box?.value?.trim() || '';
+      if (!code || !/<svg[\s>]/i.test(code)) {
+        status('유효한 <svg>...</svg> 코드를 붙여넣어 주세요.', true);
+        return;
+      }
+      const res = importSvgCodeAsNewBoard(code, 'pasted-layer.svg');
+      if (res?.ok && box) box.value = '';
+      return;
+    }
+    if (action === 'copy-layer-spec') {
+      const promptText = typeof C.getLayerSvgPromptTemplate === 'function'
+        ? C.getLayerSvgPromptTemplate()
+        : (C.LAYER_SVG_SPEC_PROMPT || '');
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(promptText).then(
+          () => status('diff.plate Layer SVG Spec v1 AI 프롬프트 규격을 복사했습니다.'),
+          () => status('클립보드 복사에 실패했습니다.', true)
+        );
+      } else {
+        status('이 환경은 클립보드 복사를 지원하지 않습니다.', true);
+      }
+      return;
+    }
+    if (action === 'load-pilot-svg') {
+      if (!C.PILOT_LAYER_SVG) { status('합성 파일럿 레이어 SVG를 찾을 수 없습니다.', true); return; }
+      importSvgCodeAsNewBoard(C.PILOT_LAYER_SVG, 'pilot-layer-diagram.svg');
       return;
     }
     if (action === 'create-empty-quick') {
@@ -1925,23 +2362,161 @@
 
     if (action === 'scene-select') {
       const path = el.dataset.path;
+      auditFocusIds.clear();
       if (event?.shiftKey && path.startsWith('scene.nodes.')) {
         if (selectedNodes.has(path)) selectedNodes.delete(path);
         else selectedNodes.add(path);
         selected = path;
+        selectedGroupId = null;
       } else {
         selected = path;
         selectedNodes = path.startsWith('scene.nodes.') ? new Set([path]) : new Set();
+        const picked = sceneItem(path);
+        if (picked?.collection === 'nodes' && picked.item.groupId) {
+          editingGroupId = picked.item.groupId;
+          selectedGroupId = picked.item.groupId;
+        } else {
+          selectedGroupId = null;
+          editingGroupId = null;
+        }
       }
       render();
       return;
     }
 
-    if (action === 'layer-lock') {
-      const nid = el.dataset.nodeId;
-      if (lockedLayerIds.has(nid)) lockedLayerIds.delete(nid);
-      else lockedLayerIds.add(nid);
+    if (action === 'toggle-layer-fold') {
+      const lid = el.dataset.layerId;
+      if (collapsedLayerIds.has(lid)) collapsedLayerIds.delete(lid);
+      else collapsedLayerIds.add(lid);
+      $('wb-drawer').innerHTML = renderDrawer();
+      return;
+    }
+    if (action === 'toggle-group-fold') {
+      const gid = el.dataset.groupId;
+      if (collapsedGroupIds.has(gid)) collapsedGroupIds.delete(gid);
+      else collapsedGroupIds.add(gid);
+      $('wb-drawer').innerHTML = renderDrawer();
+      return;
+    }
+    if (action === 'layer-vis') {
+      const sc = activeScene();
+      const lid = el.dataset.layerId;
+      if (!sc || !lid) return;
+      change(() => {
+        sc.layers ||= [];
+        let layer = sc.layers.find(l => l.id === lid);
+        if (!layer) { layer = { id: lid, name: lid, visible: true, locked: false }; sc.layers.push(layer); }
+        layer.visible = layer.visible === false ? true : false;
+      });
+      return;
+    }
+    if (action === 'layer-lock-folder') {
+      const sc = activeScene();
+      const lid = el.dataset.layerId;
+      if (!sc || !lid) return;
+      change(() => {
+        sc.layers ||= [];
+        let layer = sc.layers.find(l => l.id === lid);
+        if (!layer) { layer = { id: lid, name: lid, visible: true, locked: false }; sc.layers.push(layer); }
+        layer.locked = !layer.locked;
+      });
+      return;
+    }
+    if (action === 'layer-move-up' || action === 'layer-move-down') {
+      const sc = activeScene();
+      const lid = el.dataset.layerId;
+      if (!sc || !Array.isArray(sc.layers)) return;
+      const idx = sc.layers.findIndex(l => l.id === lid);
+      const next = action === 'layer-move-up' ? idx - 1 : idx + 1;
+      if (idx < 0 || next < 0 || next >= sc.layers.length) return;
+      change(() => { [sc.layers[idx], sc.layers[next]] = [sc.layers[next], sc.layers[idx]]; });
+      return;
+    }
+    if (action === 'group-select') {
+      const gid = el.dataset.groupId;
+      auditFocusIds.clear();
+      selectGroup(gid);
+      if (mode !== 'layout') mode = 'layout';
       render();
+      return;
+    }
+    if (action === 'enter-group-edit') {
+      const gid = el.dataset.groupId || selectedGroupId;
+      if (!gid) return;
+      enterGroupEdit(gid);
+      render();
+      return;
+    }
+    if (action === 'exit-group-edit') {
+      exitGroupEdit();
+      render();
+      return;
+    }
+    if (action === 'group-vis') {
+      const sc = activeScene();
+      const gid = el.dataset.groupId;
+      const entries = groupNodeEntries(sc, gid);
+      if (!entries.length) return;
+      const nextHidden = !entries.every(e => Boolean(e.node.hidden));
+      change(() => {
+        entries.forEach(e => {
+          if (nextHidden) e.node.hidden = true;
+          else delete e.node.hidden;
+        });
+      });
+      return;
+    }
+    if (action === 'group-lock') {
+      const sc = activeScene();
+      const gid = el.dataset.groupId;
+      const entries = groupNodeEntries(sc, gid);
+      if (!entries.length) return;
+      const nextLocked = !entries.every(e => Boolean(e.node.locked || lockedLayerIds.has(e.node.id)));
+      change(() => {
+        entries.forEach(e => {
+          if (nextLocked) { e.node.locked = true; lockedLayerIds.add(e.node.id); }
+          else { delete e.node.locked; lockedLayerIds.delete(e.node.id); }
+        });
+      });
+      return;
+    }
+    if (action === 'group-delete') {
+      const sc = activeScene();
+      const gid = el.dataset.groupId;
+      if (!sc || !gid) return;
+      const victimIds = new Set(sc.nodes.filter(n => n.groupId === gid).map(n => n.id));
+      change(() => {
+        sc.nodes = sc.nodes.filter(n => n.groupId !== gid);
+        sc.edges = sc.edges.filter(e => e.from !== gid && e.to !== gid && !victimIds.has(e.from) && !victimIds.has(e.to));
+        clearSceneSelection();
+      });
+      return;
+    }
+    if (action === 'node-vis') {
+      const sc = activeScene();
+      const nid = el.dataset.nodeId;
+      const node = sc?.nodes.find(n => n.id === nid);
+      if (!node) return;
+      change(() => {
+        if (node.hidden) { delete node.hidden; hiddenLayerIds.delete(nid); }
+        else { node.hidden = true; hiddenLayerIds.add(nid); }
+      });
+      return;
+    }
+    if (action === 'layer-lock') {
+      const sc = activeScene();
+      const nid = el.dataset.nodeId;
+      const node = sc?.nodes.find(n => n.id === nid);
+      if (node) {
+        change(() => {
+          if (node.locked || lockedLayerIds.has(nid)) { delete node.locked; lockedLayerIds.delete(nid); }
+          else { node.locked = true; lockedLayerIds.add(nid); }
+        });
+      } else {
+        if (lockedLayerIds.has(nid)) lockedLayerIds.delete(nid);
+        else lockedLayerIds.add(nid);
+        render();
+      }
       return;
     }
 
@@ -2068,7 +2643,9 @@
       if (!tpl) return;
       change(() => {
         const nb = copy(tpl.board);
-        C.createRevisionSnapshot(nb, { rev: 0, label: 'v0-원본', locked: true });
+        if (!Array.isArray(nb.revisions) || !nb.revisions.length) {
+          C.createRevisionSnapshot(nb, { rev: 0, label: 'v0-원본', locked: true });
+        }
         if (action === 'tpl-new') {
           nb.id = uid('b');
           project.boards.push(nb);
@@ -2077,9 +2654,10 @@
           nb.id = b.id;
           project.boards[boardIndex()] = nb;
         }
-        mode = sceneMode(nb) ? 'copy' : 'structure';
-        selected = null;
-        selectedNodes.clear();
+        const hasLayerSpec = Boolean(nb.scene?.layers?.length || nb.scene?.nodes?.some(n => n.groupId));
+        mode = hasLayerSpec ? 'layout' : (sceneMode(nb) ? 'copy' : 'structure');
+        if (hasLayerSpec) { activeDrawer = 'structure'; drawerOpen = true; }
+        clearSceneSelection();
       });
       status(tpl.name + ' 템플릿을 적용했습니다.');
       return;
@@ -2123,6 +2701,55 @@
     }
 
     if (action === 'auto-fit') { autoFitCurrentBoard(); return; }
+    if (action === 'audit-focus') {
+      const issues = typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b) : [];
+      const issue = issues[Number(el.dataset.issueIdx)];
+      if (!issue || !activeScene()) return;
+      mode = 'layout';
+      auditFocusIds = new Set(issue.nodeIds || []);
+      const sc = activeScene();
+      const firstId = issue.nodeIds?.[0];
+      const idx = sc.nodes.findIndex(n => n.id === firstId);
+      if (idx >= 0) {
+        const path = 'scene.nodes.' + idx;
+        if (sc.nodes[idx].groupId) enterGroupEdit(sc.nodes[idx].groupId, path);
+        else { selected = path; selectedNodes = new Set([path]); selectedGroupId = null; editingGroupId = null; }
+      }
+      render();
+      status('검출 위치: ' + issue.message);
+      return;
+    }
+    if (action === 'audit-fix-one') {
+      const issues = typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b) : [];
+      const issue = issues[Number(el.dataset.issueIdx)];
+      if (!issue || typeof C.autoFixSceneLayoutIssue !== 'function') return;
+      let res;
+      change(() => { res = C.autoFixSceneLayoutIssue(b, issue); });
+      auditFocusIds.clear();
+      render();
+      status(res?.message || '자동 보정을 적용했습니다.');
+      return;
+    }
+    if (action === 'audit-fix-all') {
+      if (typeof C.auditSceneLayout !== 'function' || typeof C.autoFixSceneLayoutIssue !== 'function') return;
+      let fixedCount = 0;
+      change(() => {
+        for (let pass = 0; pass < 4; pass++) {
+          const issues = C.auditSceneLayout(b).filter(it => it.fixable);
+          if (!issues.length) break;
+          let progress = 0;
+          for (const it of issues) {
+            const r = C.autoFixSceneLayoutIssue(b, it);
+            if (r?.fixed) { fixedCount++; progress++; }
+          }
+          if (!progress) break;
+        }
+      });
+      auditFocusIds.clear();
+      render();
+      status('레이아웃 검수 ' + fixedCount + '건을 자동 보정했습니다.');
+      return;
+    }
     if (action === 'apply-common-style') {
       change(() => {
         const style = { palette: b.palette, face: b.face, mm: b.mm, dpi: b.dpi, cardPadding: b.cardPadding, cardLeading: b.cardLeading, maxHeightMm: 250 };
@@ -2265,6 +2892,7 @@
 
   function installCanvasInteractions() {
     const grid = $('canvas-grid');
+    let lastGroupClick = { groupId: null, time: 0 };
     grid.addEventListener('pointerdown', e => {
       if (e.button !== 0 || editor || mode === 'review') return;
       const svg = e.target.closest('svg');
@@ -2317,7 +2945,7 @@
       const handleEl = e.target.closest('[data-scene-handle]');
       if (handleEl) {
         const picked = sceneItem(handleEl.dataset.path);
-        if (picked && !lockedLayerIds.has(picked.item.id)) {
+        if (picked && !isNodeLocked(sc, picked.item)) {
           drag = {
             kind: 'resize', id: e.pointerId, dir: handleEl.dataset.sceneHandle,
             startX: e.clientX, startY: e.clientY, inv, item: picked.item,
@@ -2330,27 +2958,66 @@
         return;
       }
 
-      // Scene node drag (single or multi-select)
+      // Scene node drag (group-level first unless inside editingGroupId)
       const nodeEl = e.target.closest('[data-scene-node]');
       if (nodeEl) {
         const path = nodeEl.dataset.path;
         const picked = sceneItem(path);
         if (!picked) return;
+        auditFocusIds.clear();
+        const gid = picked.item.groupId || null;
+        if (editingGroupId && editingGroupId !== gid) {
+          editingGroupId = null;
+        }
+        if (gid && editingGroupId !== gid) {
+          const now = Date.now();
+          if (!e.shiftKey && lastGroupClick.groupId === gid && now - lastGroupClick.time < 450) {
+            lastGroupClick = { groupId: null, time: 0 };
+            enterGroupEdit(gid, path);
+            render();
+            return;
+          }
+          const wasSameGroup = !e.shiftKey && selectedGroupId === gid;
+          lastGroupClick = { groupId: gid, time: now };
+          const entries = groupNodeEntries(sc, gid);
+          const groupPaths = entries.map(en => en.path);
+          if (e.shiftKey) {
+            const allIn = groupPaths.every(p => selectedNodes.has(p));
+            groupPaths.forEach(p => { if (allIn) selectedNodes.delete(p); else selectedNodes.add(p); });
+            selectedGroupId = null;
+            selected = groupPaths[0] || path;
+          } else {
+            selectGroup(gid);
+          }
+          const items = [...selectedNodes].map(p => sceneItem(p)?.item).filter(n => n && !isNodeLocked(sc, n));
+          if (!items.length) { render(); return; }
+          drag = {
+            kind: 'move', id: e.pointerId, startX: e.clientX, startY: e.clientY, inv,
+            items, origs: items.map(n => ({ x: n.x, y: n.y, w: n.w, h: n.h })),
+            movingIds: new Set(items.map(n => n.id)),
+            before: snapshot(), moved: false, skipRenderIfUnmoved: wasSameGroup
+          };
+          grid.setPointerCapture(e.pointerId);
+          return;
+        }
+        const wasSameNode = !e.shiftKey && selected === path && selectedNodes.size === 1;
         if (e.shiftKey) {
           if (selectedNodes.has(path)) selectedNodes.delete(path);
           else selectedNodes.add(path);
           selected = path;
+          if (!editingGroupId) selectedGroupId = null;
         } else if (!selectedNodes.has(path)) {
           selected = path;
           selectedNodes = new Set([path]);
+          if (!editingGroupId) selectedGroupId = null;
         }
-        if (lockedLayerIds.has(picked.item.id)) { render(); return; }
-        const items = [...selectedNodes].map(p => sceneItem(p)?.item).filter(n => n && !lockedLayerIds.has(n.id));
+        if (isNodeLocked(sc, picked.item)) { render(); return; }
+        const items = [...selectedNodes].map(p => sceneItem(p)?.item).filter(n => n && !isNodeLocked(sc, n));
         drag = {
           kind: 'move', id: e.pointerId, startX: e.clientX, startY: e.clientY, inv,
           items, origs: items.map(n => ({ x: n.x, y: n.y, w: n.w, h: n.h })),
           movingIds: new Set(items.map(n => n.id)),
-          before: snapshot(), moved: false
+          before: snapshot(), moved: false, skipRenderIfUnmoved: wasSameNode
         };
         grid.setPointerCapture(e.pointerId);
         return;
@@ -2359,13 +3026,16 @@
       // Edge click
       const edgeEl = e.target.closest('[data-scene-edge]');
       if (edgeEl) {
+        clearSceneSelection();
         selected = edgeEl.dataset.path;
-        selectedNodes.clear();
         render();
         return;
       }
 
-      // Empty background -> start marquee box selection
+      // Empty background -> exit group edit & start marquee box selection
+      editingGroupId = null;
+      selectedGroupId = null;
+      auditFocusIds.clear();
       const [sx, sy] = toSvg(e.clientX, e.clientY);
       marquee = { id: e.pointerId, x0: sx, y0: sy, x1: sx, y1: sy, inv };
       grid.setPointerCapture(e.pointerId);
@@ -2461,7 +3131,7 @@
       snapGuides = [];
       if (cancel) project = d.before;
       else if (d.moved) remember(d.before);
-      render();
+      if (d.moved || cancel || !d.skipRenderIfUnmoved) render();
     }
     window.addEventListener('pointerup', e => finishPointer(e, false));
     window.addEventListener('pointercancel', e => finishPointer(e, true));
@@ -2536,6 +3206,7 @@
       const btn = e.target.closest('[data-action]');
       if (btn) { handleAction(btn.dataset.action, btn, e); return; }
       if (exportMenuOpen && !e.target.closest('.wb-export-wrap')) { exportMenuOpen = false; updateHeader(); }
+      if (mode === 'layout' && activeScene()) return;
       const hit = e.target.closest('[data-hit][data-path]');
       if (hit && mode !== 'review') {
         selected = hit.dataset.path;
@@ -2552,6 +3223,26 @@
 
     mount.addEventListener('dblclick', e => {
       if (mode === 'review') return;
+      const sc = activeScene();
+      if (mode === 'layout' && sc) {
+        const treeGroup = e.target.closest('[data-action="group-select"]');
+        if (treeGroup?.dataset.groupId) {
+          e.preventDefault();
+          enterGroupEdit(treeGroup.dataset.groupId);
+          render();
+          return;
+        }
+        const nodeEl = e.target.closest('[data-scene-node]');
+        if (nodeEl) {
+          const picked = sceneItem(nodeEl.dataset.path);
+          if (picked?.item.groupId && editingGroupId !== picked.item.groupId) {
+            e.preventDefault();
+            enterGroupEdit(picked.item.groupId, nodeEl.dataset.path);
+            render();
+            return;
+          }
+        }
+      }
       const hit = e.target.closest('[data-hit][data-path]');
       if (hit) { e.preventDefault(); beginEdit(hit); }
     });
@@ -2660,6 +3351,20 @@
     }, { passive: false });
     area.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
 
+    // Global clipboard SVG paste (Cmd/Ctrl+V outside editable fields)
+    window.addEventListener('paste', e => {
+      if (!unlocked || editor) return;
+      const target = e.target;
+      if (target && (target.isContentEditable || (typeof target.matches === 'function' && target.matches('input,textarea,select,[contenteditable]')))) {
+        return;
+      }
+      const text = e.clipboardData?.getData('text/plain') || '';
+      if (/<svg[\s>][\s\S]*<\/svg>/i.test(text)) {
+        e.preventDefault();
+        importSvgCodeAsNewBoard(text, 'clipboard-layer.svg');
+      }
+    });
+
     document.addEventListener('keydown', e => {
       if (!unlocked || e.isComposing) return;
       const cmd = e.metaKey || e.ctrlKey;
@@ -2668,6 +3373,20 @@
       if (editor) return;
       const inField = typeof e.target?.matches === 'function' && e.target.matches('input,textarea,select');
       if (inField) return;
+      if (e.key === 'Escape') {
+        if (editingGroupId) {
+          e.preventDefault();
+          exitGroupEdit();
+          render();
+          return;
+        }
+        if (selectedGroupId || selected || selectedNodes.size || auditFocusIds.size) {
+          e.preventDefault();
+          clearSceneSelection();
+          render();
+          return;
+        }
+      }
       if (cmd && e.key.toLowerCase() === 'z') { e.preventDefault(); restoreHistory(e.shiftKey ? redo : undo, e.shiftKey ? undo : redo); return; }
       if (cmd && (e.key === '=' || e.key === '+')) { e.preventDefault(); setZoom(zoom + 0.12); return; }
       if (cmd && e.key === '-') { e.preventDefault(); setZoom(zoom - 0.12); return; }
@@ -2681,7 +3400,7 @@
           change(() => {
             for (const p of selectedNodes) {
               const n = sceneItem(p)?.item;
-              if (n && !lockedLayerIds.has(n.id)) {
+              if (n && !isNodeLocked(sc, n)) {
                 n.x = clamp(round2(n.x + mv[0] * step), 0, 600 - n.w);
                 n.y = clamp(round2(n.y + mv[1] * step), 0, sc.height - n.h);
               }
@@ -2696,15 +3415,28 @@
 
     // Expose controlled test/rework bridge for automated E2E verification
     root.DiffPlateWorkbench = {
-      getState: () => ({ mode, activeDrawer, drawerOpen, inspectorOpen, theme, grayscale, a4Preview, boardId: board().id, boardKind: board().kind, sceneEnabled: sceneMode(board()), boardCount: project.boards.length }),
+      getState: () => {
+        const b = board();
+        return {
+          mode, activeDrawer, drawerOpen, inspectorOpen, theme, grayscale, a4Preview,
+          boardId: b.id, boardKind: b.kind, sceneEnabled: sceneMode(b), boardCount: project.boards.length,
+          selectedGroupId, editingGroupId, selected,
+          layerCount: b.scene?.layers?.length || 0,
+          edgeCount: b.scene?.edges?.length || 0,
+          auditIssueCount: sceneMode(b) && typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b).length : 0
+        };
+      },
+      getBoard: () => board(),
+      render: () => render(),
       ingestPayload: (payload, meta) => {
         const res = C.ingestDiagramPayload(payload, meta);
         if (res.ok && res.project) {
           project = res.project;
-          selected = null;
-          selectedNodes.clear();
-          mode = res.format === 'svg' ? 'copy' : 'structure';
-          activeDrawer = res.format === 'svg' ? 'copy' : 'structure';
+          clearSceneSelection();
+          const nb = res.project.boards[0];
+          const hasLayerSpec = Boolean(nb?.scene?.layers?.length || nb?.scene?.nodes?.some(n => n.groupId));
+          mode = res.format === 'svg' ? (hasLayerSpec ? 'layout' : 'copy') : 'structure';
+          activeDrawer = res.format === 'svg' ? (hasLayerSpec ? 'structure' : 'copy') : 'structure';
           drawerOpen = true;
           render();
         }

@@ -438,9 +438,20 @@
     return edges.every(edge => indexed.has(edge.from) && indexed.has(edge.to) && edge.from !== edge.to);
   }
 
+  function validSceneLinks(nodes, edges) {
+    const targets = new Set();
+    for (const node of nodes) {
+      targets.add(node.id);
+      if (named(node.groupId)) targets.add(node.groupId);
+    }
+    return edges.every(edge => targets.has(edge.from) && targets.has(edge.to) && edge.from !== edge.to);
+  }
+
   const sceneStyles = ['card', 'plain', 'band', 'outline', 'metric', 'frame'];
   const sceneTones = ['blue', 'teal', 'navy', 'light', 'amber', 'ink'];
   const scenePorts = ['auto', ...ports];
+  const sceneRoles = ['card', 'header', 'body', 'badge', 'metric', 'arrow', 'connector', 'callout', 'bg'];
+  const sceneEdgeKinds = ['flow', 'hierarchy', 'feedback'];
   const sceneNodeSettings = {
     title: '', body: '', number: '', style: 'card', tone: 'blue', mark: 'inline',
     titleSize: 18, bodySize: 16, align: 'left'
@@ -465,6 +476,7 @@
   };
   const graphicFields = {
     ...graphicNumbers, fill: graphicColor, stroke: graphicColor, start: normalizedPair, end: normalizedPair,
+    strokeDash: value => string(value) && value.length <= 32,
     markup: value => string(value) && value.length <= 200000,
     viewBox: string
   };
@@ -495,11 +507,13 @@
 
   function validateScene(scene) {
     const text = limit => value => string(value) && value.length <= limit;
+    const validLayers = value => Array.isArray(value) && value.length <= 40 &&
+      items({ name: text(120), visible: boolean, locked: boolean })(value);
     if (!fields(scene, {
       width: value => value === 600, height: value => within(value, 80, 2400),
       nodes: value => Array.isArray(value) && value.length <= 400,
       edges: value => Array.isArray(value) && value.length <= 500
-    }) || !optionalFields(scene, { enabled: boolean, icon: iconKey })) return false;
+    }) || !optionalFields(scene, { enabled: boolean, icon: iconKey, layers: validLayers })) return false;
 
     const point = value => offsetPair(value) && within(value[0], 0, 600) && within(value[1], 0, scene.height);
     const sizes = {
@@ -510,21 +524,32 @@
       title: text(500), body: text(5000), number: text(16), icon: iconKey,
       style: oneOf(sceneStyles), tone: oneOf(sceneTones), mark: oneOf(['inline', 'watermark', 'both']),
       titleSize: value => within(value, 8, 96), bodySize: value => within(value, 8, 96),
-      align: oneOf(['left', 'center', 'right']), graphic: validateGraphic
+      align: oneOf(['left', 'center', 'right']), graphic: validateGraphic,
+      layerId: text(80), groupId: text(80), groupLabel: text(160),
+      role: oneOf(sceneRoles), locked: boolean, hidden: boolean
     };
     const links = {
       fromPort: oneOf(scenePorts), toPort: oneOf(scenePorts),
       style: oneOf(['solid', 'dashed', 'both', 'line']), tone: oneOf(sceneTones), label: text(160),
       via: value => Array.isArray(value) && value.length <= 12 && listOf(value, point),
-      labelAt: value => value === null || point(value), ...edgeNumbers, color: hexColor, halo: boolean
+      labelAt: value => value === null || point(value), ...edgeNumbers, color: hexColor, halo: boolean,
+      layerId: text(80), kind: oneOf(sceneEdgeKinds)
     };
     return items(sizes)(scene.nodes) && items({ from: id, to: id })(scene.edges) &&
       scene.nodes.every(node => node.x + node.w <= 600.5 && node.y + node.h <= scene.height + .5 && optionalFields(node, props)) &&
-      scene.edges.every(edge => optionalFields(edge, links)) && validLinks(scene.nodes, scene.edges);
+      scene.edges.every(edge => optionalFields(edge, links)) && validSceneLinks(scene.nodes, scene.edges);
   }
 
   function normalizeScene(scene) {
     scene.enabled ??= true;
+    if (Array.isArray(scene.layers)) {
+      scene.layers = scene.layers.map(layer => ({
+        id: layer.id,
+        name: named(layer.name) ? layer.name : layer.id,
+        visible: layer.visible !== false,
+        locked: Boolean(layer.locked)
+      }));
+    }
     scene.nodes = scene.nodes.map(node => ({
       ...sceneNodeSettings, ...node,
       ...(node.graphic ? { graphic: { ...createGraphic(node.graphic.kind), ...node.graphic } } : {})
@@ -1604,8 +1629,28 @@
     boards: [workPlan, strategy, improvement, pdca, results]
   };
 
+  const LAYER_SVG_SPEC_PROMPT = [
+    '아래 기준 표·그림의 구조를 판독해 diff.plate Layer SVG Spec v1 규약을 100% 준수하는 순수 <svg> 코드를 생성하세요.',
+    '',
+    '[필수 규약]',
+    '1. 캔버스: <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 H"> (폭 600 고정, 흰 지면 #ffffff 최하단 배치).',
+    '2. 가독성·인쇄: 본문 글자 >= 15px (권장 16px, 제목 18~26px), 카드 테두리 >= 1.5px, 주 화살표 2.6~3.2px, 노치 화살촉 10.5~12px.',
+    '3. 텍스트 보존: 모든 문구는 <text>/<tspan>으로 작성하고 텍스트를 <path> 아웃라인으로 변환하지 마세요.',
+    '4. 흑백 인쇄 3중 구분: 명도 대비(WCAG 본문 4.5:1, 큰 제목 3.0:1 이상) + 번호/코드 표식 + 선종(실선/파선)을 함께 사용하세요.',
+    '5. 의미 레이어: 최상위 <g>를 id="layer-bg", id="layer-connectors", id="layer-cards", id="layer-labels", id="layer-annotations" (또는 사용자 정의 layer-*)로 분리하고 data-dp-label로 한글 이름을 지정하세요.',
+    '6. 그룹·역할: 논리 카드 묶음은 <g data-dp-group="card-01" data-dp-label="표시명">으로 감싸고, 내부 요소에 data-dp-role="card|header|body|badge|metric|arrow|connector|callout|bg"를 부여하세요.',
+    '7. 동적 연결선: layer-connectors 안의 <line>/<polyline>/<path>에 data-from="<group-id>" data-to="<group-id>" data-from-port="auto|n|e|s|w" data-to-port="auto|n|e|s|w" data-kind="flow|hierarchy|feedback" data-label="<라벨>"을 지정하세요.',
+    '8. 보안·위생: 외부 URL, <script>, on* 이벤트, <foreignObject>, 이메일·전화번호·개인식별번호·7자리 이상 연속 숫자를 금지합니다.',
+    '9. 출력 형식: 설명 없이 바로 붙여넣을 수 있는 순수 <svg>...</svg> 코드만 반환하세요.'
+  ].join('\n');
+
+  function getLayerSvgPromptTemplate() {
+    return LAYER_SVG_SPEC_PROMPT;
+  }
+
   Object.assign(Core, {
     FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES: [],
+    LAYER_SVG_SPEC_PROMPT, getLayerSvgPromptTemplate,
     hasPrivate, classifyPrivate, screenProject, maskFinding, maskProjectFindings,
     buildExportFilename, clone, createEmptyBoard, withoutMail, validBoard, normalizeBoard,
     createScene, createSceneNode, createGraphic, isSceneFrame, validateScene,
