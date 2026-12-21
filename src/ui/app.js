@@ -155,7 +155,20 @@
   let lockedLayerIds = new Set();
   let zoom = 1;
   let userCustomZoom = false;
-  let activeModal = null; // null | 'bake-confirm' | 'restore-confirm' | 'export-preview' | 'text-to-plate'
+  let activeModal = null; // null | 'bake-confirm' | 'restore-confirm' | 'export-preview' | 'text-to-plate' | 'master-tokens' | 'ai-bridge'
+  let masterDraft = null;
+  let zipIncludePng = false;
+  let zipIncludeManifest = true;
+  let aiBridgeTab = 'brief'; // 'brief' | 'patch'
+  let aiBriefRequest = '';
+  let aiPatchInputText = '';
+  let aiPatchPreview = null;
+  const catalogThumbCache = new Map();
+  const catalogTemplateMap = new Map(allTemplates.map(t => [t.id, t]));
+  let catalogObserver = null;
+  let catalogScrollCleanup = null;
+  let catalogLazyQueue = [];
+  let catalogLazyRaf = 0;
   let embedIROnExport = true;
   let svgProfile = 'used-weights'; // 'used-weights' | 'hwpx-lite' | 'full-embed'
   let stageViewMode = 'diagram'; // 'diagram' | 'a4' | 'table-cell'
@@ -670,6 +683,10 @@
           <button type="button" data-action="open-folder"${canDir ? '' : ' title="브라우저 폴더 API 미지원 시 다중 파일 선택"'}>폴더 열기</button>
         </div>
         <button type="button" class="ttp-drawer-btn" data-action="open-text-to-plate" style="width:100%;margin-top:6px;">원고 → 도식 3안 자동 생성</button>
+        <div class="row grow" style="margin-top:6px;">
+          <button type="button" data-action="open-master-tokens">마스터 스타일 · ZIP 납품</button>
+          <button type="button" data-action="open-ai-bridge">AI 핑퐁 패치</button>
+        </div>
         <p class="muted">JSON(v4, v5), SVG 또는 diff.plate 스마트 PNG 파일을 끌어다 놓거나 ⌘V로 바로 붙여넣으세요.</p>
         ${workspaceDirName ? `<p class="muted">폴더: <strong>${esc(workspaceDirName)}</strong> (${workspaceFiles.length}개)</p>` : ''}
         ${wsCards ? `<div class="ws-grid">${wsCards}</div>` : ''}
@@ -1116,6 +1133,104 @@
       </div>`;
   }
 
+  function disconnectCatalogLazy() {
+    if (catalogObserver) {
+      catalogObserver.disconnect();
+      catalogObserver = null;
+    }
+    if (catalogScrollCleanup) {
+      catalogScrollCleanup();
+      catalogScrollCleanup = null;
+    }
+    if (catalogLazyRaf) {
+      cancelAnimationFrame(catalogLazyRaf);
+      catalogLazyRaf = 0;
+    }
+    catalogLazyQueue = [];
+  }
+
+  function renderSingleCatalogThumb(thumbEl) {
+    if (!thumbEl || thumbEl.dataset.lazyState === 'rendered') return;
+    const tplId = thumbEl.dataset.tplThumb;
+    const tpl = catalogTemplateMap.get(tplId);
+    if (!tpl) return;
+    let preview = catalogThumbCache.get(tplId);
+    if (!preview) {
+      try {
+        const res = C.renderBoardSVG(tpl.board, { asString: true, editing: false, showChecks: false });
+        preview = typeof res === 'string' ? res : res.outerHTML;
+      } catch (_) {
+        preview = '<span class="muted">미리보기 오류</span>';
+      }
+      catalogThumbCache.set(tplId, preview);
+    }
+    thumbEl.innerHTML = preview;
+    thumbEl.dataset.lazyState = 'rendered';
+    thumbEl.classList.remove('is-lazy');
+    thumbEl.classList.add('is-rendered');
+  }
+
+  function flushCatalogLazyQueue() {
+    catalogLazyRaf = 0;
+    const batchSize = 4;
+    let count = 0;
+    while (catalogLazyQueue.length && count < batchSize) {
+      const el = catalogLazyQueue.shift();
+      if (el && el.isConnected && el.dataset.lazyState !== 'rendered') {
+        renderSingleCatalogThumb(el);
+        count++;
+      }
+    }
+    if (catalogLazyQueue.length) {
+      catalogLazyRaf = requestAnimationFrame(flushCatalogLazyQueue);
+    }
+    const counterEl = $('catalog-lazy-counter');
+    if (counterEl) counterEl.textContent = catalogThumbCache.size + '/' + allTemplates.length + '종';
+  }
+
+  function enqueueCatalogThumb(el) {
+    if (!el || el.dataset.lazyState === 'rendered' || el.dataset.lazyQueued === '1') return;
+    el.dataset.lazyQueued = '1';
+    catalogLazyQueue.push(el);
+    if (!catalogLazyRaf) {
+      catalogLazyRaf = requestAnimationFrame(flushCatalogLazyQueue);
+    }
+  }
+
+  function hydrateCatalogThumbs() {
+    disconnectCatalogLazy();
+    if (!drawerOpen || activeDrawer !== 'catalog') return;
+    const drawerEl = $('wb-drawer');
+    if (!drawerEl) return;
+    const pending = Array.from(drawerEl.querySelectorAll('.catalog-thumb[data-lazy-state="pending"]'));
+    if (!pending.length) return;
+
+    if (typeof IntersectionObserver === 'function') {
+      catalogObserver = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting || entry.intersectionRatio > 0) {
+            catalogObserver?.unobserve(entry.target);
+            enqueueCatalogThumb(entry.target);
+          }
+        }
+      }, { root: drawerEl, rootMargin: '60px 0px', threshold: 0.01 });
+      pending.forEach(el => catalogObserver.observe(el));
+    } else {
+      const checkVisible = () => {
+        const dRect = drawerEl.getBoundingClientRect();
+        drawerEl.querySelectorAll('.catalog-thumb[data-lazy-state="pending"]').forEach(el => {
+          const r = el.getBoundingClientRect();
+          if (r.top <= dRect.bottom + 80 && r.bottom >= dRect.top - 80) {
+            enqueueCatalogThumb(el);
+          }
+        });
+      };
+      drawerEl.addEventListener('scroll', checkVisible, { passive: true });
+      catalogScrollCleanup = () => drawerEl.removeEventListener('scroll', checkVisible);
+      checkVisible();
+    }
+  }
+
   function renderCatalogDrawer() {
     const categories = ['전체', '보고서 예시', ...(C.CATALOG_CATEGORIES || []).map(c => c.label)];
     const catCount = cat => cat === '전체' ? allTemplates.length : allTemplates.filter(t => t.category === cat).length;
@@ -1127,13 +1242,12 @@
         (t.tags || []).some(tag => tag.toLowerCase().includes(q)) || (t.kind || '').includes(q);
     });
     const cards = list.map(t => {
-      let preview = '';
-      try {
-        const res = C.renderBoardSVG(t.board, { asString: true, editing: false, showChecks: false });
-        preview = typeof res === 'string' ? res : res.outerHTML;
-      } catch (_) { preview = '<span class="muted">미리보기 오류</span>'; }
+      const cached = catalogThumbCache.get(t.id);
+      const thumbHtml = cached
+        ? `<div class="catalog-thumb is-rendered" data-tpl-thumb="${esc(t.id)}" data-lazy-state="rendered">${cached}</div>`
+        : `<div class="catalog-thumb is-lazy" data-tpl-thumb="${esc(t.id)}" data-lazy-state="pending"><div class="catalog-thumb-skeleton" aria-hidden="true"><span>${esc(t.category)}</span></div></div>`;
       return `<article class="catalog-item" data-tpl-id="${esc(t.id)}">
-        <div class="catalog-thumb">${preview}</div>
+        ${thumbHtml}
         <div class="catalog-meta">
           <strong>${esc(t.name)}</strong>
           <p>${esc(t.category)} · ${esc(t.desc)}</p>
@@ -1148,7 +1262,7 @@
       <div class="section">
         <input id="catalog-search-input" type="search" value="${esc(catalogQuery)}" placeholder="유형, 키워드 검색 (예: 간트, 스윔레인)">
         <div class="cat-tabs">${categories.map(cat => `<button type="button" data-action="cat-filter" data-cat="${esc(cat)}" aria-pressed="${catalogFilter === cat}">${esc(cat)} (${catCount(cat)})</button>`).join('')}</div>
-        <p class="muted">표시 중: ${list.length}종 · ${esc(catalogSummary.detail)}</p>
+        <p class="muted">표시 중: ${list.length}종 · ${esc(catalogSummary.detail)} · 지연 렌더링 캐시 <span id="catalog-lazy-counter" class="num">${catalogThumbCache.size}/${allTemplates.length}종</span></p>
         <div class="catalog-guide">
           <div><strong>새 보드</strong>: 현재 보드는 그대로 두고 선택한 도식으로 새 보드를 추가한 뒤 문구 편집으로 이동</div>
           <div><strong>현재 적용</strong>: 현재 선택된 보드의 구조만 선택한 도식으로 교체</div>
@@ -1335,17 +1449,35 @@
     </div>`;
     }).join('');
     const bwAudit = metrics.bwContrast || { ok: true, issueCount: 0, warnings: [], minRatio: 21 };
+    const tbAudit = metrics.textBalance || { ok: true, issueCount: 0, imbalanceCount: 0, safeMarginCount: 0, statusLabel: '균형 양호', issues: [] };
+    const balanceRowsHtml = tbAudit.issues.map(it => `<div class="audit-card balance-issue-card" data-balance-kind="${esc(it.kind)}">
+      <div class="audit-card-head">
+        <strong>${esc(it.locationLabel)}</strong>
+        <span class="balance-char-pill num">현재 ${it.currentChars}자 / 권장 ${it.recommendedChars}자</span>
+      </div>
+      <div class="audit-card-msg">${esc(it.tip)}</div>
+      <div class="row grow">
+        <button type="button" class="primary" data-action="focus-balance-path" data-path="${esc(it.path)}">해당 위치로 이동</button>
+      </div>
+    </div>`).join('');
     return `<div class="wb-panel-head"><h2>프리플라이트 검수</h2><button type="button" data-action="close-drawer">닫기</button></div>
       <div class="section">
         <h3>현재 보드 인쇄 진단</h3>
         <p class="num">폭 ${metrics.widthMm}mm · 높이 ${metrics.heightMm.toFixed(1)}mm · 최소 글자 ${metrics.minFontPt.toFixed(1)}pt · 최소 선 ${metrics.minStrokePt.toFixed(2)}pt</p>
         ${metrics.reflowActive ? `<p class="preflight-pass num">표 안 반응형(${metrics.widthMm}mm) 활성 · ${esc(metrics.reflowNote)}</p>` : ''}
         <p class="num">흑백 명도 대비: 본문 ${bwRatio.toFixed(1)}:1 · 강조배경 ${bwTintRatio.toFixed(1)}:1</p>
-        ${metrics.warnings.length ? `<p class="preflight-issue">${metrics.warnings.map(esc).join(' · ')}</p>` : '<p class="preflight-pass">A4 축소 및 안전여백 기준 통과</p>'}
+        ${metrics.warnings.length || tbAudit.issueCount ? `<p class="preflight-issue">${[...metrics.warnings, ...(tbAudit.issueCount ? [tbAudit.statusLabel] : [])].map(esc).join(' · ')}</p>` : '<p class="preflight-pass">A4 축소 및 안전여백 기준 통과</p>'}
         <div class="row grow" style="margin-top:6px;">
           <button type="button" class="primary" data-action="auto-fit">원클릭 자동 맞춤</button>
-          <button type="button" data-action="apply-common-style">전체 보드 규격 통일</button>
+          <button type="button" data-action="open-master-tokens">마스터 · ZIP 납품</button>
         </div>
+      </div>
+      <div class="section" id="preflight-text-balance">
+        <h3>칸별 글자 수 균형 · 안전여백 가이드</h3>
+        ${tbAudit.issueCount > 0
+          ? `<p class="preflight-issue num">${esc(tbAudit.statusLabel)} · 문구를 권장 글자 수 안으로 줄이면 즉시 해소됩니다.</p>
+             <div class="audit-list">${balanceRowsHtml}</div>`
+          : '<p class="preflight-pass">모든 칸의 글자 수 균형과 안전여백이 양호합니다 (0건).</p>'}
       </div>
       <div class="section" id="preflight-bw-contrast">
         <h3>흑백 토너 명도차 검수 (300dpi)</h3>
@@ -1514,15 +1646,57 @@
       </div>`;
     }
 
-    const pal = C.PALETTES[b.palette] || C.PALETTES.cobalt;
-    const swatches = [pal.primary, pal.secondary, pal.accent, pal.tint, pal.border].map(c => `<span style="background:${c};"></span>`).join('');
+    const pal = typeof C.resolveBoardPalette === 'function' ? C.resolveBoardPalette(b) : (C.PALETTES[b.palette] || C.PALETTES.cobalt);
+    const palFields = C.PALETTE_EDIT_FIELDS || [
+      { key: 'primary', label: '주색 (primary)' },
+      { key: 'secondary', label: '보조 (secondary)' },
+      { key: 'accent', label: '강조 (accent)' },
+      { key: 'tint', label: '연한 배경 (tint)' },
+      { key: 'ink', label: '본문 글자 (ink)' },
+      { key: 'border', label: '테두리 (border)' }
+    ];
+    const hasCustomHex = Boolean(b.customPalette && Object.keys(b.customPalette).length);
+    const hexRowsHtml = palFields.map(f => {
+      const hexVal = String(pal[f.key] || '#000000').toUpperCase();
+      return `<div class="hex-token-row">
+        <span class="hex-token-label">${esc(f.label)}</span>
+        <div class="hex-token-inputs">
+          <input type="color" data-board-hex-picker="${esc(f.key)}" value="${isHex(hexVal) ? hexVal.toLowerCase() : '#002f8d'}" aria-label="${esc(f.label)} 색상 선택">
+          <input type="text" class="hex-code-input num" data-board-hex-input="${esc(f.key)}" value="${esc(hexVal)}" maxlength="7" spellcheck="false" aria-label="${esc(f.label)} HEX 코드">
+        </div>
+      </div>`;
+    }).join('');
+    const loadedFonts = typeof C.getCustomFonts === 'function' ? C.getCustomFonts() : [];
+    const cornerOpts = Object.fromEntries(Object.entries(C.CORNER_STYLES || {
+      sharp: { label: '직각 (2px · 공공/보고서)' },
+      balanced: { label: '기본 (8px · 균형)' },
+      soft: { label: '둥글게 (14px · 부드러움)' }
+    }).map(([k, v]) => [k, v.label]));
+    const strokeOpts = Object.fromEntries(Object.entries(C.STROKE_SCALES || {
+      thin: { label: '얇게 (0.85x)' },
+      normal: { label: '보통 (1.0x)' },
+      bold: { label: '굵게 (1.3x)' }
+    }).map(([k, v]) => [k, v.label]));
+    const swatches = [pal.primary, pal.secondary, pal.accent, pal.tint, pal.border].map(c => `<span style="background:${c};" title="${esc(c)}"></span>`).join('');
     const curRagMode = b.ragMode || 'off';
     const inspectorRagAudit = curRagMode !== 'off' && typeof C.auditBoardRag === 'function' ? C.auditBoardRag(b) : null;
     body += `<div class="section">
-      <h3>보드 스타일 · 출력 규격</h3>
+      <h3>보드 스타일 · 디자인 토큰</h3>
       ${selectField('palette', '팔레트', Object.fromEntries(Object.entries(C.PALETTES).map(([k, v]) => [k, v.label])))}
       <div class="palette-swatches">${swatches}</div>
-      ${selectField('face', '서체', Object.fromEntries(Object.entries(C.FACES).map(([k, v]) => [k, v.label])))}
+      <div class="hex-token-grid" id="inspector-hex-grid">
+        ${hexRowsHtml}
+      </div>
+      ${hasCustomHex ? `<button type="button" data-action="reset-board-custom-palette" style="width:100%;margin-top:4px;font-size:11.5px;">프리셋 기본 HEX 복원</button>` : ''}
+      ${selectField('face', '서체 조합', Object.fromEntries(Object.entries(C.FACES).map(([k, v]) => [k, v.label])))}
+      <div class="custom-font-row">
+        <button type="button" data-action="load-local-font" style="width:100%;font-size:11.5px;" title="로컬에 설치된 Paperlogy 등 .woff2/.ttf 서체 파일을 브라우저 세션에 즉시 로드합니다.">로컬 서체 로드 (.woff2 / .ttf)</button>
+        ${loadedFonts.length ? `<div class="custom-font-chips">${loadedFonts.map(f => `<span class="custom-font-chip">${esc(f.family)} (${esc(f.filename)})</span>`).join('')}</div>` : ''}
+      </div>
+      <div class="field-grid">
+        ${selectField('cornerStyle', '모서리 스타일', cornerOpts, 'balanced')}
+        ${selectField('strokeScale', '선 굵기 토큰', strokeOpts, 'normal')}
+      </div>
       <div class="field-grid">
         ${selectField('cardPadding', '카드 여백', cardTypography.cardPadding, 'balanced')}
         ${selectField('cardLeading', '줄 간격', cardTypography.cardLeading, 'tight')}
@@ -1538,6 +1712,13 @@
         <input type="checkbox" id="inspector-reflow-chk" ${b.responsiveReflow !== false ? 'checked' : ''}> 표 안 자동 재배치 (75mm 반응형)
       </label>
       <label class="check-line"><input type="checkbox" data-path="showChecks" ${b.showChecks ? 'checked' : ''}> [확인필요] 강조 표시</label>
+      <div class="row grow" style="margin-top:8px;">
+        <button type="button" class="primary" data-action="open-master-tokens">마스터 일괄 동기화</button>
+      </div>
+      <div class="row grow" style="margin-top:5px;">
+        <button type="button" data-action="open-ai-bridge" data-tab="brief">AI 수정 브리프</button>
+        <button type="button" data-action="open-ai-bridge" data-tab="patch">AI 패치 적용</button>
+      </div>
     </div>
     <div class="section">
       <details>
@@ -1606,7 +1787,11 @@
     </div>
     <div class="diff-notice" role="note">
       <span class="diff-notice-text">주황 점선 강조 표시는 화면 검수 전용이며 내보내기 SVG/PNG 파일에는 포함되지 않습니다.</span>
-      <button type="button" data-action="open-export-preview">최종 출력 미리보기</button>
+      <span class="row-nowrap">
+        <button type="button" data-action="open-ai-bridge" data-tab="brief">AI 수정 브리프</button>
+        <button type="button" data-action="open-ai-bridge" data-tab="patch">AI 패치 적용</button>
+        <button type="button" data-action="open-export-preview">최종 출력 미리보기</button>
+      </span>
     </div>`;
 
     const svgOpts = { asString: true, editing: false, showChecks: b.showChecks, grayscale: false };
@@ -1822,7 +2007,7 @@
       renderReviewStage(grid, b);
     } else {
       grid.className = 'canvas-grid' + (mode === 'copy' ? ' scene-copy-active' : '');
-      const editing = !free || mode === 'layout' || mode === 'copy';
+      const editing = mode !== 'review';
       const wrap = document.createElement('div');
       wrap.className = 'paper-wrap' + (grayscale && !tonerSim ? ' grayscale' : '') + (tonerSim ? ' toner-sim' : '') + (free ? ' scene-editable' : '');
       wrap.dataset.direction = b.hierarchy.direction;
@@ -1933,7 +2118,33 @@
           : ' <span class="ok">· 흑백 대비 통과</span>')
         : '';
       const reflowTag = m.reflowActive && m.reflowNote ? ` · ${esc(m.reflowNote)}` : '';
-      $('metrics').innerHTML = `<span class="num">${esc(tierLbl)}${reflowTag} · ${m.widthMm.toFixed(0)}×${m.heightMm.toFixed(1)}mm · ${m.pxW}×${m.pxH}px · 최소 글자 ${m.minFontPt.toFixed(1)}pt · 최소 선 ${m.minStrokePt.toFixed(2)}pt</span>${m.warnings.length ? ` <span class="warning">· ${m.warnings.map(esc).join(' · ')}</span>` : ' <span class="ok">· 인쇄 적합</span>'}${bwTag}`;
+      const tb = m.textBalance || { ok: true, issueCount: 0, imbalanceCount: 0, safeMarginCount: 0, statusLabel: '균형 양호', issues: [] };
+      const statusPillHtml = m.warnings.length
+        ? ` <button type="button" class="metrics-warn-btn" data-action="open-balance-preflight">· ${m.warnings.map(esc).join(' · ')}</button>`
+        : tb.issueCount > 0
+          ? ` <button type="button" class="metrics-warn-btn" data-action="open-balance-preflight">· ${esc(tb.statusLabel)}</button>`
+          : ' <span class="ok">· 인쇄 적합</span>';
+      $('metrics').innerHTML = `<span class="num">${esc(tierLbl)}${reflowTag} · ${m.widthMm.toFixed(0)}×${m.heightMm.toFixed(1)}mm · ${m.pxW}×${m.pxH}px · 최소 글자 ${m.minFontPt.toFixed(1)}pt · 최소 선 ${m.minStrokePt.toFixed(2)}pt</span>${statusPillHtml}${bwTag}`;
+      const balBar = $('balance-tip-bar');
+      if (balBar) {
+        if (tb.issueCount > 0 && mode !== 'review') {
+          const topIssue = tb.issues[0];
+          balBar.hidden = false;
+          balBar.innerHTML = `<div class="balance-tip-main">
+            <span class="balance-tip-badge">${esc(tb.statusLabel)}</span>
+            <strong>${esc(topIssue.locationLabel)}</strong>
+            <span class="num muted">(현재 ${topIssue.currentChars}자 / 권장 ${topIssue.recommendedChars}자)</span>
+            <span class="balance-tip-text">${esc(topIssue.tip)}</span>
+          </div>
+          <div class="row-nowrap">
+            <button type="button" class="primary" data-action="focus-balance-path" data-path="${esc(topIssue.path)}">위치 이동</button>
+            <button type="button" data-action="open-balance-preflight">전체 가이드 (${tb.issueCount})</button>
+          </div>`;
+        } else {
+          balBar.hidden = true;
+          balBar.innerHTML = '';
+        }
+      }
       const pBar = $('print-sim-bar');
       if (pBar) {
         if ((m.reflowActive || tonerSim) && mode !== 'review') {
@@ -2180,6 +2391,201 @@
           </div>
         </div>
       </div>`;
+      return;
+    }
+    if (activeModal === 'master-tokens') {
+      if (!masterDraft) {
+        masterDraft = typeof C.extractMasterTokens === 'function'
+          ? C.extractMasterTokens(project, b)
+          : { palette: b.palette, customPalette: b.customPalette || null, face: b.face, cornerStyle: b.cornerStyle || 'balanced', strokeScale: b.strokeScale || 'normal', mm: b.mm, dpi: b.dpi, svgProfile, cardPadding: b.cardPadding || 'balanced', cardLeading: b.cardLeading || 'tight' };
+      }
+      const mPal = typeof C.resolveBoardPalette === 'function'
+        ? C.resolveBoardPalette({ palette: masterDraft.palette, customPalette: masterDraft.customPalette })
+        : (C.PALETTES[masterDraft.palette] || C.PALETTES.cobalt);
+      const palFields = C.PALETTE_EDIT_FIELDS || [];
+      const hexEditorHtml = palFields.map(f => {
+        const hv = String(mPal[f.key] || '#000000').toUpperCase();
+        return `<div class="hex-token-row">
+          <span class="hex-token-label">${esc(f.label)}</span>
+          <div class="hex-token-inputs">
+            <input type="color" data-master-hex-picker="${esc(f.key)}" value="${isHex(hv) ? hv.toLowerCase() : '#1e56a8'}">
+            <input type="text" class="hex-code-input num" data-master-hex-input="${esc(f.key)}" value="${esc(hv)}" maxlength="7" spellcheck="false">
+          </div>
+        </div>`;
+      }).join('');
+      const dash = typeof C.evaluateWorkspacePreflight === 'function'
+        ? C.evaluateWorkspacePreflight(project, { svgProfile: masterDraft.svgProfile || svgProfile, embedIR: embedIROnExport, screeningMode })
+        : { total: project.boards.length, green: project.boards.length, amber: 0, red: 0, rows: [] };
+      const dashRowsHtml = dash.rows.map(r => `<tr>
+        <td class="num">${esc(r.seq)}</td>
+        <td><button type="button" class="dash-board-jump" data-action="master-jump-board" data-id="${esc(r.boardId)}">${esc(r.title)}</button></td>
+        <td><span class="tl-pill tl-${esc(r.status)}"><span class="tl-dot" aria-hidden="true"></span>${esc(r.statusLabel)}</span></td>
+        <td class="num">${r.widthMm}mm</td>
+        <td class="num">${r.minFontPt.toFixed(1)}pt</td>
+        <td class="num">${esc(r.svgKbLabel)}</td>
+      </tr>`).join('');
+      const cornerOpts = Object.entries(C.CORNER_STYLES || {}).map(([k, v]) => `<option value="${esc(k)}"${masterDraft.cornerStyle === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('');
+      const strokeOpts = Object.entries(C.STROKE_SCALES || {}).map(([k, v]) => `<option value="${esc(k)}"${masterDraft.strokeScale === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('');
+      const palOpts = Object.entries(C.PALETTES).map(([k, v]) => `<option value="${esc(k)}"${masterDraft.palette === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('');
+      const faceOpts = Object.entries(C.FACES).map(([k, v]) => `<option value="${esc(k)}"${masterDraft.face === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('');
+      const profOpts = Object.entries(C.SVG_PROFILES || {}).map(([k, v]) => `<option value="${esc(k)}"${(masterDraft.svgProfile || svgProfile) === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('');
+      rootEl.innerHTML = `<div class="wb-modal-backdrop" data-modal-backdrop="1">
+        <div class="wb-modal wb-modal-wide wb-modal-master" role="dialog" aria-modal="true" aria-labelledby="modal-title-master">
+          <div class="wb-modal-head">
+            <div class="row">
+              <h2 id="modal-title-master">마스터 디자인 토큰 · 일괄 납품</h2>
+              <span class="ir-badge on">워크스페이스 ${project.boards.length}개 보드</span>
+            </div>
+            <button type="button" data-action="close-modal" aria-label="닫기">닫기</button>
+          </div>
+          <div class="wb-modal-body master-modal-body">
+            <div class="master-grid">
+              <div class="master-col">
+                <div class="ttp-sec-title">1. 마스터 디자인 토큰 (전체 보드 동기화)</div>
+                <label>공식 팔레트 프리셋<select id="master-palette-sel">${palOpts}</select></label>
+                <div class="palette-swatches" style="margin-bottom:6px;">
+                  ${[mPal.primary, mPal.secondary, mPal.accent, mPal.tint, mPal.headerTint || mPal.tint, mPal.border].map(c => `<span style="background:${c};" title="${esc(c)}"></span>`).join('')}
+                </div>
+                <div class="hex-token-grid">${hexEditorHtml}</div>
+                <label style="margin-top:8px;">서체 조합<select id="master-face-sel">${faceOpts}</select></label>
+                <div class="field-grid">
+                  <label>모서리 스타일<select id="master-corner-sel">${cornerOpts}</select></label>
+                  <label>선 굵기 토큰<select id="master-stroke-sel">${strokeOpts}</select></label>
+                </div>
+                <div class="field-grid">
+                  <label>기본 삽입 폭 (mm)<input type="number" id="master-mm-input" min="60" max="350" value="${esc(masterDraft.mm)}"></label>
+                  <label>SVG 최적화 프로파일<select id="master-svg-prof-sel">${profOpts}</select></label>
+                </div>
+                <div class="row grow" style="margin-top:10px;">
+                  <button type="button" class="primary" id="master-apply-all-btn" data-action="master-apply-all">전체 보드 일괄 적용 (${project.boards.length}개)</button>
+                  <button type="button" data-action="master-reset-custom-hex">HEX 초기화</button>
+                </div>
+              </div>
+              <div class="master-col">
+                <div class="ttp-sec-title">2. 전체 보드 프리플라이트 신호등 &amp; ZIP 일괄 납품</div>
+                <div class="tl-summary-bar">
+                  <span class="tl-pill tl-green"><span class="tl-dot"></span>인쇄 적합 ${dash.green}</span>
+                  <span class="tl-pill tl-amber"><span class="tl-dot"></span>주의 ${dash.amber}</span>
+                  <span class="tl-pill tl-red"><span class="tl-dot"></span>차단·PII ${dash.red}</span>
+                </div>
+                <div class="dash-table-wrap">
+                  <table class="preflight-table master-dash-table">
+                    <thead><tr><th>#</th><th>보드 제목</th><th>상태</th><th>폭</th><th>최소 글자</th><th>SVG</th></tr></thead>
+                    <tbody>${dashRowsHtml}</tbody>
+                  </table>
+                </div>
+                <div class="zip-delivery-box">
+                  <div class="row" style="justify-content:space-between;">
+                    <strong>원클릭 납품 번들 (.zip)</strong>
+                    <span class="muted num">${esc(C.SVG_PROFILES?.[masterDraft.svgProfile || svgProfile]?.shortLabel || '최적화')} · IR ${embedIROnExport ? 'ON' : 'OFF'}</span>
+                  </div>
+                  <p class="muted" style="margin:4px 0 6px;">그림01_&lt;제목&gt;.svg 형식으로 자동 넘버링·파일명 위생 정리 후 단일 ZIP으로 다운로드합니다.</p>
+                  <div class="row" style="gap:12px;margin-bottom:8px;">
+                    <label class="check-line" style="margin:0;"><input type="checkbox" id="zip-manifest-chk" ${zipIncludeManifest ? 'checked' : ''}> manifest.json 포함</label>
+                    <label class="check-line" style="margin:0;"><input type="checkbox" id="zip-png-chk" ${zipIncludePng ? 'checked' : ''}> PNG(300dpi) 함께 포함</label>
+                  </div>
+                  <button type="button" class="primary" id="master-zip-download-btn" data-action="download-delivery-zip" style="width:100%;" ${dash.red > 0 ? 'disabled title="차단(PII/오류) 항목을 먼저 해소해 주세요."' : ''}>ZIP 일괄 납품 다운로드 (${project.boards.length}종)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="wb-modal-foot">
+            <button type="button" data-action="close-modal">닫기</button>
+          </div>
+        </div>
+      </div>`;
+      return;
+    }
+    if (activeModal === 'ai-bridge') {
+      const briefRes = typeof C.buildAiEditBrief === 'function'
+        ? C.buildAiEditBrief(b, { request: aiBriefRequest })
+        : { ok: false, prompt: '', approxTokens: 0, maskedCount: 0 };
+      let diffHtml = '';
+      if (aiPatchPreview) {
+        if (!aiPatchPreview.ok) {
+          diffHtml = `<p class="preflight-issue" style="margin-top:8px;">${esc(aiPatchPreview.error || '패치를 분석할 수 없습니다.')}</p>`;
+        } else {
+          const beforeSvg = C.renderBoardSVG(b, { asString: true, editing: false, showChecks: b.showChecks });
+          const afterSvg = C.renderBoardSVG(aiPatchPreview.candidateBoard, { asString: true, editing: false, showChecks: aiPatchPreview.candidateBoard.showChecks });
+          const changeRows = aiPatchPreview.fieldChanges.length
+            ? aiPatchPreview.fieldChanges.map(ch => `<tr>
+                <td><strong>${esc(ch.label)}</strong></td>
+                <td class="diff-before-cell">${esc(ch.before || '(없음)')}</td>
+                <td class="diff-after-cell">${esc(ch.after || '(삭제)')}</td>
+              </tr>`).join('')
+            : '<tr><td colspan="3" class="muted">변경된 항목이 없습니다.</td></tr>';
+          diffHtml = `<div class="ai-diff-preview" id="ai-patch-diff-preview">
+            <div class="ai-diff-head">
+              <strong>Visual Diff 미리보기 (${aiPatchPreview.fieldChanges.length}건 변경 · ${aiPatchPreview.inputType === 'svg' ? 'Layer SVG' : 'JSON 패치'})</strong>
+              <span class="ir-badge on">수락 전까지 원본 유지</span>
+            </div>
+            <div class="ai-diff-visual-grid">
+              <div class="ai-diff-pane">
+                <div class="ai-diff-pane-label">변경 전 (현재 보드)</div>
+                <div class="ai-diff-paper">${beforeSvg}</div>
+              </div>
+              <div class="ai-diff-pane">
+                <div class="ai-diff-pane-label">변경 후 (AI 패치 제안)</div>
+                <div class="ai-diff-paper">${afterSvg}</div>
+              </div>
+            </div>
+            <div class="ai-diff-table-wrap">
+              <table class="preflight-table">
+                <thead><tr><th>변경 위치</th><th>변경 전</th><th>변경 후</th></tr></thead>
+                <tbody>${changeRows}</tbody>
+              </table>
+            </div>
+            <div class="row grow" style="margin-top:10px;">
+              <button type="button" data-action="ai-patch-reject">거절 (원본 유지)</button>
+              <button type="button" class="primary" id="ai-patch-accept-btn" data-action="ai-patch-accept">변경 수락 (Undo 저장)</button>
+            </div>
+          </div>`;
+        }
+      }
+      rootEl.innerHTML = `<div class="wb-modal-backdrop" data-modal-backdrop="1">
+        <div class="wb-modal wb-modal-wide wb-modal-ai" role="dialog" aria-modal="true" aria-labelledby="modal-title-ai">
+          <div class="wb-modal-head">
+            <div class="row">
+              <h2 id="modal-title-ai">AI 핑퐁 · 수정 브리프 &amp; 패치 Diff 수락</h2>
+              <div class="stage-view-seg" role="tablist">
+                <button type="button" data-action="ai-bridge-tab" data-tab="brief" aria-pressed="${aiBridgeTab === 'brief'}">1. 수정 브리프 복사</button>
+                <button type="button" data-action="ai-bridge-tab" data-tab="patch" aria-pressed="${aiBridgeTab === 'patch'}">2. 패치 적용 (Diff)</button>
+              </div>
+            </div>
+            <button type="button" data-action="close-modal" aria-label="닫기">닫기</button>
+          </div>
+          <div class="wb-modal-body ai-modal-body">
+            ${aiBridgeTab === 'brief' ? `
+              <label>수정 요청 메모 (선택)
+                <input id="ai-brief-request" value="${esc(aiBriefRequest)}" placeholder="예: 단계별 문구를 20자 이내로 다듬고 Pattern C 톤으로 통일해 주세요">
+              </label>
+              <div class="row" style="justify-content:space-between;margin:8px 0 4px;">
+                <span class="ttp-sec-title" style="margin:0;">생성된 경량 AI 수정 브리프</span>
+                <span class="muted num">약 ${briefRes.approxTokens}토큰 · PII 자동 마스킹${briefRes.maskedCount ? ' (' + briefRes.maskedCount + '건)' : ''}</span>
+              </div>
+              <textarea id="ai-brief-output" class="json-box ai-brief-box" rows="12" readonly>${esc(briefRes.prompt)}</textarea>
+              <div class="row grow" style="margin-top:8px;">
+                <button type="button" class="primary" data-action="ai-copy-brief">AI 수정 브리프 복사</button>
+                <button type="button" data-action="ai-bridge-tab" data-tab="patch">응답 패치 붙여넣기 →</button>
+              </div>
+            ` : `
+              <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+                <label for="ai-patch-input" style="margin:0;font-weight:600;">AI 응답 JSON 패치 ({ "patch": { ... } }) 또는 Layer SVG 붙여넣기</label>
+                <button type="button" data-action="ai-fill-sample-patch" style="font-size:11.5px;">예시 패치 채우기</button>
+              </div>
+              <textarea id="ai-patch-input" class="json-box ai-patch-box" rows="6" placeholder='{ "patch": { "title": "개선된 추진 절차", "palette": "pattern-c" } }'>${esc(aiPatchInputText)}</textarea>
+              <div class="row grow" style="margin-top:6px;">
+                <button type="button" class="primary" id="ai-patch-analyze-btn" data-action="ai-patch-analyze">변경 전/후 Diff 미리보기</button>
+                <button type="button" data-action="ai-patch-clear">입력 지우기</button>
+              </div>
+              ${diffHtml}
+            `}
+          </div>
+          <div class="wb-modal-foot">
+            <button type="button" data-action="close-modal">닫기</button>
+          </div>
+        </div>
+      </div>`;
     }
   }
 
@@ -2281,7 +2687,8 @@
     const scr = C.screenProject(project, { mode: screeningMode });
     const b = board();
     const layoutWarns = sceneMode(b) && typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b).length : 0;
-    const hasWarn = !scr.ok || C.analyzePrintMetrics(b).warnings.length > 0 || layoutWarns > 0;
+    const m = C.analyzePrintMetrics(b);
+    const hasWarn = !scr.ok || m.warnings.length > 0 || (m.textBalance?.issueCount || 0) > 0 || layoutWarns > 0;
     mount.querySelectorAll('.wb-rail button[data-drawer]').forEach(btn => {
       btn.setAttribute('aria-selected', String(drawerOpen && btn.dataset.drawer === activeDrawer));
     });
@@ -2293,7 +2700,11 @@
     updateHeader();
     updateRailAndBody();
     const dEl = $('wb-drawer');
-    if (dEl) dEl.innerHTML = renderDrawer();
+    if (dEl) {
+      dEl.innerHTML = renderDrawer();
+      if (drawerOpen && activeDrawer === 'catalog') hydrateCatalogThumbs();
+      else disconnectCatalogLazy();
+    }
     const iEl = $('wb-inspector');
     if (iEl) iEl.innerHTML = renderInspector();
     renderCanvas();
@@ -2327,13 +2738,17 @@
         </div>
         <div class="wb-top-right">
           <button type="button" class="ttp-trigger-btn" data-action="open-text-to-plate" title="원고를 붙여넣으면 오프라인에서 도식 3안을 자동 제안합니다">원고 → 도식</button>
+          <button type="button" data-action="open-master-tokens" title="마스터 디자인 토큰 일괄 동기화 및 ZIP 일괄 납품">마스터 · 납품</button>
+          <button type="button" data-action="open-ai-bridge" data-tab="brief" title="AI 수정 브리프 복사 및 응답 패치 Diff 미리보기·수락">AI 핑퐁</button>
           <button type="button" data-action="open">열기</button>
           <input id="file-input" type="file" accept=".json,.svg,.png,application/json,image/svg+xml,image/png" multiple hidden>
+          <input id="custom-font-input" type="file" accept=".woff2,.ttf,font/woff2,font/ttf" hidden>
           <button type="button" data-action="save">저장</button>
           <div class="wb-export-wrap">
             <button type="button" class="primary" data-action="toggle-export">내보내기 ▾</button>
             <div id="export-popover" class="wb-popover" hidden>
               <button type="button" data-action="open-export-preview"><span>최종 출력 미리보기</span><span class="muted">실제 출력</span></button>
+              <button type="button" data-action="open-master-tokens"><span>마스터 스타일 · ZIP 일괄 납품</span><span class="muted">번들</span></button>
               <label class="export-ir-toggle" title="내보내는 PNG/SVG 파일 내부에 원본 도식 구조를 안전하게 내장합니다.">
                 <input type="checkbox" id="export-ir-chk" checked>
                 <span>재편집 원본(IR) 자동 내장</span>
@@ -2413,6 +2828,7 @@
             <button type="button" data-action="zoom-fit" title="화면에 도식 전체 맞추기">맞춤</button>
           </div>
           <div id="print-sim-bar" class="print-sim-bar" hidden></div>
+          <div id="balance-tip-bar" class="balance-tip-bar" hidden></div>
           <div id="morph-quickbar" class="morph-quickbar" hidden></div>
           <div id="scene-restore-bar" class="scene-restore-bar" hidden></div>
           <div id="group-edit-bar" class="group-edit-bar" hidden></div>
@@ -2521,25 +2937,49 @@
     }
   }
 
-  function beginEdit(hit) {
+  function syncInputsForPath(path, rawValue) {
+    if (!path) return;
+    const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(path) : path.replace(/["\\]/g, '\\$&');
+    mount.querySelectorAll(`[data-copy-live-path="${escaped}"], [data-path="${escaped}"]`).forEach(field => {
+      if (field === document.activeElement) return;
+      if (field.tagName === 'INPUT' || field.tagName === 'TEXTAREA') {
+        if (field.value !== rawValue) field.value = rawValue;
+      }
+    });
+  }
+
+  function beginEdit(hit, overridePath = null) {
     finishEdit(true);
-    const path = hit.dataset.path;
+    const path = overridePath || hit?.dataset?.fieldPath || hit?.dataset?.path;
+    if (!path) return;
     const val = get(board(), path);
     if (val === undefined) return;
     selected = path;
     const rect = hit.getBoundingClientRect();
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const width = Math.min(vw - 24, Math.max(210, Math.round(rect.width + 20)));
+    const height = Math.min(260, Math.max(58, Math.round(rect.height + 16)));
+    const left = clamp(Math.round(rect.left - 4), 10, Math.max(10, vw - width - 10));
+    const top = clamp(Math.round(rect.top - 22), 10, Math.max(10, vh - height - 34));
     const wrap = document.createElement('div');
+    const head = document.createElement('div');
     const ta = document.createElement('textarea');
+    const koreanLabel = C.formatFieldPathKorean(path, board());
     wrap.className = 'inline-editor-wrap';
-    wrap.style.left = Math.max(4, rect.left) + 'px';
-    wrap.style.top = Math.max(4, rect.top) + 'px';
-    wrap.style.width = Math.max(160, rect.width) + 'px';
-    wrap.style.height = Math.max(52, rect.height) + 'px';
+    wrap.dataset.editPath = path;
+    wrap.style.left = left + 'px';
+    wrap.style.top = top + 'px';
+    wrap.style.width = width + 'px';
+    head.className = 'inline-editor-head';
+    head.innerHTML = `<span class="ellipsis">${esc(koreanLabel)}</span><span class="inline-editor-hint">Enter 확정 · Esc 취소</span>`;
+    ta.style.minHeight = height + 'px';
     ta.value = Array.isArray(val) ? val.join('\n') : String(val ?? '');
-    ta.setAttribute('aria-label', '캔버스 문구 수정');
+    ta.setAttribute('aria-label', koreanLabel + ' 인라인 편집');
+    wrap.appendChild(head);
     wrap.appendChild(ta);
     document.body.appendChild(wrap);
-    const isLines = Array.isArray(val) || hit.dataset.editMode === 'lines';
+    const isLines = Array.isArray(val) || hit?.dataset?.editMode === 'lines';
     editor = { wrap, ta, path, isLines, before: snapshot() };
     ta.addEventListener('input', () => {
       if (!editor) return;
@@ -2550,12 +2990,13 @@
       } else {
         set(board(), path, isLines ? ta.value.split('\n') : ta.value);
       }
+      syncInputsForPath(path, ta.value);
       renderCanvas();
     });
     ta.addEventListener('keydown', e => {
       if (e.isComposing) return;
       if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); }
-      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || (!isLines && !e.shiftKey))) {
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || !e.shiftKey)) {
         e.preventDefault();
         finishEdit(true);
       }
@@ -2964,6 +3405,204 @@
       activeModal = 'text-to-plate';
       renderModal();
       setTimeout(() => $('ttp-input')?.focus(), 20);
+      return;
+    }
+    if (action === 'open-master-tokens') {
+      finishEdit(true);
+      exportMenuOpen = false;
+      updateHeader();
+      masterDraft = typeof C.extractMasterTokens === 'function' ? C.extractMasterTokens(project, b) : null;
+      if (masterDraft) masterDraft.svgProfile = svgProfile;
+      activeModal = 'master-tokens';
+      renderModal();
+      return;
+    }
+    if (action === 'master-reset-custom-hex') {
+      if (masterDraft) masterDraft.customPalette = null;
+      renderModal();
+      return;
+    }
+    if (action === 'master-apply-all') {
+      if (!masterDraft || typeof C.applyMasterTokensToProject !== 'function') return;
+      let count = 0;
+      change(() => {
+        const res = C.applyMasterTokensToProject(project, masterDraft, { mutate: true });
+        count = res.updatedCount;
+        svgProfile = res.tokens.svgProfile || svgProfile;
+      });
+      showToast(`마스터 디자인 토큰을 워크스페이스 전체 ${count}개 보드에 일괄 적용했습니다 (⌘Z 실행 취소).`);
+      return;
+    }
+    if (action === 'master-jump-board') {
+      const targetId = el.dataset.id;
+      if (targetId && project.boards.some(item => item.id === targetId)) {
+        project.activeBoardId = targetId;
+        clearSceneSelection();
+        activeModal = null;
+        render();
+        scheduleFitZoom(true);
+      }
+      return;
+    }
+    if (action === 'download-delivery-zip') {
+      if (typeof C.buildWorkspaceDeliveryZip !== 'function') return;
+      const prof = masterDraft?.svgProfile || svgProfile;
+      (async () => {
+        try {
+          const pngMap = new Map();
+          if (zipIncludePng) {
+            status('전체 보드 PNG(300dpi) 렌더링 및 ZIP 패키징 중...');
+            for (const item of project.boards) {
+              const svg = C.renderBoardSVG(item, { editing: false, showChecks: item.showChecks, grayscale });
+              const res = await C.exportBoardPNG(item, svg, { grayscale, embedIR: embedIROnExport, screeningMode });
+              pngMap.set(item.id, new Uint8Array(await res.blob.arrayBuffer()));
+            }
+          }
+          const built = C.buildWorkspaceDeliveryZip(project, {
+            svgProfile: prof,
+            embedIR: embedIROnExport,
+            grayscale,
+            screeningMode,
+            includeManifest: zipIncludeManifest,
+            pngMap: zipIncludePng ? pngMap : null
+          });
+          if (!built.ok || !built.bytes) {
+            showToast(built.reason || 'ZIP 납품 번들을 생성하지 못했습니다.', 'warn', 7000);
+            return;
+          }
+          download(new Blob([built.bytes], { type: 'application/zip' }), built.filename);
+          const kb = (built.totalBytes / 1024).toFixed(1);
+          showToast(`ZIP 일괄 납품 완료 · ${built.filename} (${built.fileCount}개 파일 · ${kb} KB)`);
+        } catch (err) {
+          showToast('ZIP 생성 오류: ' + (err?.message || '오류'), 'warn', 7000);
+        }
+      })();
+      return;
+    }
+    if (action === 'reset-board-custom-palette') {
+      change(() => { delete b.customPalette; });
+      status('팔레트 프리셋 기본 HEX 색상으로 복원했습니다.');
+      return;
+    }
+    if (action === 'load-local-font') {
+      $('custom-font-input')?.click();
+      return;
+    }
+    if (action === 'open-ai-bridge') {
+      finishEdit(true);
+      exportMenuOpen = false;
+      updateHeader();
+      aiBridgeTab = el.dataset.tab === 'patch' ? 'patch' : 'brief';
+      aiPatchPreview = null;
+      activeModal = 'ai-bridge';
+      renderModal();
+      return;
+    }
+    if (action === 'ai-bridge-tab') {
+      aiBridgeTab = el.dataset.tab === 'patch' ? 'patch' : 'brief';
+      renderModal();
+      return;
+    }
+    if (action === 'ai-copy-brief') {
+      const briefRes = typeof C.buildAiEditBrief === 'function' ? C.buildAiEditBrief(b, { request: aiBriefRequest }) : null;
+      if (!briefRes?.ok) return;
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(briefRes.prompt).then(
+          () => showToast(`AI 수정 브리프를 복사했습니다 (약 ${briefRes.approxTokens}토큰 · PII 차단).`),
+          () => showToast('브리프 생성 완료 (텍스트 영역에서 직접 복사하세요).', 'ok')
+        );
+      } else {
+        showToast('브리프 생성 완료 (텍스트 영역에서 직접 복사하세요).', 'ok');
+      }
+      return;
+    }
+    if (action === 'ai-fill-sample-patch') {
+      const sample = {
+        patch: {
+          title: (b.title || '도식') + ' (개선안)',
+          palette: 'pattern-c',
+          cornerStyle: 'sharp',
+          ...(b.kind === 'process' && b.process?.steps?.length ? {
+            process: {
+              steps: b.process.steps.map((s, idx) => idx === 0
+                ? { ...s, title: '핵심 목표 정립', items: ['추진 범위 확정 · 기준 합의'] }
+                : s)
+            }
+          } : {})
+        }
+      };
+      aiPatchInputText = JSON.stringify(sample, null, 2);
+      aiPatchPreview = null;
+      renderModal();
+      return;
+    }
+    if (action === 'ai-patch-clear') {
+      aiPatchInputText = '';
+      aiPatchPreview = null;
+      renderModal();
+      return;
+    }
+    if (action === 'ai-patch-analyze') {
+      const box = $('ai-patch-input');
+      if (box) aiPatchInputText = box.value;
+      aiPatchPreview = typeof C.parseAiPatchInput === 'function'
+        ? C.parseAiPatchInput(aiPatchInputText, b, { screeningMode })
+        : { ok: false, error: 'AI 패치 분석기를 사용할 수 없습니다.' };
+      renderModal();
+      return;
+    }
+    if (action === 'ai-patch-reject') {
+      aiPatchPreview = null;
+      renderModal();
+      showToast('AI 패치 제안을 거절했습니다. 원본 보드는 그대로 유지됩니다.');
+      return;
+    }
+    if (action === 'ai-patch-accept') {
+      if (!aiPatchPreview?.ok || !aiPatchPreview.candidateBoard) return;
+      const accepted = copy(aiPatchPreview.candidateBoard);
+      const count = aiPatchPreview.fieldChanges?.length || 0;
+      aiPatchPreview = null;
+      aiPatchInputText = '';
+      activeModal = null;
+      change(() => {
+        accepted.id = b.id;
+        project.boards[boardIndex()] = accepted;
+        clearSceneSelection();
+      });
+      scheduleFitZoom(true);
+      showToast(`AI 패치 ${count}건을 수락하여 보드에 반영했습니다 (⌘Z 실행 취소 가능).`);
+      return;
+    }
+    if (action === 'open-balance-preflight') {
+      activeDrawer = 'preflight';
+      drawerOpen = true;
+      render();
+      setTimeout(() => {
+        $('preflight-text-balance')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 30);
+      return;
+    }
+    if (action === 'focus-balance-path') {
+      const path = el.dataset.path;
+      if (!path) return;
+      selected = path;
+      if (sceneMode(b)) {
+        mode = 'copy';
+        activeDrawer = 'copy';
+      } else {
+        mode = 'copy';
+        activeDrawer = 'copy';
+      }
+      drawerOpen = true;
+      render();
+      setTimeout(() => {
+        const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(path) : path.replace(/["\\]/g, '\\$&');
+        const field = mount.querySelector(`[data-copy-live-path="${escaped}"], [data-path="${escaped}"]`);
+        if (field) {
+          field.focus();
+          field.scrollIntoView({ block: 'center' });
+        }
+      }, 30);
       return;
     }
     if (action === 'ttp-example') {
@@ -4179,6 +4818,7 @@
         if (owner) delete owner[k];
       } else {
         set(b, path, value);
+        if (path === 'palette') delete b.customPalette;
       }
     });
   }
@@ -4201,6 +4841,8 @@
     });
     Storage?.listRecents().then(list => { recentFiles = list; });
 
+    let lastCanvasHitClick = { path: '', time: 0 };
+
     mount.addEventListener('click', e => {
       if (e.target?.dataset?.modalBackdrop === '1') {
         activeModal = null;
@@ -4211,16 +4853,25 @@
       if (btn) { handleAction(btn.dataset.action, btn, e); return; }
       if (exportMenuOpen && !e.target.closest('.wb-export-wrap')) { exportMenuOpen = false; updateHeader(); }
       if (mode === 'layout' && activeScene()) return;
-      const hit = e.target.closest('[data-hit][data-path]');
+      const hit = e.target.closest('[data-hit][data-path], [data-field-path]');
       if (hit && mode !== 'review') {
-        selected = hit.dataset.path;
+        const hitPath = hit.dataset.fieldPath || hit.dataset.path;
+        const now = Date.now();
+        if (e.detail >= 2 || (lastCanvasHitClick.path === hitPath && now - lastCanvasHitClick.time < 450)) {
+          lastCanvasHitClick = { path: '', time: 0 };
+          e.preventDefault();
+          beginEdit(hit, hitPath);
+          return;
+        }
+        lastCanvasHitClick = { path: hitPath, time: now };
+        if (selected === hitPath && mode !== 'copy') return;
+        selected = hitPath;
         if (mode === 'copy') {
           activeDrawer = 'copy';
           drawerOpen = true;
           render();
           const field = mount.querySelector(`[data-copy-live-path="${CSS.escape(selected)}"]`);
           if (field) {
-            field.focus();
             field.scrollIntoView({ block: 'nearest' });
           }
         } else {
@@ -4232,7 +4883,15 @@
     mount.addEventListener('dblclick', e => {
       if (mode === 'review') return;
       const sc = activeScene();
-      if (mode === 'layout' && sc) {
+      const hit = e.target.closest('[data-hit][data-path], [data-field-path]');
+      if (hit) {
+        const hitPath = hit.dataset.fieldPath || hit.dataset.path;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!editor || editor.path !== hitPath) beginEdit(hit, hitPath);
+        return;
+      }
+      if (sc) {
         const treeGroup = e.target.closest('[data-action="group-select"]');
         if (treeGroup?.dataset.groupId) {
           e.preventDefault();
@@ -4243,7 +4902,20 @@
         const nodeEl = e.target.closest('[data-scene-node]');
         if (nodeEl) {
           const picked = sceneItem(nodeEl.dataset.path);
-          if (picked?.item.groupId && editingGroupId !== picked.item.groupId) {
+          const innerHit = nodeEl.querySelector('[data-hit][data-path], [data-field-path]');
+          if (innerHit) {
+            e.preventDefault();
+            e.stopPropagation();
+            beginEdit(innerHit);
+            return;
+          }
+          if (picked && !picked.item.graphic?.kind?.match(/^(rect|ellipse|line|rawSvg)$/)) {
+            e.preventDefault();
+            e.stopPropagation();
+            beginEdit(nodeEl, nodeEl.dataset.path + '.title');
+            return;
+          }
+          if (mode === 'layout' && picked?.item.groupId && editingGroupId !== picked.item.groupId) {
             e.preventDefault();
             enterGroupEdit(picked.item.groupId, nodeEl.dataset.path);
             render();
@@ -4251,8 +4923,15 @@
           }
         }
       }
-      const hit = e.target.closest('[data-hit][data-path]');
-      if (hit) { e.preventDefault(); beginEdit(hit); }
+      // Fallback: if single-click re-rendered the SVG right before dblclick, resolve element at pointer coordinates
+      if (e.target.closest('#canvas-grid') && typeof document.elementsFromPoint === 'function') {
+        const under = document.elementsFromPoint(e.clientX, e.clientY);
+        const foundHit = under.map(n => n.closest?.('[data-hit][data-path], [data-field-path]')).find(Boolean);
+        if (foundHit) {
+          e.preventDefault();
+          beginEdit(foundHit);
+        }
+      }
     });
 
     mount.addEventListener('change', e => {
@@ -4296,6 +4975,89 @@
         return;
       }
       if (el.id === 'diff-base-select') { diffBaseRevId = el.value; renderCanvas(); return; }
+      if (el.id === 'zip-manifest-chk') { zipIncludeManifest = Boolean(el.checked); return; }
+      if (el.id === 'zip-png-chk') { zipIncludePng = Boolean(el.checked); return; }
+      if (el.id === 'master-palette-sel' && masterDraft) {
+        if (Object.hasOwn(C.PALETTES, el.value)) {
+          masterDraft.palette = el.value;
+          masterDraft.customPalette = null;
+          renderModal();
+        }
+        return;
+      }
+      if (el.id === 'master-face-sel' && masterDraft) {
+        if (Object.hasOwn(C.FACES, el.value)) masterDraft.face = el.value;
+        return;
+      }
+      if (el.id === 'master-corner-sel' && masterDraft) {
+        masterDraft.cornerStyle = el.value;
+        return;
+      }
+      if (el.id === 'master-stroke-sel' && masterDraft) {
+        masterDraft.strokeScale = el.value;
+        return;
+      }
+      if (el.id === 'master-mm-input' && masterDraft) {
+        masterDraft.mm = clamp(Math.round(Number(el.value) || 160), 60, 350);
+        return;
+      }
+      if (el.id === 'master-svg-prof-sel' && masterDraft) {
+        if (['used-weights', 'hwpx-lite', 'full-embed'].includes(el.value)) {
+          masterDraft.svgProfile = el.value;
+          svgProfile = el.value;
+          updateHeader();
+          renderModal();
+        }
+        return;
+      }
+      if (el.hasAttribute('data-master-hex-picker') && masterDraft) {
+        const key = el.dataset.masterHexPicker;
+        const hex = el.value.toUpperCase();
+        if (isHex(hex)) {
+          masterDraft.customPalette = { ...(masterDraft.customPalette || {}), [key]: hex };
+          renderModal();
+        }
+        return;
+      }
+      if (el.hasAttribute('data-master-hex-input') && masterDraft) {
+        const key = el.dataset.masterHexInput;
+        const raw = el.value.trim();
+        const hex = raw.startsWith('#') ? raw.toUpperCase() : '#' + raw.toUpperCase();
+        if (isHex(hex)) {
+          el.classList.remove('hex-invalid');
+          masterDraft.customPalette = { ...(masterDraft.customPalette || {}), [key]: hex };
+          renderModal();
+        } else {
+          el.classList.add('hex-invalid');
+        }
+        return;
+      }
+      if (el.hasAttribute('data-board-hex-picker')) {
+        const key = el.dataset.boardHexPicker;
+        const hex = el.value.toUpperCase();
+        if (isHex(hex)) {
+          change(() => {
+            const b = board();
+            b.customPalette = { ...(b.customPalette || {}), [key]: hex };
+          });
+        }
+        return;
+      }
+      if (el.hasAttribute('data-board-hex-input')) {
+        const key = el.dataset.boardHexInput;
+        const raw = el.value.trim();
+        const hex = raw.startsWith('#') ? raw.toUpperCase() : '#' + raw.toUpperCase();
+        if (isHex(hex)) {
+          el.classList.remove('hex-invalid');
+          change(() => {
+            const b = board();
+            b.customPalette = { ...(b.customPalette || {}), [key]: hex };
+          });
+        } else {
+          el.classList.add('hex-invalid');
+        }
+        return;
+      }
       if (el.hasAttribute('data-scene-color-picker')) {
         const target = el.dataset.sceneColorPicker;
         const picked = sceneItem(target);
@@ -4364,7 +5126,22 @@
       }
       if (el.id === 'copy-replace-find') { copyReplaceFind = el.value; return; }
       if (el.id === 'copy-replace-with') { copyReplaceWith = el.value; return; }
-      if (el.id === 'catalog-search-input') { catalogQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); $('catalog-search-input')?.focus(); return; }
+      if (el.id === 'ai-brief-request') {
+        aiBriefRequest = el.value;
+        const out = $('ai-brief-output');
+        if (out && typeof C.buildAiEditBrief === 'function') {
+          out.value = C.buildAiEditBrief(board(), { request: aiBriefRequest }).prompt;
+        }
+        return;
+      }
+      if (el.id === 'ai-patch-input') { aiPatchInputText = el.value; return; }
+      if (el.hasAttribute('data-board-hex-input') || el.hasAttribute('data-master-hex-input')) {
+        const raw = el.value.trim();
+        const candidate = raw.startsWith('#') ? raw : '#' + raw;
+        el.classList.toggle('hex-invalid', raw.length > 0 && !isHex(candidate));
+        return;
+      }
+      if (el.id === 'catalog-search-input') { catalogQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); hydrateCatalogThumbs(); $('catalog-search-input')?.focus(); return; }
       if (el.id === 'copy-search-input') { copyQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); $('copy-search-input')?.focus(); return; }
       if (el.id === 'layer-search-input') { layerQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); $('layer-search-input')?.focus(); return; }
       if (el.id === 'icon-search-input') { iconSearch = el.value; $('wb-inspector').innerHTML = renderInspector(); $('icon-search-input')?.focus(); return; }
@@ -4379,6 +5156,33 @@
       const files = Array.from(e.target.files || []);
       e.target.value = '';
       if (files.length) await ingestFiles(files, null);
+    });
+
+    $('custom-font-input')?.addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file || typeof C.installCustomFont !== 'function') return;
+      try {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        }
+        const base64 = btoa(bin);
+        const isTtf = /\.ttf$/i.test(file.name);
+        const fam = /paperlogy|페이퍼로지/i.test(file.name)
+          ? 'Paperlogy'
+          : /freesentation|프리젠테이션/i.test(file.name)
+            ? 'Freesentation'
+            : file.name.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9가-힣 _-]/g, '').trim() || 'CustomFont';
+        C.installCustomFont({ family: fam, base64, format: isTtf ? 'truetype' : 'woff2', filename: file.name });
+        C.clearTextMeasureCache?.();
+        render();
+        showToast(`로컬 서체 로드 완료 · ${fam} (${file.name})`);
+      } catch (err) {
+        showToast('서체 로드 실패: ' + (err?.message || '오류'), 'warn');
+      }
     });
 
     // Global multi-file drag-and-drop (.json and .svg)
@@ -4515,26 +5319,56 @@
     root.DiffPlateWorkbench = {
       getState: () => {
         const b = board();
+        const metrics = C.analyzePrintMetrics(b);
+        const drawerEl = $('wb-drawer');
+        const catalogRenderedCount = drawerEl ? drawerEl.querySelectorAll('.catalog-thumb[data-lazy-state="rendered"]').length : 0;
+        const catalogPendingCount = drawerEl ? drawerEl.querySelectorAll('.catalog-thumb[data-lazy-state="pending"]').length : 0;
         return {
           mode, activeDrawer, drawerOpen, inspectorOpen, theme, grayscale, a4Preview,
           stageViewMode, tonerSim, svgProfile,
           zoom, userCustomZoom, activeModal, embedIROnExport, toastMessage,
           boardId: b.id, boardKind: b.kind, morphKey: currentMorphKey(b),
+          palette: b.palette, face: b.face, cornerStyle: b.cornerStyle || 'balanced', strokeScale: b.strokeScale || 'normal',
+          customPalette: b.customPalette || null,
+          masterTokens: project.masterTokens || null,
           responsiveReflow: b.responsiveReflow !== false,
           widthMm: b.mm,
           morphSourceCount: getMorphItemCount(b),
           sceneEnabled: sceneMode(b), boardCount: project.boards.length,
           selectedGroupId, editingGroupId, selected,
+          inlineEditorOpen: Boolean(editor),
+          inlineEditorPath: editor?.path || null,
+          textBalanceCount: metrics.textBalance?.issueCount || 0,
+          textBalanceStatus: metrics.textBalance?.statusLabel || '균형 양호',
           hasPreBakeSnapshot: Boolean(C.findPreBakeRevision(b)),
           catalogCount: allTemplates.length,
           catalogSummary,
+          catalogThumbCacheSize: catalogThumbCache.size,
+          catalogRenderedCount,
+          catalogPendingCount,
           layerCount: b.scene?.layers?.length || 0,
           edgeCount: b.scene?.edges?.length || 0,
           auditIssueCount: sceneMode(b) && typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b).length : 0
         };
       },
       getBoard: () => board(),
+      getProject: () => project,
       render: () => render(),
+      buildDeliveryZipBase64: opts => {
+        const built = C.buildWorkspaceDeliveryZip(project, {
+          svgProfile: opts?.svgProfile || masterDraft?.svgProfile || svgProfile,
+          embedIR: embedIROnExport,
+          grayscale,
+          screeningMode,
+          includeManifest: opts?.includeManifest ?? zipIncludeManifest
+        });
+        if (!built.ok || !built.bytes) return built;
+        let bin = '';
+        for (let i = 0; i < built.bytes.length; i += 0x8000) {
+          bin += String.fromCharCode(...built.bytes.subarray(i, i + 0x8000));
+        }
+        return { ok: true, filename: built.filename, fileCount: built.fileCount, totalBytes: built.totalBytes, files: built.files, base64: btoa(bin) };
+      },
       ingestFiles: files => ingestFiles(files, null),
       ingestPayload: (payload, meta) => {
         const res = C.ingestDiagramPayload(payload, meta);

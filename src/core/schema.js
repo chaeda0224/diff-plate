@@ -5,9 +5,13 @@
   const fallback = '"Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   const pretendard = '"Pretendard Variable", Pretendard, Freesentation, ' + fallback;
   const freesentation = 'Freesentation, "Freesentation 7 Bold", "Freesentation 6 SemiBold", "Pretendard Variable", Pretendard, ' + fallback;
+  const paperlogyTitle = "'Paperlogy', '페이퍼로지', 'Freesentation', '프리젠테이션', sans-serif";
+  const freesentationBody = "'Freesentation', '프리젠테이션', sans-serif";
   const face = (label, titleStack, bodyStack = titleStack) => ({ label, titleStack, bodyStack });
   const FACES = {
     reportPair: face('프리젠테이션 제목 · 프리텐다드 본문', freesentation, pretendard),
+    'paperlogy-freesentation': face('제목 페이퍼로지 · 본문 프리젠테이션 (Paperlogy + Freesentation)', paperlogyTitle, freesentationBody),
+    paperlogy: face('페이퍼로지 (Paperlogy)', paperlogyTitle, paperlogyTitle),
     pretendard: face('프리텐다드', pretendard),
     freesentation: face('프리젠테이션', freesentation),
     noto: face('Noto Sans CJK KR', '"Noto Sans CJK KR", "Noto Sans KR", ' + fallback),
@@ -18,6 +22,13 @@
     cobalt: {
       label: 'diff. 코발트', primary: '#002F8D', secondary: '#2452b3', accent: '#0f766e',
       tint: '#edf2fc', paper: '#ffffff', ink: '#121c2d', muted: '#52627a', border: '#9fb5d6',
+      checkBg: '#fff8ea', checkBorder: '#b76a25', checkInk: '#7f4412'
+    },
+    'pattern-c': {
+      label: 'Pattern C · 공공 네이비',
+      primary: '#1E56A8', secondary: '#142F45', accent: '#2B6CB0',
+      tint: '#EDF3F7', headerTint: '#DCE8F0', paper: '#ffffff',
+      ink: '#142F45', muted: '#4A607A', border: '#9CB6CF',
       checkBg: '#fff8ea', checkBorder: '#b76a25', checkInk: '#7f4412'
     },
     navy: { label: '네이비', primary: '#264565', secondary: '#183956', accent: '#246b64', tint: '#e7f1fc', paper: '#ffffff', ink: '#172b3f', muted: '#435871', border: '#738da8', ...checkColors },
@@ -173,6 +184,7 @@
     scan(project?.version, '', '', 'version', new Set());
     scan(project?.activeBoardId, '', '', 'activeBoardId', new Set());
     scan(project?.printStyle, '', '', 'printStyle', new Set());
+    scan(project?.masterTokens, '', '', 'masterTokens', new Set());
     if (Array.isArray(project?.boards)) project.boards.forEach((board, index) => {
       const boardId = string(board?.id) && !hasPrivate(board.id) ? board.id : 'boards.' + index;
       const boardTitle = string(board?.title) && !hasPrivate(board.title) ? board.title : '보드 ' + (index + 1);
@@ -585,6 +597,28 @@
     });
   }
 
+  const paletteTokenKeys = ['primary', 'secondary', 'accent', 'tint', 'headerTint', 'paper', 'ink', 'muted', 'border', 'checkBg', 'checkBorder', 'checkInk'];
+  function validateCustomPalette(value) {
+    if (value === null) return true;
+    if (!object(value)) return false;
+    return Object.entries(value).every(([k, v]) => paletteTokenKeys.includes(k) && (v === null || v === '' || hexColor(v)));
+  }
+
+  function validateMasterTokens(value) {
+    if (!object(value)) return false;
+    return optionalFields(value, {
+      palette: v => string(v) && own(PALETTES, v),
+      customPalette: validateCustomPalette,
+      face: v => string(v) && own(FACES, v),
+      cornerStyle: oneOf(['sharp', 'balanced', 'soft']),
+      strokeScale: oneOf(['thin', 'normal', 'bold']),
+      mm: v => integer(v, 60, 350),
+      dpi: oneOf([150, 300, 600]),
+      svgProfile: oneOf(['used-weights', 'hwpx-lite', 'full-embed']),
+      ...cardFields
+    });
+  }
+
   function validateBoardMeta(value) {
     if (!object(value)) return false;
     return optionalFields(value, {
@@ -640,7 +674,9 @@
           (!fields(board[kind], spec.required) || !optionalFields(board[kind], spec.optional))) return false;
     }
     if (!optionalFields(board, {
-      ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), responsiveReflow: boolean, scene: validateScene,
+      ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), responsiveReflow: boolean,
+      customPalette: validateCustomPalette, cornerStyle: oneOf(['sharp', 'balanced', 'soft']), strokeScale: oneOf(['thin', 'normal', 'bold']),
+      scene: validateScene,
       sourceMeta: validateSourceMeta, styleOverrides: validateStyleOverrides, meta: validateBoardMeta,
       revisions: snapshot ? value => value === undefined : validateRevisions
     })) return false;
@@ -685,6 +721,10 @@
         const { palette, face, mm, dpi, maxHeightMm,
           cardPadding = cardDefaults.cardPadding, cardLeading = cardDefaults.cardLeading } = printStyle;
         project.printStyle = { palette, face, mm, dpi, maxHeightMm, cardPadding, cardLeading };
+      }
+      if (own(raw, 'masterTokens') && raw.masterTokens != null) {
+        if (!validateMasterTokens(raw.masterTokens)) return null;
+        project.masterTokens = clone(raw.masterTokens);
       }
       return project;
     } catch {
@@ -1362,6 +1402,15 @@
     if (oldBoard.kind !== newBoard.kind) changes.push('도식 유형을 ' + BOARD_KINDS[newBoard.kind] + ' 형식으로 변경했습니다.');
     if (oldBoard.face !== newBoard.face) changes.push('기본 글꼴을 변경했습니다.');
     if (oldBoard.palette !== newBoard.palette) changes.push('색상 구성을 변경했습니다.');
+    if (JSON.stringify(oldBoard.customPalette || null) !== JSON.stringify(newBoard.customPalette || null)) {
+      changes.push('커스텀 팔레트 HEX 색상을 수정했습니다.');
+    }
+    if ((oldBoard.cornerStyle ?? 'balanced') !== (newBoard.cornerStyle ?? 'balanced')) {
+      changes.push('모서리 스타일을 변경했습니다.');
+    }
+    if ((oldBoard.strokeScale ?? 'normal') !== (newBoard.strokeScale ?? 'normal')) {
+      changes.push('선 굵기 토큰을 변경했습니다.');
+    }
     if ((oldBoard.scaleMode ?? 'normal') !== (newBoard.scaleMode ?? 'normal')) {
       changes.push('가독성 모드를 ' + (newBoard.scaleMode === 'compact' ? '축소 고가독성' : '기본') + '으로 변경했습니다.');
     }
@@ -1443,10 +1492,21 @@
     if (!baseBoard || !currentBoard) {
       return { summary, metaChanges, itemChanges, sceneChanges, stats: { added: 0, removed: 0, modified: 0, total: 0 } };
     }
-    for (const key of ['title', 'kicker', 'kind', 'palette', 'face', 'mm', 'dpi', 'scaleMode', 'ragMode', 'cardPadding', 'cardLeading', 'showChecks']) {
-      const prevVal = key === 'ragMode' ? (baseBoard[key] ?? 'off') : key === 'scaleMode' ? (baseBoard[key] ?? 'normal') : baseBoard[key];
-      const nextVal = key === 'ragMode' ? (currentBoard[key] ?? 'off') : key === 'scaleMode' ? (currentBoard[key] ?? 'normal') : currentBoard[key];
+    for (const key of ['title', 'kicker', 'kind', 'palette', 'face', 'mm', 'dpi', 'scaleMode', 'ragMode', 'cornerStyle', 'strokeScale', 'cardPadding', 'cardLeading', 'showChecks']) {
+      const prevVal = key === 'ragMode' ? (baseBoard[key] ?? 'off')
+        : key === 'scaleMode' ? (baseBoard[key] ?? 'normal')
+        : key === 'cornerStyle' ? (baseBoard[key] ?? 'balanced')
+        : key === 'strokeScale' ? (baseBoard[key] ?? 'normal')
+        : baseBoard[key];
+      const nextVal = key === 'ragMode' ? (currentBoard[key] ?? 'off')
+        : key === 'scaleMode' ? (currentBoard[key] ?? 'normal')
+        : key === 'cornerStyle' ? (currentBoard[key] ?? 'balanced')
+        : key === 'strokeScale' ? (currentBoard[key] ?? 'normal')
+        : currentBoard[key];
       if (prevVal !== nextVal) metaChanges.push({ field: key, before: prevVal, after: nextVal });
+    }
+    if (JSON.stringify(baseBoard.customPalette || null) !== JSON.stringify(currentBoard.customPalette || null)) {
+      metaChanges.push({ field: 'customPalette', before: baseBoard.customPalette || null, after: currentBoard.customPalette || null });
     }
     const defaults = newEngineDefaults();
     for (const [engine, lists] of Object.entries(engineListings)) {

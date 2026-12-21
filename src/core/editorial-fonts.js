@@ -12,6 +12,52 @@
   };
   let sources = {};
   const loading = new Map();
+  const customFonts = new Map(); // family -> { family, base64, format, mime, weight, filename }
+
+  function installCustomFont(spec) {
+    if (!spec || typeof spec.family !== 'string' || !spec.family.trim() || typeof spec.base64 !== 'string' || !spec.base64) return false;
+    const fam = spec.family.trim();
+    const fmt = spec.format === 'truetype' || spec.format === 'ttf' ? 'truetype' : 'woff2';
+    const mime = fmt === 'truetype' ? 'font/ttf' : 'font/woff2';
+    const entry = {
+      family: fam,
+      base64: spec.base64,
+      format: fmt,
+      mime,
+      weight: String(spec.weight || '400 800'),
+      filename: String(spec.filename || fam + '.' + (fmt === 'truetype' ? 'ttf' : 'woff2'))
+    };
+    customFonts.set(fam, entry);
+    if (root.document?.fonts && typeof root.FontFace === 'function') {
+      try {
+        const ff = new root.FontFace(fam, 'url(data:' + mime + ';base64,' + entry.base64 + ')', {
+          style: 'normal', weight: entry.weight
+        });
+        root.document.fonts.add(ff);
+        ff.load().catch(() => {});
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  function getCustomFonts() {
+    return Array.from(customFonts.values()).map(({ family: fam, format, filename, weight }) => ({
+      family: fam, format, filename, weight
+    }));
+  }
+
+  function clearCustomFont(fam) {
+    return customFonts.delete(fam);
+  }
+
+  function customFontCSS() {
+    if (!customFonts.size) return '';
+    const rule = String.fromCharCode(64) + 'font-face';
+    return Array.from(customFonts.values()).map(entry =>
+      rule + '{font-family:"' + entry.family + '";font-style:normal;font-weight:' + entry.weight +
+      ';src:url(data:' + entry.mime + ';base64,' + entry.base64 + ') format("' + entry.format + '");}'
+    ).join('');
+  }
 
   function snapEditorialWeight(weight) {
     const value = Number(weight) || 400;
@@ -53,6 +99,7 @@
 
   Object.assign(Core, {
     installEditorialFonts(files) { sources = files; },
-    snapEditorialWeight, editorialFontFamily, editorialFontCSS, loadEditorialFonts
+    snapEditorialWeight, editorialFontFamily, editorialFontCSS, loadEditorialFonts,
+    installCustomFont, getCustomFonts, clearCustomFont, customFontCSS
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -93,13 +93,13 @@
       return k + '="' + trimNumber(val) + '"';
     });
 
-    // In hwpx-lite profile, normalize font-family to clean multi-fallback HWPX stack
+    // In hwpx-lite profile, normalize font-family to clean multi-fallback HWPX stack (preserving Paperlogy title stack)
     if (profile === 'hwpx-lite') {
-      out = out.replace(/\bfont-family="([^"]*diff\.plate Freesentation[^"]*)"/g, () => {
-        return 'font-family="' + HWPX_LITE_FONT_STACK + '"';
-      });
-      out = out.replace(/\bfont-family="([^"]*Freesentation[^"]*)"/g, () => {
-        return 'font-family="' + HWPX_LITE_FONT_STACK + '"';
+      const PAPERLOGY_LITE_STACK = "'Paperlogy', '페이퍼로지', 'Freesentation', '프리젠테이션', sans-serif";
+      out = out.replace(/\bfont-family="([^"]*)"/g, (full, val) => {
+        if (/Paperlogy|페이퍼로지/i.test(val)) return 'font-family="' + PAPERLOGY_LITE_STACK + '"';
+        if (/diff\.plate Freesentation|Freesentation/i.test(val)) return 'font-family="' + HWPX_LITE_FONT_STACK + '"';
+        return full;
       });
     }
 

@@ -1814,6 +1814,324 @@ p { margin: 5px 0; line-height: 1.45; }
   .svg-prof-grid { grid-template-columns: 1fr; }
 }
 
+/* Phase 3: Master Design Tokens, HEX Editor, Traffic-Light Dashboard, ZIP Delivery, AI Bridge Diff, Inline Edit 2.0, Text Balance & Lazy Catalog */
+.hex-token-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-top: 6px;
+}
+.hex-token-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.hex-token-label {
+  font-size: 11.5px;
+  color: var(--plate-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hex-token-inputs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+.hex-token-inputs input[type="color"] {
+  width: 24px;
+  height: 24px;
+  padding: 1px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.hex-code-input {
+  width: 78px !important;
+  padding: 3px 6px !important;
+  font-family: var(--font-mono);
+  font-size: 11.5px !important;
+  text-transform: uppercase;
+}
+.hex-code-input.hex-invalid {
+  border-color: var(--plate-warn) !important;
+  background: var(--plate-warn-bg) !important;
+  color: var(--plate-warn) !important;
+}
+.custom-font-row {
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.custom-font-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.custom-font-chip {
+  font-size: 10.5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--plate-ok-bg);
+  color: var(--plate-ok);
+  border: 1px solid var(--plate-ok);
+}
+
+.wb-modal-master,
+.wb-modal-ai {
+  max-width: 1040px;
+}
+.master-grid {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.92fr) minmax(340px, 1.08fr);
+  gap: 16px;
+  align-items: start;
+}
+.master-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.tl-summary-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.tl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.tl-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+.tl-green { background: var(--plate-ok-bg); color: var(--plate-ok); border: 1px solid var(--plate-ok); }
+.tl-green .tl-dot { background: #15803d; }
+.tl-amber { background: #fff8ea; color: #9a5210; border: 1px solid #d97706; }
+.tl-amber .tl-dot { background: #d97706; }
+.tl-red { background: var(--plate-warn-bg); color: var(--plate-warn); border: 1px solid var(--plate-warn); }
+.tl-red .tl-dot { background: #dc2626; }
+.dash-table-wrap {
+  max-height: 250px;
+  overflow-y: auto;
+  border: 1px solid var(--plate-line);
+  border-radius: var(--radius-sm);
+  padding: 0 6px;
+  background: var(--plate-bg);
+}
+.master-dash-table { margin-top: 0; }
+.dash-board-jump {
+  border: 0;
+  padding: 2px 0;
+  background: transparent;
+  color: var(--plate-ink);
+  font-weight: 600;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+.dash-board-jump:hover { text-decoration: underline; color: var(--plate-active-ink); }
+.zip-delivery-box {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--plate-line);
+  border-radius: var(--radius-md);
+  background: var(--plate-elevated);
+}
+
+/* AI Ping-Pong Visual Diff Modal */
+.ai-brief-box,
+.ai-patch-box {
+  min-height: 112px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ai-diff-preview {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--plate-active-line);
+  border-radius: var(--radius-md);
+  background: var(--plate-elevated);
+}
+.ai-diff-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+}
+.ai-diff-visual-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.ai-diff-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.ai-diff-pane-label {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--plate-muted);
+}
+.ai-diff-paper {
+  height: 210px;
+  padding: 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid #cfd9e6;
+  background-color: #ffffff !important;
+  color: #121c2d !important;
+  color-scheme: light !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.ai-diff-paper svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.ai-diff-table-wrap {
+  max-height: 150px;
+  overflow-y: auto;
+  border: 1px solid var(--plate-line);
+  border-radius: var(--radius-sm);
+  padding: 0 6px;
+  background: var(--plate-bg);
+}
+.diff-before-cell { color: var(--plate-muted); text-decoration: line-through; }
+.diff-after-cell { color: var(--plate-ok); font-weight: 600; }
+
+/* Inline Canvas Text Editor 2.0 */
+.inline-editor-wrap {
+  border-radius: 6px;
+  overflow: hidden;
+  border: 2px solid #002F8D;
+  background: #ffffff !important;
+}
+.inline-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 8px;
+  background: #002F8D !important;
+  color: #ffffff !important;
+  font-size: 11px;
+  font-weight: 650;
+}
+.inline-editor-hint {
+  font-weight: 500;
+  opacity: 0.88;
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+.inline-editor-wrap textarea {
+  border: 0 !important;
+  border-radius: 0 !important;
+  resize: both;
+}
+
+/* Text Balance & Safe Margin Guidance Bar */
+.metrics-warn-btn {
+  display: inline;
+  border: 0;
+  padding: 1px 5px;
+  background: var(--plate-warn-bg);
+  color: var(--plate-warn);
+  font-weight: 700;
+  font-size: inherit;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.metrics-warn-btn:hover { text-decoration: underline; }
+.balance-tip-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  background: #fff8ea !important;
+  color: #7f4412 !important;
+  border-bottom: 1px solid #e6c08a;
+  font-size: 12px;
+}
+.balance-tip-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.balance-tip-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #d97706;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.balance-tip-text {
+  color: #5c330d;
+  word-break: keep-all;
+}
+.balance-char-pill {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--plate-warn);
+  white-space: nowrap;
+}
+.balance-issue-card {
+  border-left: 3px solid #d97706 !important;
+}
+
+/* Catalog Lazy Rendering Skeleton */
+.catalog-thumb.is-lazy {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 110px;
+  background: linear-gradient(110deg, #f1f5f9 25%, #e2e8f0 45%, #f1f5f9 65%) !important;
+}
+.catalog-thumb-skeleton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b !important;
+}
+
+@media (max-width: 920px) {
+  .master-grid,
+  .ai-diff-visual-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Responsive Breakpoints (1024px tablet & 390px mobile zero horizontal overflow) */
 @media (max-width: 1120px) {
   .wb-body { grid-template-columns: 44px 236px minmax(0, 1fr) 236px; }
@@ -1895,9 +2213,13 @@ p { margin: 5px 0; line-height: 1.45; }
   const fallback = '"Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
   const pretendard = '"Pretendard Variable", Pretendard, Freesentation, ' + fallback;
   const freesentation = 'Freesentation, "Freesentation 7 Bold", "Freesentation 6 SemiBold", "Pretendard Variable", Pretendard, ' + fallback;
+  const paperlogyTitle = "'Paperlogy', '페이퍼로지', 'Freesentation', '프리젠테이션', sans-serif";
+  const freesentationBody = "'Freesentation', '프리젠테이션', sans-serif";
   const face = (label, titleStack, bodyStack = titleStack) => ({ label, titleStack, bodyStack });
   const FACES = {
     reportPair: face('프리젠테이션 제목 · 프리텐다드 본문', freesentation, pretendard),
+    'paperlogy-freesentation': face('제목 페이퍼로지 · 본문 프리젠테이션 (Paperlogy + Freesentation)', paperlogyTitle, freesentationBody),
+    paperlogy: face('페이퍼로지 (Paperlogy)', paperlogyTitle, paperlogyTitle),
     pretendard: face('프리텐다드', pretendard),
     freesentation: face('프리젠테이션', freesentation),
     noto: face('Noto Sans CJK KR', '"Noto Sans CJK KR", "Noto Sans KR", ' + fallback),
@@ -1908,6 +2230,13 @@ p { margin: 5px 0; line-height: 1.45; }
     cobalt: {
       label: 'diff. 코발트', primary: '#002F8D', secondary: '#2452b3', accent: '#0f766e',
       tint: '#edf2fc', paper: '#ffffff', ink: '#121c2d', muted: '#52627a', border: '#9fb5d6',
+      checkBg: '#fff8ea', checkBorder: '#b76a25', checkInk: '#7f4412'
+    },
+    'pattern-c': {
+      label: 'Pattern C · 공공 네이비',
+      primary: '#1E56A8', secondary: '#142F45', accent: '#2B6CB0',
+      tint: '#EDF3F7', headerTint: '#DCE8F0', paper: '#ffffff',
+      ink: '#142F45', muted: '#4A607A', border: '#9CB6CF',
       checkBg: '#fff8ea', checkBorder: '#b76a25', checkInk: '#7f4412'
     },
     navy: { label: '네이비', primary: '#264565', secondary: '#183956', accent: '#246b64', tint: '#e7f1fc', paper: '#ffffff', ink: '#172b3f', muted: '#435871', border: '#738da8', ...checkColors },
@@ -2063,6 +2392,7 @@ p { margin: 5px 0; line-height: 1.45; }
     scan(project?.version, '', '', 'version', new Set());
     scan(project?.activeBoardId, '', '', 'activeBoardId', new Set());
     scan(project?.printStyle, '', '', 'printStyle', new Set());
+    scan(project?.masterTokens, '', '', 'masterTokens', new Set());
     if (Array.isArray(project?.boards)) project.boards.forEach((board, index) => {
       const boardId = string(board?.id) && !hasPrivate(board.id) ? board.id : 'boards.' + index;
       const boardTitle = string(board?.title) && !hasPrivate(board.title) ? board.title : '보드 ' + (index + 1);
@@ -2475,6 +2805,28 @@ p { margin: 5px 0; line-height: 1.45; }
     });
   }
 
+  const paletteTokenKeys = ['primary', 'secondary', 'accent', 'tint', 'headerTint', 'paper', 'ink', 'muted', 'border', 'checkBg', 'checkBorder', 'checkInk'];
+  function validateCustomPalette(value) {
+    if (value === null) return true;
+    if (!object(value)) return false;
+    return Object.entries(value).every(([k, v]) => paletteTokenKeys.includes(k) && (v === null || v === '' || hexColor(v)));
+  }
+
+  function validateMasterTokens(value) {
+    if (!object(value)) return false;
+    return optionalFields(value, {
+      palette: v => string(v) && own(PALETTES, v),
+      customPalette: validateCustomPalette,
+      face: v => string(v) && own(FACES, v),
+      cornerStyle: oneOf(['sharp', 'balanced', 'soft']),
+      strokeScale: oneOf(['thin', 'normal', 'bold']),
+      mm: v => integer(v, 60, 350),
+      dpi: oneOf([150, 300, 600]),
+      svgProfile: oneOf(['used-weights', 'hwpx-lite', 'full-embed']),
+      ...cardFields
+    });
+  }
+
   function validateBoardMeta(value) {
     if (!object(value)) return false;
     return optionalFields(value, {
@@ -2530,7 +2882,9 @@ p { margin: 5px 0; line-height: 1.45; }
           (!fields(board[kind], spec.required) || !optionalFields(board[kind], spec.optional))) return false;
     }
     if (!optionalFields(board, {
-      ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), responsiveReflow: boolean, scene: validateScene,
+      ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), responsiveReflow: boolean,
+      customPalette: validateCustomPalette, cornerStyle: oneOf(['sharp', 'balanced', 'soft']), strokeScale: oneOf(['thin', 'normal', 'bold']),
+      scene: validateScene,
       sourceMeta: validateSourceMeta, styleOverrides: validateStyleOverrides, meta: validateBoardMeta,
       revisions: snapshot ? value => value === undefined : validateRevisions
     })) return false;
@@ -2575,6 +2929,10 @@ p { margin: 5px 0; line-height: 1.45; }
         const { palette, face, mm, dpi, maxHeightMm,
           cardPadding = cardDefaults.cardPadding, cardLeading = cardDefaults.cardLeading } = printStyle;
         project.printStyle = { palette, face, mm, dpi, maxHeightMm, cardPadding, cardLeading };
+      }
+      if (own(raw, 'masterTokens') && raw.masterTokens != null) {
+        if (!validateMasterTokens(raw.masterTokens)) return null;
+        project.masterTokens = clone(raw.masterTokens);
       }
       return project;
     } catch {
@@ -3252,6 +3610,15 @@ p { margin: 5px 0; line-height: 1.45; }
     if (oldBoard.kind !== newBoard.kind) changes.push('도식 유형을 ' + BOARD_KINDS[newBoard.kind] + ' 형식으로 변경했습니다.');
     if (oldBoard.face !== newBoard.face) changes.push('기본 글꼴을 변경했습니다.');
     if (oldBoard.palette !== newBoard.palette) changes.push('색상 구성을 변경했습니다.');
+    if (JSON.stringify(oldBoard.customPalette || null) !== JSON.stringify(newBoard.customPalette || null)) {
+      changes.push('커스텀 팔레트 HEX 색상을 수정했습니다.');
+    }
+    if ((oldBoard.cornerStyle ?? 'balanced') !== (newBoard.cornerStyle ?? 'balanced')) {
+      changes.push('모서리 스타일을 변경했습니다.');
+    }
+    if ((oldBoard.strokeScale ?? 'normal') !== (newBoard.strokeScale ?? 'normal')) {
+      changes.push('선 굵기 토큰을 변경했습니다.');
+    }
     if ((oldBoard.scaleMode ?? 'normal') !== (newBoard.scaleMode ?? 'normal')) {
       changes.push('가독성 모드를 ' + (newBoard.scaleMode === 'compact' ? '축소 고가독성' : '기본') + '으로 변경했습니다.');
     }
@@ -3333,10 +3700,21 @@ p { margin: 5px 0; line-height: 1.45; }
     if (!baseBoard || !currentBoard) {
       return { summary, metaChanges, itemChanges, sceneChanges, stats: { added: 0, removed: 0, modified: 0, total: 0 } };
     }
-    for (const key of ['title', 'kicker', 'kind', 'palette', 'face', 'mm', 'dpi', 'scaleMode', 'ragMode', 'cardPadding', 'cardLeading', 'showChecks']) {
-      const prevVal = key === 'ragMode' ? (baseBoard[key] ?? 'off') : key === 'scaleMode' ? (baseBoard[key] ?? 'normal') : baseBoard[key];
-      const nextVal = key === 'ragMode' ? (currentBoard[key] ?? 'off') : key === 'scaleMode' ? (currentBoard[key] ?? 'normal') : currentBoard[key];
+    for (const key of ['title', 'kicker', 'kind', 'palette', 'face', 'mm', 'dpi', 'scaleMode', 'ragMode', 'cornerStyle', 'strokeScale', 'cardPadding', 'cardLeading', 'showChecks']) {
+      const prevVal = key === 'ragMode' ? (baseBoard[key] ?? 'off')
+        : key === 'scaleMode' ? (baseBoard[key] ?? 'normal')
+        : key === 'cornerStyle' ? (baseBoard[key] ?? 'balanced')
+        : key === 'strokeScale' ? (baseBoard[key] ?? 'normal')
+        : baseBoard[key];
+      const nextVal = key === 'ragMode' ? (currentBoard[key] ?? 'off')
+        : key === 'scaleMode' ? (currentBoard[key] ?? 'normal')
+        : key === 'cornerStyle' ? (currentBoard[key] ?? 'balanced')
+        : key === 'strokeScale' ? (currentBoard[key] ?? 'normal')
+        : currentBoard[key];
       if (prevVal !== nextVal) metaChanges.push({ field: key, before: prevVal, after: nextVal });
+    }
+    if (JSON.stringify(baseBoard.customPalette || null) !== JSON.stringify(currentBoard.customPalette || null)) {
+      metaChanges.push({ field: 'customPalette', before: baseBoard.customPalette || null, after: currentBoard.customPalette || null });
     }
     const defaults = newEngineDefaults();
     for (const [engine, lists] of Object.entries(engineListings)) {
@@ -5876,6 +6254,15 @@ p { margin: 5px 0; line-height: 1.45; }
       cardLeading: normalized.cardLeading || 'tight',
       data: Core.clone(normalized[engine])
     };
+    if (normalized.customPalette && typeof normalized.customPalette === 'object') {
+      boardPayload.customPalette = Core.clone(normalized.customPalette);
+    }
+    if (normalized.cornerStyle && normalized.cornerStyle !== 'balanced') {
+      boardPayload.cornerStyle = normalized.cornerStyle;
+    }
+    if (normalized.strokeScale && normalized.strokeScale !== 'normal') {
+      boardPayload.strokeScale = normalized.strokeScale;
+    }
     if (normalized.responsiveReflow === false) boardPayload.responsiveReflow = false;
     if (normalized.brief) boardPayload.brief = normalized.brief;
     if (normalized.scene && normalized.scene.enabled !== false) {
@@ -5959,6 +6346,18 @@ p { margin: 5px 0; line-height: 1.45; }
     if (typeof src.showChecks === 'boolean') board.showChecks = src.showChecks;
     if (src.cardPadding === 'balanced' || src.cardPadding === 'generous') board.cardPadding = src.cardPadding;
     if (src.cardLeading === 'tight' || src.cardLeading === 'regular') board.cardLeading = src.cardLeading;
+    if (src.customPalette && typeof src.customPalette === 'object') {
+      const sanitized = typeof Core.sanitizeCustomPalette === 'function'
+        ? Core.sanitizeCustomPalette(src.customPalette)
+        : src.customPalette;
+      if (sanitized) board.customPalette = sanitized;
+    }
+    if (src.cornerStyle === 'sharp' || src.cornerStyle === 'balanced' || src.cornerStyle === 'soft') {
+      board.cornerStyle = src.cornerStyle;
+    }
+    if (src.strokeScale === 'thin' || src.strokeScale === 'normal' || src.strokeScale === 'bold') {
+      board.strokeScale = src.strokeScale;
+    }
 
     const engineData = src.data ?? src[engine];
     if (engineData && typeof engineData === 'object' && !Array.isArray(engineData)) {
@@ -7747,13 +8146,15 @@ p { margin: 5px 0; line-height: 1.45; }
     } else {
       const reflow = resolveReflowBoard(board);
       const compact = board.scaleMode === 'compact' || reflow.active;
-      const base = Core.PALETTES[board.palette] || Core.PALETTES.cobalt;
+      const base = typeof Core.resolveBoardPalette === 'function'
+        ? Core.resolveBoardPalette(board)
+        : (Core.PALETTES[board.palette] || Core.PALETTES.cobalt);
       const pal = compact ? { ...base, border: base.muted } : base;
       record('bw-primary-paper', 'text', '주제목·배경', pal.primary, pal.paper, 4.5);
       record('bw-ink-tint', 'text', '본문·강조배경', pal.ink, pal.tint, 4.5);
       record('bw-muted-tint', 'text', '보조문구·강조배경', pal.muted, pal.tint, 3.0);
       record('bw-accent-paper', 'text', '강조색·흰배경', pal.accent, pal.paper, 3.0);
-      record('bw-border-paper', 'border', '카드 테두리·배경', pal.border, pal.paper, 3.0);
+      record('bw-border-paper', 'border', '카드 테두리·배경', pal.border, pal.paper, 2.0);
 
       // Check custom styleOverrides nodes
       const nodeOverrides = board.styleOverrides?.nodes || {};
@@ -7878,13 +8279,13 @@ p { margin: 5px 0; line-height: 1.45; }
       return k + '="' + trimNumber(val) + '"';
     });
 
-    // In hwpx-lite profile, normalize font-family to clean multi-fallback HWPX stack
+    // In hwpx-lite profile, normalize font-family to clean multi-fallback HWPX stack (preserving Paperlogy title stack)
     if (profile === 'hwpx-lite') {
-      out = out.replace(/\bfont-family="([^"]*diff\.plate Freesentation[^"]*)"/g, () => {
-        return 'font-family="' + HWPX_LITE_FONT_STACK + '"';
-      });
-      out = out.replace(/\bfont-family="([^"]*Freesentation[^"]*)"/g, () => {
-        return 'font-family="' + HWPX_LITE_FONT_STACK + '"';
+      const PAPERLOGY_LITE_STACK = "'Paperlogy', '페이퍼로지', 'Freesentation', '프리젠테이션', sans-serif";
+      out = out.replace(/\bfont-family="([^"]*)"/g, (full, val) => {
+        if (/Paperlogy|페이퍼로지/i.test(val)) return 'font-family="' + PAPERLOGY_LITE_STACK + '"';
+        if (/diff\.plate Freesentation|Freesentation/i.test(val)) return 'font-family="' + HWPX_LITE_FONT_STACK + '"';
+        return full;
       });
     }
 
@@ -7958,6 +8359,1266 @@ p { margin: 5px 0; line-height: 1.45; }
   'use strict';
   const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
 
+  const isHex = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value.trim());
+  const normalizeHex = value => isHex(value) ? value.trim().toUpperCase() : null;
+
+  const CORNER_STYLES = {
+    sharp: { id: 'sharp', label: '직각 (2px · 공공/보고서)', shortLabel: '직각 2px', radius: 2, badgeRadius: 2 },
+    balanced: { id: 'balanced', label: '기본 (8px · 균형)', shortLabel: '기본 8px', radius: 8, badgeRadius: 5 },
+    soft: { id: 'soft', label: '둥글게 (14px · 부드러움)', shortLabel: '둥글게 14px', radius: 14, badgeRadius: 8 }
+  };
+
+  const STROKE_SCALES = {
+    thin: { id: 'thin', label: '얇게 (0.85x)', shortLabel: '얇게', mult: 0.85 },
+    normal: { id: 'normal', label: '보통 (1.0x)', shortLabel: '보통', mult: 1.0 },
+    bold: { id: 'bold', label: '굵게 (1.3x)', shortLabel: '굵게', mult: 1.3 }
+  };
+
+  const PALETTE_EDIT_FIELDS = [
+    { key: 'primary', label: '주색 (primary)' },
+    { key: 'secondary', label: '보조 (secondary)' },
+    { key: 'accent', label: '강조 (accent)' },
+    { key: 'tint', label: '연한 배경 (tint)' },
+    { key: 'ink', label: '본문 글자 (ink)' },
+    { key: 'border', label: '테두리 (border)' }
+  ];
+
+  const ALLOWED_PALETTE_KEYS = [
+    'primary', 'secondary', 'accent', 'tint', 'headerTint', 'paper',
+    'ink', 'muted', 'border', 'checkBg', 'checkBorder', 'checkInk'
+  ];
+
+  function sanitizeCustomPalette(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const out = {};
+    for (const key of ALLOWED_PALETTE_KEYS) {
+      if (!Object.hasOwn(raw, key)) continue;
+      const hex = normalizeHex(raw[key]);
+      if (hex) out[key] = hex;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  function resolveBoardPalette(board) {
+    const presetKey = board && typeof board.palette === 'string' && Object.hasOwn(Core.PALETTES || {}, board.palette)
+      ? board.palette
+      : 'cobalt';
+    const base = (Core.PALETTES && Core.PALETTES[presetKey]) || {
+      primary: '#002F8D', secondary: '#2452B3', accent: '#0F766E',
+      tint: '#EDF2FC', paper: '#FFFFFF', ink: '#121C2D', muted: '#52627A', border: '#9FB5D6',
+      checkBg: '#FFF8EA', checkBorder: '#B76A25', checkInk: '#7F4412'
+    };
+    const merged = { ...base };
+    const custom = sanitizeCustomPalette(board?.customPalette);
+    if (custom) {
+      for (const [k, v] of Object.entries(custom)) {
+        merged[k] = v;
+      }
+    }
+    return merged;
+  }
+
+  function resolveBoardCornerRadius(board, requestedRadius = 8) {
+    const base = Number.isFinite(requestedRadius) ? requestedRadius : 8;
+    if (base <= 0) return 0;
+    const style = board?.cornerStyle || 'balanced';
+    if (style === 'sharp') return Math.min(base, 2);
+    if (style === 'soft') return base >= 6 ? Math.max(base, 14) : Math.max(base, 8);
+    return base;
+  }
+
+  function resolveBoardStrokeMultiplier(board) {
+    const key = board?.strokeScale || 'normal';
+    return (STROKE_SCALES[key] || STROKE_SCALES.normal).mult;
+  }
+
+  function extractMasterTokens(project, activeBoard) {
+    const b = activeBoard || project?.boards?.find(item => item.id === project?.activeBoardId) || project?.boards?.[0] || {};
+    const saved = project?.masterTokens || {};
+    const palette = Object.hasOwn(Core.PALETTES || {}, saved.palette)
+      ? saved.palette
+      : (Object.hasOwn(Core.PALETTES || {}, b.palette) ? b.palette : 'cobalt');
+    const face = Object.hasOwn(Core.FACES || {}, saved.face)
+      ? saved.face
+      : (Object.hasOwn(Core.FACES || {}, b.face) ? b.face : 'reportPair');
+    const cornerStyle = Object.hasOwn(CORNER_STYLES, saved.cornerStyle)
+      ? saved.cornerStyle
+      : (Object.hasOwn(CORNER_STYLES, b.cornerStyle) ? b.cornerStyle : 'balanced');
+    const strokeScale = Object.hasOwn(STROKE_SCALES, saved.strokeScale)
+      ? saved.strokeScale
+      : (Object.hasOwn(STROKE_SCALES, b.strokeScale) ? b.strokeScale : 'normal');
+    const mm = Number.isInteger(saved.mm) && saved.mm >= 60 && saved.mm <= 350
+      ? saved.mm
+      : (Number.isInteger(b.mm) && b.mm >= 60 && b.mm <= 350 ? b.mm : 160);
+    const dpi = [150, 300, 600].includes(saved.dpi)
+      ? saved.dpi
+      : ([150, 300, 600].includes(b.dpi) ? b.dpi : 300);
+    const svgProfile = ['used-weights', 'hwpx-lite', 'full-embed'].includes(saved.svgProfile)
+      ? saved.svgProfile
+      : 'hwpx-lite';
+    const cardPadding = saved.cardPadding === 'generous' || b.cardPadding === 'generous' ? 'generous' : 'balanced';
+    const cardLeading = saved.cardLeading === 'regular' || b.cardLeading === 'regular' ? 'regular' : 'tight';
+    const customPalette = sanitizeCustomPalette(saved.customPalette !== undefined ? saved.customPalette : b.customPalette);
+    return {
+      palette,
+      customPalette,
+      face,
+      cornerStyle,
+      strokeScale,
+      mm,
+      dpi,
+      svgProfile,
+      cardPadding,
+      cardLeading
+    };
+  }
+
+  function applyMasterTokensToProject(project, rawTokens, options = {}) {
+    if (!project || !Array.isArray(project.boards)) {
+      return { ok: false, project, updatedCount: 0, tokens: null };
+    }
+    const targetProject = options.mutate ? project : Core.clone(project);
+    const current = extractMasterTokens(targetProject);
+    const tokens = {
+      palette: Object.hasOwn(Core.PALETTES || {}, rawTokens?.palette) ? rawTokens.palette : current.palette,
+      customPalette: rawTokens && Object.hasOwn(rawTokens, 'customPalette')
+        ? sanitizeCustomPalette(rawTokens.customPalette)
+        : current.customPalette,
+      face: Object.hasOwn(Core.FACES || {}, rawTokens?.face) ? rawTokens.face : current.face,
+      cornerStyle: Object.hasOwn(CORNER_STYLES, rawTokens?.cornerStyle) ? rawTokens.cornerStyle : current.cornerStyle,
+      strokeScale: Object.hasOwn(STROKE_SCALES, rawTokens?.strokeScale) ? rawTokens.strokeScale : current.strokeScale,
+      mm: Number.isInteger(Number(rawTokens?.mm)) && Number(rawTokens.mm) >= 60 && Number(rawTokens.mm) <= 350
+        ? Number(rawTokens.mm)
+        : current.mm,
+      dpi: [150, 300, 600].includes(Number(rawTokens?.dpi)) ? Number(rawTokens.dpi) : current.dpi,
+      svgProfile: ['used-weights', 'hwpx-lite', 'full-embed'].includes(rawTokens?.svgProfile)
+        ? rawTokens.svgProfile
+        : current.svgProfile,
+      cardPadding: rawTokens?.cardPadding === 'generous' ? 'generous' : (rawTokens?.cardPadding === 'balanced' ? 'balanced' : current.cardPadding),
+      cardLeading: rawTokens?.cardLeading === 'regular' ? 'regular' : (rawTokens?.cardLeading === 'tight' ? 'tight' : current.cardLeading)
+    };
+
+    targetProject.masterTokens = Core.clone(tokens);
+    targetProject.printStyle = {
+      palette: tokens.palette,
+      face: tokens.face,
+      mm: tokens.mm,
+      dpi: tokens.dpi,
+      maxHeightMm: targetProject.printStyle?.maxHeightMm || 250,
+      cardPadding: tokens.cardPadding,
+      cardLeading: tokens.cardLeading
+    };
+
+    let updatedCount = 0;
+    for (const item of targetProject.boards) {
+      item.palette = tokens.palette;
+      if (tokens.customPalette) item.customPalette = Core.clone(tokens.customPalette);
+      else delete item.customPalette;
+      item.face = tokens.face;
+      item.cornerStyle = tokens.cornerStyle;
+      item.strokeScale = tokens.strokeScale;
+      item.mm = tokens.mm;
+      item.dpi = tokens.dpi;
+      item.cardPadding = tokens.cardPadding;
+      item.cardLeading = tokens.cardLeading;
+      if (item.scene && item.scene.enabled !== false && typeof Core.measureSceneLayout === 'function') {
+        for (let pass = 0; pass < 2; pass++) {
+          const measured = Core.measureSceneLayout(item);
+          if (!measured?.overflow?.length) break;
+          for (const ov of measured.overflow) {
+            const node = item.scene.nodes.find(n => n.id === ov.id);
+            if (!node) continue;
+            if (ov.widthOverflow && ov.requiredWidth > node.w) {
+              const needW = Math.ceil(ov.requiredWidth + 6);
+              if (node.x + needW > 600) {
+                node.x = Math.max(0, 600 - needW);
+              }
+              node.w = Math.min(600 - node.x, needW);
+            }
+            if (node.graphic?.kind === 'text' && Number.isFinite(ov.textTop) && ov.textTop < 0) {
+              const shift = Math.ceil(-ov.textTop + 1);
+              node.graphic.baseline = Math.min(120, Math.round((node.graphic.baseline + shift) * 100) / 100);
+              node.h = Math.min(item.scene.height - node.y, Math.ceil(Math.max(node.h, ov.requiredHeight + shift) + 2));
+            } else if (ov.heightOverflow && ov.requiredHeight > node.h) {
+              const needH = Math.ceil(ov.requiredHeight + 4);
+              if (node.y + needH > item.scene.height) {
+                item.scene.height = Math.min(2400, Math.ceil(node.y + needH + 12));
+              }
+              node.h = Math.min(item.scene.height - node.y, needH);
+            }
+          }
+        }
+      }
+      updatedCount++;
+    }
+
+    return { ok: true, project: targetProject, updatedCount, tokens };
+  }
+
+  function evaluateWorkspacePreflight(project, options = {}) {
+    const boards = Array.isArray(project?.boards) ? project.boards : [];
+    const screeningMode = options.screeningMode === 'working' ? 'working' : 'strict';
+    const svgProfile = ['used-weights', 'hwpx-lite', 'full-embed'].includes(options.svgProfile)
+      ? options.svgProfile
+      : (project?.masterTokens?.svgProfile || 'used-weights');
+    const embedIR = options.embedIR !== false;
+    const maxHeightMm = project?.printStyle?.maxHeightMm || 250;
+
+    const rows = [];
+    let green = 0;
+    let amber = 0;
+    let red = 0;
+
+    boards.forEach((b, index) => {
+      const pii = typeof Core.screenPII === 'function'
+        ? Core.screenPII(b, { mode: screeningMode })
+        : Core.screenProject({ boards: [b] }, { mode: screeningMode });
+      const metrics = typeof Core.analyzePrintMetrics === 'function'
+        ? Core.analyzePrintMetrics(b)
+        : { widthMm: b.mm || 160, heightMm: 100, minFontPt: 10, minStrokePt: 0.6, warnings: [], textBalance: { issueCount: 0, issues: [] } };
+      const layoutIssues = (b.scene && b.scene.enabled !== false && typeof Core.auditSceneLayout === 'function')
+        ? Core.auditSceneLayout(b)
+        : [];
+      const balanceCount = metrics.textBalance?.issueCount || 0;
+      const bwIssueCount = metrics.bwContrast?.issueCount || 0;
+
+      let svgBytes = 0;
+      let exportError = '';
+      if (pii.errors.length === 0 && typeof Core.serializeSVGForExport === 'function') {
+        try {
+          const svg = Core.serializeSVGForExport(b, null, { svgProfile, embedIR, screeningMode });
+          svgBytes = typeof Core.measureUtf8Bytes === 'function' ? Core.measureUtf8Bytes(svg) : svg.length;
+        } catch (err) {
+          exportError = err?.message || '출력 오류';
+        }
+      }
+
+      const reasons = [];
+      if (pii.errors.length > 0) reasons.push('개인정보·차단 ' + pii.errors.length + '건');
+      if (exportError) reasons.push(exportError);
+      if (metrics.warnings.length > 0) reasons.push(...metrics.warnings);
+      if (metrics.heightMm > maxHeightMm + 0.05) reasons.push('높이 초과(' + metrics.heightMm.toFixed(0) + 'mm)');
+      if (balanceCount > 0) reasons.push('글자 균형·여백 주의 ' + balanceCount + '건');
+      if (bwIssueCount > 0) reasons.push('흑백 명도차 ' + bwIssueCount + '건');
+      if (layoutIssues.length > 0) reasons.push('레이아웃 검수 ' + layoutIssues.length + '건');
+
+      let status = 'green';
+      let statusLabel = '인쇄 적합';
+      if (pii.errors.length > 0 || exportError) {
+        status = 'red';
+        statusLabel = pii.errors.length > 0 ? '차단·PII' : '차단·오류';
+        red++;
+      } else if (reasons.length > 0 || pii.warnings.length > 0) {
+        status = 'amber';
+        statusLabel = balanceCount > 0 && metrics.warnings.length === 0 ? '균형 주의' : '주의';
+        amber++;
+      } else {
+        green++;
+      }
+
+      const kb = svgBytes / 1024;
+      const svgKbLabel = svgBytes > 0 ? (kb >= 100 ? Math.round(kb) + ' KB' : kb.toFixed(1) + ' KB') : '-';
+
+      rows.push({
+        boardId: b.id,
+        index,
+        seq: String(index + 1).padStart(2, '0'),
+        title: b.title || ('보드 ' + (index + 1)),
+        kind: b.kind,
+        kindLabel: Core.BOARD_KINDS?.[b.kind] || b.kind,
+        widthMm: metrics.widthMm,
+        heightMm: Math.round(metrics.heightMm * 10) / 10,
+        minFontPt: Math.round(metrics.minFontPt * 10) / 10,
+        svgBytes,
+        svgKbLabel,
+        piiErrors: pii.errors.length,
+        piiWarnings: pii.warnings.length,
+        balanceIssueCount: balanceCount,
+        warningCount: reasons.length,
+        status,
+        statusLabel,
+        reasons
+      });
+    });
+
+    return {
+      total: boards.length,
+      green,
+      amber,
+      red,
+      svgProfile,
+      rows
+    };
+  }
+
+  Object.assign(Core, {
+    CORNER_STYLES,
+    STROKE_SCALES,
+    PALETTE_EDIT_FIELDS,
+    sanitizeCustomPalette,
+    resolveBoardPalette,
+    resolveBoardCornerRadius,
+    resolveBoardStrokeMultiplier,
+    extractMasterTokens,
+    applyMasterTokensToProject,
+    evaluateWorkspacePreflight
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script><script>(function (root) {
+  'use strict';
+  const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
+
+  const CRC_TABLE = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) {
+      c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    }
+    CRC_TABLE[n] = c >>> 0;
+  }
+
+  function zipCrc32(bytes) {
+    if (typeof Core.crc32 === 'function') return Core.crc32(bytes);
+    let crc = 0xffffffff;
+    for (let i = 0; i < bytes.length; i++) {
+      crc = CRC_TABLE[(crc ^ bytes[i]) & 0xff] ^ (crc >>> 8);
+    }
+    return (crc ^ 0xffffffff) >>> 0;
+  }
+
+  function encodeUtf8(str) {
+    const text = String(str ?? '');
+    if (typeof TextEncoder === 'function') return new TextEncoder().encode(text);
+    const out = [];
+    for (let i = 0; i < text.length; i++) {
+      let cp = text.charCodeAt(i);
+      if (cp < 0x80) out.push(cp);
+      else if (cp < 0x800) out.push(0xc0 | (cp >> 6), 0x80 | (cp & 0x3f));
+      else if (cp >= 0xd800 && cp <= 0xdbff && i + 1 < text.length) {
+        const low = text.charCodeAt(++i);
+        cp = 0x10000 + (((cp & 0x3ff) << 10) | (low & 0x3ff));
+        out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+      } else {
+        out.push(0xe0 | (cp >> 12), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
+      }
+    }
+    return new Uint8Array(out);
+  }
+
+  function decodeUtf8(bytes) {
+    if (typeof TextDecoder === 'function') return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+    let out = '';
+    for (let i = 0; i < bytes.length; i++) out += String.fromCharCode(bytes[i]);
+    return out;
+  }
+
+  function toUint8Array(data) {
+    if (data instanceof Uint8Array) return data;
+    if (data instanceof ArrayBuffer) return new Uint8Array(data);
+    if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    return encodeUtf8(data);
+  }
+
+  function dosDateTime(dateInput) {
+    const d = dateInput instanceof Date && !Number.isNaN(dateInput.getTime()) ? dateInput : new Date();
+    const year = Math.max(1980, Math.min(2107, d.getFullYear()));
+    const dosTime = ((d.getHours() & 0x1f) << 11) | ((d.getMinutes() & 0x3f) << 5) | ((d.getSeconds() >> 1) & 0x1f);
+    const dosDate = (((year - 1980) & 0x7f) << 9) | (((d.getMonth() + 1) & 0x0f) << 5) | (d.getDate() & 0x1f);
+    return { dosTime, dosDate };
+  }
+
+  function buildZipBytes(entries) {
+    if (!Array.isArray(entries)) throw new Error('ZIP 엔트리 배열이 필요합니다.');
+    const localParts = [];
+    const centralParts = [];
+    const summary = [];
+    let offset = 0;
+
+    for (const raw of entries) {
+      const name = String(raw?.name || 'file.bin').replace(/^\/+/, '');
+      const nameBytes = encodeUtf8(name);
+      const dataBytes = toUint8Array(raw?.data ?? '');
+      const crc = zipCrc32(dataBytes);
+      const size = dataBytes.length;
+      const { dosTime, dosDate } = dosDateTime(raw?.date);
+      const utf8Flag = 0x0800; // General purpose bit 11: UTF-8 filename
+
+      // Local File Header (30 bytes + filename)
+      const localHeader = new Uint8Array(30 + nameBytes.length);
+      const lv = new DataView(localHeader.buffer);
+      lv.setUint32(0, 0x04034b50, true); // Local header signature
+      lv.setUint16(4, 20, true); // Version needed (2.0)
+      lv.setUint16(6, utf8Flag, true); // Flags (UTF-8)
+      lv.setUint16(8, 0, true); // Compression method: STORE (0)
+      lv.setUint16(10, dosTime, true);
+      lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, crc, true);
+      lv.setUint32(18, size, true); // Compressed size
+      lv.setUint32(22, size, true); // Uncompressed size
+      lv.setUint16(26, nameBytes.length, true);
+      lv.setUint16(28, 0, true); // Extra field length
+      localHeader.set(nameBytes, 30);
+
+      localParts.push(localHeader, dataBytes);
+
+      // Central Directory Header (46 bytes + filename)
+      const centralHeader = new Uint8Array(46 + nameBytes.length);
+      const cv = new DataView(centralHeader.buffer);
+      cv.setUint32(0, 0x02014b50, true); // Central directory signature
+      cv.setUint16(4, 20, true); // Version made by
+      cv.setUint16(6, 20, true); // Version needed
+      cv.setUint16(8, utf8Flag, true); // Flags (UTF-8)
+      cv.setUint16(10, 0, true); // Compression method: STORE (0)
+      cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true);
+      cv.setUint32(16, crc, true);
+      cv.setUint32(20, size, true);
+      cv.setUint32(24, size, true);
+      cv.setUint16(28, nameBytes.length, true);
+      cv.setUint16(30, 0, true); // Extra len
+      cv.setUint16(32, 0, true); // Comment len
+      cv.setUint16(34, 0, true); // Disk number
+      cv.setUint16(36, 0, true); // Internal attrs
+      cv.setUint32(38, 0, true); // External attrs
+      cv.setUint32(42, offset, true); // Local header offset
+      centralHeader.set(nameBytes, 46);
+
+      centralParts.push(centralHeader);
+      summary.push({ name, size, crc32: crc });
+      offset += localHeader.length + dataBytes.length;
+    }
+
+    const centralOffset = offset;
+    let centralSize = 0;
+    for (const c of centralParts) centralSize += c.length;
+
+    // End of Central Directory Record (22 bytes)
+    const eocd = new Uint8Array(22);
+    const ev = new DataView(eocd.buffer);
+    ev.setUint32(0, 0x06054b50, true); // EOCD signature
+    ev.setUint16(4, 0, true);                   // Disk number
+    ev.setUint16(6, 0, true);                   // CD start disk
+    ev.setUint16(8, entries.length, true);      // Entries on this disk
+    ev.setUint16(10, entries.length, true);     // Total entries
+    ev.setUint32(12, centralSize, true);        // Size of central directory
+    ev.setUint32(16, centralOffset, true);      // Offset of central directory
+    ev.setUint16(20, 0, true);                  // Comment length
+
+    const totalBytes = centralOffset + centralSize + eocd.length;
+    const out = new Uint8Array(totalBytes);
+    let pos = 0;
+    for (const part of localParts) { out.set(part, pos); pos += part.length; }
+    for (const part of centralParts) { out.set(part, pos); pos += part.length; }
+    out.set(eocd, pos);
+
+    return {
+      bytes: out,
+      fileCount: entries.length,
+      totalBytes,
+      entries: summary
+    };
+  }
+
+  function parseZipEntries(input) {
+    const bytes = toUint8Array(input);
+    if (!bytes || bytes.length < 22) {
+      return { ok: false, error: 'ZIP 파일 크기가 너무 작습니다.', entries: [] };
+    }
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+
+    // Find EOCD signature from end
+    let eocdOffset = -1;
+    const minSearch = Math.max(0, bytes.length - 65557);
+    for (let i = bytes.length - 22; i >= minSearch; i--) {
+      if (view.getUint32(i, true) === 0x06054b50) {
+        eocdOffset = i;
+        break;
+      }
+    }
+    if (eocdOffset < 0) {
+      return { ok: false, error: 'ZIP EOCD 시그니처를 찾지 못했습니다.', entries: [] };
+    }
+
+    const totalEntries = view.getUint16(eocdOffset + 10, true);
+    const cdSize = view.getUint32(eocdOffset + 12, true);
+    const cdOffset = view.getUint32(eocdOffset + 16, true);
+    if (cdOffset + cdSize > bytes.length) {
+      return { ok: false, error: 'ZIP 중앙 디렉터리 범위가 손상되었습니다.', entries: [] };
+    }
+
+    const entries = [];
+    let cursor = cdOffset;
+    for (let i = 0; i < totalEntries; i++) {
+      if (cursor + 46 > bytes.length || view.getUint32(cursor, true) !== 0x02014b50) {
+        return { ok: false, error: 'ZIP 중앙 디렉터리 헤더가 손상되었습니다.', entries: [] };
+      }
+      const method = view.getUint16(cursor + 10, true);
+      const expectedCrc = view.getUint32(cursor + 16, true);
+      const compSize = view.getUint32(cursor + 20, true);
+      const uncompSize = view.getUint32(cursor + 24, true);
+      const nameLen = view.getUint16(cursor + 28, true);
+      const extraLen = view.getUint16(cursor + 30, true);
+      const commentLen = view.getUint16(cursor + 32, true);
+      const localOffset = view.getUint32(cursor + 42, true);
+      const name = decodeUtf8(bytes.subarray(cursor + 46, cursor + 46 + nameLen));
+      cursor += 46 + nameLen + extraLen + commentLen;
+
+      if (localOffset + 30 > bytes.length || view.getUint32(localOffset, true) !== 0x04034b50) {
+        return { ok: false, error: 'ZIP 로컬 헤더 시그니처 검증 실패: ' + name, entries: [] };
+      }
+      const lNameLen = view.getUint16(localOffset + 26, true);
+      const lExtraLen = view.getUint16(localOffset + 28, true);
+      const dataStart = localOffset + 30 + lNameLen + lExtraLen;
+      const dataEnd = dataStart + compSize;
+      if (dataEnd > bytes.length) {
+        return { ok: false, error: 'ZIP 엔트리 데이터 범위 오류: ' + name, entries: [] };
+      }
+      const data = bytes.subarray(dataStart, dataEnd);
+      const actualCrc = zipCrc32(data);
+      if (method === 0 && actualCrc !== expectedCrc) {
+        return { ok: false, error: 'ZIP CRC32 무결성 오류: ' + name, entries: [] };
+      }
+      entries.push({
+        name,
+        method,
+        size: uncompSize,
+        crc32: expectedCrc,
+        data,
+        text: () => decodeUtf8(data)
+      });
+    }
+
+    return { ok: true, entryCount: entries.length, entries };
+  }
+
+  function sanitizeBundleSlug(rawTitle, fallback = '도식') {
+    const stripped = String(rawTitle || '').replaceAll('[확인필요]', '');
+    const cleaned = stripped
+      .replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ')
+      .replace(/\s+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 42) || fallback;
+    if (typeof Core.hasPrivate === 'function' && Core.hasPrivate(cleaned)) return fallback;
+    return cleaned;
+  }
+
+  function buildWorkspaceDeliveryZip(project, options = {}) {
+    if (!project || !Array.isArray(project.boards) || !project.boards.length) {
+      return { ok: false, blocked: false, reason: '내보낼 보드가 없습니다.', bytes: null, files: [] };
+    }
+    const screeningMode = options.screeningMode === 'working' ? 'working' : 'strict';
+    const svgProfile = ['used-weights', 'hwpx-lite', 'full-embed'].includes(options.svgProfile)
+      ? options.svgProfile
+      : (project.masterTokens?.svgProfile || 'hwpx-lite');
+    const embedIR = options.embedIR !== false;
+    const grayscale = Boolean(options.grayscale);
+    const includeManifest = options.includeManifest !== false;
+    const pngMap = options.pngMap instanceof Map ? options.pngMap : null;
+
+    const scr = Core.screenProject(project, { mode: screeningMode });
+    if (!scr.ok) {
+      return {
+        ok: false,
+        blocked: true,
+        reason: '개인정보 형식 후보(' + scr.errors.length + '건)가 검출되어 일괄 납품 ZIP 생성을 차단했습니다.',
+        bytes: null,
+        files: [],
+        findings: scr.errors
+      };
+    }
+
+    const zipEntries = [];
+    const manifestBoards = [];
+    const usedNames = new Set();
+    const uniqueName = name => {
+      if (!usedNames.has(name)) { usedNames.add(name); return name; }
+      const dot = name.lastIndexOf('.');
+      const stem = dot > 0 ? name.slice(0, dot) : name;
+      const ext = dot > 0 ? name.slice(dot) : '';
+      let n = 2;
+      while (usedNames.has(stem + '_' + n + ext)) n++;
+      const out = stem + '_' + n + ext;
+      usedNames.add(out);
+      return out;
+    };
+
+    const now = options.date instanceof Date ? options.date : new Date();
+    for (let i = 0; i < project.boards.length; i++) {
+      const b = project.boards[i];
+      const seq = String(i + 1).padStart(2, '0');
+      const slug = sanitizeBundleSlug(b.title, '도식_' + seq);
+      const base = '그림' + seq + '_' + slug;
+      let svgText;
+      try {
+        svgText = Core.serializeSVGForExport(b, null, { svgProfile, embedIR, grayscale, screeningMode });
+      } catch (err) {
+        return {
+          ok: false,
+          blocked: false,
+          reason: '그림' + seq + ' (' + (b.title || b.id) + ') 출력 실패: ' + (err?.message || '오류'),
+          bytes: null,
+          files: []
+        };
+      }
+      const svgName = uniqueName(base + '.svg');
+      zipEntries.push({ name: svgName, data: svgText, date: now });
+
+      let pngName = null;
+      if (pngMap && pngMap.has(b.id)) {
+        const pngBytes = toUint8Array(pngMap.get(b.id));
+        if (pngBytes.length > 0) {
+          pngName = uniqueName(base + '.png');
+          zipEntries.push({ name: pngName, data: pngBytes, date: now });
+        }
+      }
+
+      const metrics = typeof Core.analyzePrintMetrics === 'function' ? Core.analyzePrintMetrics(b) : null;
+      manifestBoards.push({
+        seq,
+        id: b.id,
+        title: b.title,
+        kind: b.kind,
+        widthMm: b.mm,
+        heightMm: metrics ? Math.round(metrics.heightMm * 10) / 10 : null,
+        palette: b.palette,
+        face: b.face,
+        cornerStyle: b.cornerStyle || 'balanced',
+        svgFile: svgName,
+        pngFile: pngName,
+        irEmbedded: svgText.includes('data-diff-plate-ir="v1"')
+      });
+    }
+
+    if (includeManifest) {
+      const manifest = {
+        format: 'diff-plate-delivery-bundle',
+        version: 1,
+        projectName: sanitizeBundleSlug(project.name, 'diff-plate'),
+        boardCount: manifestBoards.length,
+        svgProfile,
+        embedIR,
+        grayscale,
+        masterTokens: project.masterTokens || null,
+        boards: manifestBoards
+      };
+      zipEntries.push({
+        name: 'manifest.json',
+        data: JSON.stringify(manifest, null, 2),
+        date: now
+      });
+    }
+
+    const built = buildZipBytes(zipEntries);
+    const projSlug = sanitizeBundleSlug(project.name, 'diff-plate');
+    const filename = projSlug + '_납품번들_' + project.boards.length + '종.zip';
+    return {
+      ok: true,
+      blocked: false,
+      reason: '',
+      bytes: built.bytes,
+      totalBytes: built.totalBytes,
+      fileCount: built.fileCount,
+      filename,
+      files: built.entries
+    };
+  }
+
+  Object.assign(Core, {
+    buildZipBytes,
+    parseZipEntries,
+    sanitizeBundleSlug,
+    buildWorkspaceDeliveryZip
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script><script>(function (root) {
+  'use strict';
+  const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
+
+  function countChars(value) {
+    const raw = Array.isArray(value) ? value.join(' ') : String(value ?? '');
+    return raw.replace(/\[확인필요\]/g, '').replace(/\s+/g, ' ').trim().length;
+  }
+
+  function widthFactor(mm) {
+    const w = Number(mm) || 160;
+    if (w <= 80) return 0.72;
+    if (w <= 105) return 0.82;
+    if (w <= 135) return 0.90;
+    return 1.0;
+  }
+
+  function medianOf(nums) {
+    if (!nums.length) return 0;
+    const sorted = nums.slice().sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  }
+
+  function buildSlotGroups(board) {
+    const groups = [];
+    const wf = widthFactor(board.mm);
+    const scale = n => Math.max(8, Math.round(n * wf));
+    const kind = board.kind;
+
+    const addGroup = (groupKey, items, baseRecommended, options = {}) => {
+      if (!Array.isArray(items) || !items.length) return;
+      groups.push({
+        groupKey,
+        recommended: scale(baseRecommended),
+        allowImbalance: options.allowImbalance !== false,
+        items: items.map(it => ({
+          path: it.path,
+          chars: countChars(it.value),
+          raw: it.value
+        }))
+      });
+    };
+
+    if (kind === 'process' && board.process) {
+      const cols = board.process.cols || 3;
+      const colFactor = cols >= 6 ? 0.65 : cols === 4 ? 0.85 : 1.0;
+      const steps = board.process.steps || [];
+      addGroup('process.steps.title', steps.map((s, i) => ({ path: 'process.steps.' + i + '.title', value: s.title })), Math.round(18 * colFactor));
+      addGroup('process.steps.items', steps.map((s, i) => ({ path: 'process.steps.' + i + '.items', value: s.items })), Math.round(34 * colFactor));
+      const pillars = board.process.pillars || [];
+      addGroup('process.pillars.title', pillars.map((p, i) => ({ path: 'process.pillars.' + i + '.title', value: p.title })), 18);
+      addGroup('process.pillars.desc', pillars.map((p, i) => ({ path: 'process.pillars.' + i + '.desc', value: p.desc })), 34);
+    } else if (kind === 'matrix' && board.matrix) {
+      const qs = board.matrix.quadrants || [];
+      const colFactor = (board.matrix.gridCols || 2) >= 3 ? 0.8 : 1.0;
+      addGroup('matrix.quadrants.title', qs.map((q, i) => ({ path: 'matrix.quadrants.' + i + '.title', value: q.title })), Math.round(20 * colFactor));
+      addGroup('matrix.quadrants.items', qs.map((q, i) => ({ path: 'matrix.quadrants.' + i + '.items', value: q.items })), Math.round(48 * colFactor));
+    } else if (kind === 'compare' && board.compare) {
+      const pairs = board.compare.pairs || [];
+      addGroup('compare.pairs.leftTitle', pairs.map((p, i) => ({ path: 'compare.pairs.' + i + '.leftTitle', value: p.leftTitle })), 20);
+      addGroup('compare.pairs.rightTitle', pairs.map((p, i) => ({ path: 'compare.pairs.' + i + '.rightTitle', value: p.rightTitle })), 20);
+      addGroup('compare.pairs.leftDesc', pairs.map((p, i) => ({ path: 'compare.pairs.' + i + '.leftDesc', value: p.leftDesc })), 38);
+      addGroup('compare.pairs.rightDesc', pairs.map((p, i) => ({ path: 'compare.pairs.' + i + '.rightDesc', value: p.rightDesc })), 38);
+    } else if (kind === 'cycle' && board.cycle) {
+      const nodes = board.cycle.nodes || [];
+      addGroup('cycle.nodes.title', nodes.map((n, i) => ({ path: 'cycle.nodes.' + i + '.title', value: n.title })), 16);
+      addGroup('cycle.nodes.desc', nodes.map((n, i) => ({ path: 'cycle.nodes.' + i + '.desc', value: n.desc })), 32);
+    } else if (kind === 'bento' && board.bento) {
+      const colFactor = (board.bento.cols || 2) >= 3 ? 0.8 : 1.0;
+      const grps = board.bento.groups || [];
+      addGroup('bento.groups.title', grps.map((g, i) => ({ path: 'bento.groups.' + i + '.title', value: g.title })), Math.round(22 * colFactor));
+      grps.forEach((g, gi) => {
+        const its = g.items || [];
+        addGroup('bento.groups.' + gi + '.items.text', its.map((it, ii) => ({ path: 'bento.groups.' + gi + '.items.' + ii + '.text', value: it.text })), Math.round(30 * colFactor));
+        addGroup('bento.groups.' + gi + '.items.sub', its.map((it, ii) => ({ path: 'bento.groups.' + gi + '.items.' + ii + '.sub', value: it.sub })), Math.round(42 * colFactor));
+      });
+    } else if (kind === 'hybrid' && board.hybrid) {
+      const dn = board.hybrid.diagramNodes || [];
+      addGroup('hybrid.diagramNodes.title', dn.map((d, i) => ({ path: 'hybrid.diagramNodes.' + i + '.title', value: d.title })), 18);
+      addGroup('hybrid.diagramNodes.sub', dn.map((d, i) => ({ path: 'hybrid.diagramNodes.' + i + '.sub', value: d.sub })), 30);
+      const rows = board.hybrid.rows || [];
+      const colCount = Math.max(1, (board.hybrid.columns || []).length);
+      const cellMax = Math.max(16, Math.round(90 / colCount));
+      for (let c = 0; c < colCount; c++) {
+        addGroup('hybrid.rows.col.' + c, rows.map((r, ri) => ({ path: 'hybrid.rows.' + ri + '.cells.' + c, value: r.cells?.[c] || '' })), cellMax);
+      }
+    } else if (kind === 'hierarchy' && board.hierarchy) {
+      const nodes = board.hierarchy.nodes || [];
+      addGroup('hierarchy.nodes.label', nodes.map((n, i) => ({ path: 'hierarchy.nodes.' + i + '.label', value: n.label })), 20);
+      addGroup('hierarchy.nodes.desc', nodes.map((n, i) => ({ path: 'hierarchy.nodes.' + i + '.desc', value: n.desc })), 34);
+    } else if (kind === 'kpi' && board.kpi) {
+      const kpi = board.kpi;
+      addGroup('kpi.pillars.title', (kpi.pillars || []).map((p, i) => ({ path: 'kpi.pillars.' + i + '.title', value: p.title })), 18);
+      addGroup('kpi.pillars.sub', (kpi.pillars || []).map((p, i) => ({ path: 'kpi.pillars.' + i + '.sub', value: p.sub })), 34);
+      addGroup('kpi.leftSteps.title', (kpi.leftSteps || []).map((s, i) => ({ path: 'kpi.leftSteps.' + i + '.title', value: s.title })), 18);
+      addGroup('kpi.leftSteps.sub', (kpi.leftSteps || []).map((s, i) => ({ path: 'kpi.leftSteps.' + i + '.sub', value: s.sub })), 34);
+      addGroup('kpi.kpis.label', (kpi.kpis || []).map((k, i) => ({ path: 'kpi.kpis.' + i + '.label', value: k.label })), 18);
+    } else if (kind === 'timeline' && board.timeline) {
+      const evs = board.timeline.events || [];
+      addGroup('timeline.events.title', evs.map((e, i) => ({ path: 'timeline.events.' + i + '.title', value: e.title })), 18);
+      addGroup('timeline.events.desc', evs.map((e, i) => ({ path: 'timeline.events.' + i + '.desc', value: e.desc })), 36);
+    } else if (kind === 'swimlane' && board.swimlane) {
+      const steps = board.swimlane.steps || [];
+      addGroup('swimlane.steps.title', steps.map((s, i) => ({ path: 'swimlane.steps.' + i + '.title', value: s.title })), 18);
+      addGroup('swimlane.steps.desc', steps.map((s, i) => ({ path: 'swimlane.steps.' + i + '.desc', value: s.desc })), 32);
+    } else if (kind === 'layers' && board.layers) {
+      const pillars = board.layers.pillars || [];
+      const tiers = board.layers.tiers || [];
+      addGroup('layers.pillars.title', pillars.map((p, i) => ({ path: 'layers.pillars.' + i + '.title', value: p.title })), 18);
+      addGroup('layers.pillars.items', pillars.map((p, i) => ({ path: 'layers.pillars.' + i + '.items', value: p.items })), 36);
+      addGroup('layers.tiers.title', tiers.map((t, i) => ({ path: 'layers.tiers.' + i + '.title', value: t.title })), 22);
+      addGroup('layers.tiers.items', tiers.map((t, i) => ({ path: 'layers.tiers.' + i + '.items', value: t.items })), 52);
+    }
+    return groups;
+  }
+
+  function auditTextBalance(board) {
+    if (!board || typeof board !== 'object') {
+      return { ok: true, issueCount: 0, imbalanceCount: 0, safeMarginCount: 0, statusLabel: '균형 양호', issues: [] };
+    }
+    const issues = [];
+    const seenPaths = new Set();
+    const labelOf = path => typeof Core.formatFieldPathKorean === 'function'
+      ? Core.formatFieldPathKorean(path, board)
+      : path;
+
+    const hasScene = Boolean(board.scene && board.scene.enabled !== false);
+    if (hasScene) {
+      const measured = typeof Core.measureSceneLayout === 'function' ? Core.measureSceneLayout(board) : null;
+      const overflowList = measured?.overflow || [];
+      for (const item of overflowList) {
+        const idx = board.scene.nodes.findIndex(n => n.id === item.id);
+        if (idx < 0) continue;
+        const node = board.scene.nodes[idx];
+        const useBody = !node.graphic && (node.body || '').trim().length > (node.title || '').trim().length;
+        const path = 'scene.nodes.' + idx + (useBody ? '.body' : '.title');
+        const currentChars = countChars(useBody ? node.body : node.title);
+        const fontSize = Math.max(10, useBody ? (node.bodySize || 16) : (node.titleSize || 18));
+        const charsPerLine = Math.max(6, Math.floor((item.availableWidth || node.w) / (fontSize * 0.92)));
+        const maxLines = Math.max(1, Math.floor((item.availableHeight || node.h) / (fontSize * 1.25)));
+        const recommendedChars = Math.max(6, Math.min(Math.max(6, currentChars - 4), charsPerLine * maxLines));
+        seenPaths.add(path);
+        issues.push({
+          id: 'margin-' + path,
+          kind: 'safe-margin',
+          path,
+          nodeId: node.id,
+          locationLabel: labelOf(path),
+          currentChars,
+          recommendedChars,
+          peerAvgChars: 0,
+          ratio: recommendedChars > 0 ? Math.round((currentChars / recommendedChars) * 10) / 10 : 1,
+          severity: 'warning',
+          tip: '안전여백을 넘지 않도록 문구를 약 ' + recommendedChars + '자 이내로 줄이거나 카드 높이를 넓혀 주세요.'
+        });
+      }
+    } else {
+      const groups = buildSlotGroups(board);
+      for (const group of groups) {
+        const nonEmpty = group.items.filter(it => it.chars > 0);
+        if (!nonEmpty.length) continue;
+        const rec = group.recommended;
+
+        for (const item of nonEmpty) {
+          const peers = nonEmpty.filter(other => other.path !== item.path).map(other => other.chars);
+          const peerBase = peers.length ? medianOf(peers) : 0;
+          const isOverBudget = item.chars > Math.round(rec * 1.25);
+          const ratio = peerBase > 0 ? item.chars / peerBase : 1;
+          const isImbalanced = group.allowImbalance && peers.length >= 1 &&
+            ratio >= 2.2 && (item.chars - peerBase) >= 14 && item.chars >= Math.max(20, Math.round(rec * 0.85));
+
+          if (!isOverBudget && !isImbalanced) continue;
+          if (seenPaths.has(item.path)) continue;
+          seenPaths.add(item.path);
+
+          const kind = isOverBudget ? 'safe-margin' : 'imbalance';
+          const targetChars = isImbalanced && peerBase > 0
+            ? Math.min(rec, Math.max(10, Math.round(peerBase * 1.5)))
+            : rec;
+          const tip = isOverBudget && isImbalanced
+            ? '형제 칸 평균(' + Math.round(peerBase) + '자) 대비 ' + ratio.toFixed(1) + '배 길고 권장 범위(' + rec + '자)를 넘었습니다. 문구를 약 ' + targetChars + '자 이내로 줄이거나 2줄로 나눠 균형을 맞추세요.'
+            : isOverBudget
+              ? '현재 ' + item.chars + '자로 권장 안전여백(' + rec + '자)을 초과했습니다. 문구를 약 ' + rec + '자 이내로 축약하거나 핵심 키워드 위주로 정리하세요.'
+              : '형제 칸 평균(' + Math.round(peerBase) + '자) 대비 ' + ratio.toFixed(1) + '배 깁니다. 문구를 약 ' + targetChars + '자 이내로 줄이거나 2줄로 나눠 균형을 맞추세요.';
+
+          issues.push({
+            id: kind + '-' + item.path,
+            kind,
+            path: item.path,
+            locationLabel: labelOf(item.path),
+            currentChars: item.chars,
+            recommendedChars: targetChars,
+            peerAvgChars: Math.round(peerBase),
+            ratio: Math.round(ratio * 10) / 10,
+            severity: 'warning',
+            tip
+          });
+        }
+      }
+    }
+
+    const safeMarginCount = issues.filter(it => it.kind === 'safe-margin').length;
+    const imbalanceCount = issues.filter(it => it.kind === 'imbalance').length;
+    let statusLabel = '균형 양호';
+    if (safeMarginCount > 0 && imbalanceCount === 0) statusLabel = '안전여백 주의 (' + safeMarginCount + '건)';
+    else if (issues.length > 0) statusLabel = '균형 주의 (' + issues.length + '건)';
+
+    return {
+      ok: issues.length === 0,
+      issueCount: issues.length,
+      imbalanceCount,
+      safeMarginCount,
+      statusLabel,
+      issues
+    };
+  }
+
+  Object.assign(Core, {
+    auditTextBalance
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script><script>(function (root) {
+  'use strict';
+  const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
+
+  const ENGINE_KEYS = [
+    'process', 'matrix', 'compare', 'cycle', 'hierarchy',
+    'hybrid', 'kpi', 'bento', 'timeline', 'swimlane', 'layers'
+  ];
+
+  const TOP_PATCH_KEYS = [
+    'title', 'kicker', 'kind', 'mm', 'dpi', 'face', 'palette', 'customPalette',
+    'cornerStyle', 'strokeScale', 'scaleMode', 'ragMode', 'responsiveReflow',
+    'cardPadding', 'cardLeading', 'showChecks'
+  ];
+
+  function maskBoardForBrief(board) {
+    const clean = Core.clone(board);
+    if (typeof Core.maskProjectFindings === 'function') {
+      const masked = Core.maskProjectFindings({ version: 5, name: 'brief', activeBoardId: clean.id, boards: [clean] }, {
+        mode: 'strict',
+        includeWarnings: true,
+        maskText: '[비공개]'
+      });
+      return { board: masked.project.boards[0], maskedCount: masked.maskedCount };
+    }
+    return { board: clean, maskedCount: 0 };
+  }
+
+  function compactSemanticIR(board) {
+    const pal = typeof Core.resolveBoardPalette === 'function'
+      ? Core.resolveBoardPalette(board)
+      : (Core.PALETTES?.[board.palette] || Core.PALETTES?.cobalt || {});
+    const isScene = Boolean(board.scene && board.scene.enabled !== false);
+    const ir = {
+      kind: board.kind,
+      title: board.title,
+      kicker: board.kicker,
+      widthMm: board.mm,
+      palette: board.palette,
+      paletteHex: {
+        primary: pal.primary,
+        secondary: pal.secondary,
+        accent: pal.accent,
+        tint: pal.tint,
+        ink: pal.ink,
+        border: pal.border
+      },
+      face: board.face,
+      ragMode: board.ragMode || 'off',
+      cornerStyle: board.cornerStyle || 'balanced',
+      strokeScale: board.strokeScale || 'normal'
+    };
+    if (isScene) {
+      ir.mode = 'scene';
+      ir.scene = {
+        height: board.scene.height,
+        nodes: board.scene.nodes.slice(0, 30).map(n => ({
+          id: n.id,
+          role: n.role || n.graphic?.kind || n.style,
+          title: n.title || '',
+          ...(n.body ? { body: n.body } : {})
+        })),
+        edgeCount: (board.scene.edges || []).length
+      };
+    } else {
+      ir.mode = 'structured';
+      ir[board.kind] = Core.clone(board[board.kind]);
+    }
+    return ir;
+  }
+
+  function buildAiEditBrief(board, options = {}) {
+    if (!board || typeof board !== 'object') {
+      return { ok: false, prompt: '', approxTokens: 0, ir: null, maskedCount: 0 };
+    }
+    const { board: safeBoard, maskedCount } = maskBoardForBrief(board);
+    const ir = compactSemanticIR(safeBoard);
+    const requestNote = typeof options.request === 'string' && options.request.trim()
+      ? options.request.trim()
+      : '(여기에 수정 요청을 입력하세요. 예: 2단계 문구를 간결하게 다듬고 강조 단계를 변경해 주세요)';
+    const hexLine = [
+      'primary ' + ir.paletteHex.primary,
+      'secondary ' + ir.paletteHex.secondary,
+      'accent ' + ir.paletteHex.accent,
+      'tint ' + ir.paletteHex.tint,
+      'ink ' + ir.paletteHex.ink,
+      'border ' + ir.paletteHex.border
+    ].join(', ');
+
+    const lines = [
+      '[diff.plate AI 수정 브리프]',
+      '요청: ' + requestNote,
+      '',
+      '[제약조건]',
+      '- 삽입 폭: ' + ir.widthMm + 'mm | 팔레트: ' + ir.palette + ' (' + hexLine + ')',
+      '- 서체: ' + ir.face + ' | Good Rag: ' + ir.ragMode + ' | 모서리: ' + ir.cornerStyle + ' | 선 굵기: ' + ir.strokeScale,
+      '- 금지 규칙: 이메일, 전화번호, 개인식별번호, 7자리 이상 연속 숫자, em-dash, 외부 URL, 실제 기관명 삽입 금지',
+      '- 각 칸 문구는 형제 칸과 균형 잡힌 간결한 한국어로 작성하세요.',
+      '',
+      '[현재 보드 IR]',
+      JSON.stringify(ir),
+      '',
+      '[반환 형식 (설명 없이 JSON 패치 또는 Layer SVG만 반환)]',
+      '{ "patch": { "title": "수정된 제목", "' + ir.kind + '": { ...수정할 필드만 포함... } } }'
+    ];
+    const prompt = lines.join('\n');
+    const approxTokens = Math.max(1, Math.ceil(prompt.length / 2.6));
+    return { ok: true, prompt, approxTokens, ir, maskedCount };
+  }
+
+  function stripCodeFences(raw) {
+    const trimmed = String(raw ?? '').trim();
+    const fence = /^```(?:json|svg|xml)?\s*\n?([\s\S]*?)\n?```$/i.exec(trimmed);
+    return fence ? fence[1].trim() : trimmed;
+  }
+
+  function mergeArrayById(currentArr, patchArr, keyField = 'id') {
+    if (!Array.isArray(patchArr)) return currentArr;
+    const baseById = new Map((currentArr || []).map(item => [item?.[keyField], item]));
+    const template = currentArr?.[0];
+    return patchArr.map((entry, idx) => {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return entry;
+      const existing = entry[keyField] != null ? baseById.get(entry[keyField]) : currentArr?.[idx];
+      if (existing && typeof existing === 'object') {
+        return { ...Core.clone(existing), ...Core.clone(entry) };
+      }
+      const fallbackId = keyField === 'key' ? 'c' + (idx + 1) : 'p' + (idx + 1);
+      const defaults = template && typeof template === 'object' ? Core.clone(template) : {};
+      const merged = { ...defaults, ...Core.clone(entry) };
+      if (!merged[keyField]) merged[keyField] = fallbackId;
+      if (Object.hasOwn(defaults, 'status') && !merged.status) merged.status = 'normal';
+      return merged;
+    });
+  }
+
+  function mergeEnginePatch(currentEngine, patchEngine) {
+    if (!patchEngine || typeof patchEngine !== 'object' || Array.isArray(patchEngine)) return currentEngine;
+    const next = Core.clone(currentEngine || {});
+    for (const [k, v] of Object.entries(patchEngine)) {
+      if (['__proto__', 'constructor', 'prototype'].includes(k)) continue;
+      if (Array.isArray(v) && Array.isArray(next[k])) {
+        const keyField = k === 'columns' ? 'key' : 'id';
+        const isObjList = v.every(it => it && typeof it === 'object' && !Array.isArray(it));
+        next[k] = isObjList ? mergeArrayById(next[k], v, keyField) : Core.clone(v);
+      } else if (v && typeof v === 'object' && !Array.isArray(v) && next[k] && typeof next[k] === 'object' && !Array.isArray(next[k])) {
+        next[k] = { ...next[k], ...Core.clone(v) };
+      } else {
+        next[k] = Core.clone(v);
+      }
+    }
+    return next;
+  }
+
+  function buildFieldChangeList(baseBoard, candidateBoard, diff) {
+    const changes = [];
+    const labelOf = path => typeof Core.formatFieldPathKorean === 'function'
+      ? Core.formatFieldPathKorean(path, candidateBoard)
+      : path;
+    const metaNames = {
+      title: '그림 제목',
+      kicker: '상단 머리말',
+      kind: '도식 유형',
+      palette: '팔레트',
+      customPalette: '커스텀 HEX 팔레트',
+      face: '서체',
+      mm: '삽입 폭(mm)',
+      dpi: '해상도(dpi)',
+      scaleMode: '가독성 모드',
+      ragMode: 'Good Rag',
+      cornerStyle: '모서리 스타일',
+      strokeScale: '선 굵기 토큰',
+      cardPadding: '카드 여백',
+      cardLeading: '줄 간격',
+      showChecks: '확인필요 표시'
+    };
+    for (const mc of (diff.metaChanges || [])) {
+      changes.push({
+        kind: 'meta',
+        type: 'modified',
+        label: metaNames[mc.field] || mc.field,
+        before: typeof mc.before === 'object' ? JSON.stringify(mc.before) : String(mc.before ?? ''),
+        after: typeof mc.after === 'object' ? JSON.stringify(mc.after) : String(mc.after ?? '')
+      });
+    }
+    for (const ic of (diff.itemChanges || [])) {
+      const idx = (candidateBoard[ic.engine]?.[ic.collection] || []).findIndex(x => (x.id ?? x.key) === ic.id);
+      const basePath = ic.engine + '.' + ic.collection + '.' + Math.max(0, idx);
+      if (ic.type === 'modified' && ic.changedFields?.length) {
+        for (const f of ic.changedFields) {
+          const p = basePath + '.' + f;
+          const bVal = Array.isArray(ic.before?.[f]) ? ic.before[f].join(' / ') : String(ic.before?.[f] ?? '');
+          const aVal = Array.isArray(ic.after?.[f]) ? ic.after[f].join(' / ') : String(ic.after?.[f] ?? '');
+          changes.push({
+            kind: 'item',
+            type: 'modified',
+            path: p,
+            label: labelOf(p),
+            before: bVal,
+            after: aVal
+          });
+        }
+      } else {
+        const title = ic.after?.title || ic.after?.label || ic.after?.text || ic.before?.title || ic.before?.label || ic.before?.text || ic.id;
+        changes.push({
+          kind: 'item',
+          type: ic.type,
+          path: basePath,
+          label: labelOf(basePath),
+          before: ic.type === 'removed' ? String(title) : '',
+          after: ic.type === 'added' ? String(title) : ''
+        });
+      }
+    }
+    for (const sc of (diff.sceneChanges || [])) {
+      const title = sc.after?.title || sc.before?.title || sc.id;
+      changes.push({
+        kind: 'scene',
+        type: sc.type,
+        label: (sc.collection === 'edges' ? '연결선 ' : '자유 배치 요소 ') + String(title).slice(0, 24),
+        before: sc.before?.title || sc.before?.label || '',
+        after: sc.after?.title || sc.after?.label || ''
+      });
+    }
+    return changes;
+  }
+
+  function parseAiPatchInput(rawText, currentBoard, options = {}) {
+    if (!currentBoard || typeof currentBoard !== 'object') {
+      return { ok: false, error: '현재 보드 정보가 없습니다.' };
+    }
+    const cleaned = stripCodeFences(rawText);
+    if (!cleaned) {
+      return { ok: false, error: 'AI가 반환한 JSON 패치 또는 Layer SVG 코드를 붙여넣어 주세요.' };
+    }
+
+    const screeningMode = options.screeningMode === 'working' ? 'working' : 'strict';
+    let candidate = null;
+    let inputType = 'json-patch';
+
+    if (/<svg[\s>][\s\S]*<\/svg>/i.test(cleaned)) {
+      inputType = 'svg';
+      const ir = typeof Core.extractIRFromSVG === 'function' ? Core.extractIRFromSVG(cleaned) : { found: false };
+      if (ir.ok && ir.found && ir.board) {
+        candidate = Core.clone(ir.board);
+      } else if (typeof Core.importSvgToBoard === 'function') {
+        const imported = Core.importSvgToBoard(cleaned, 'ai-patch.svg');
+        if (!imported) return { ok: false, error: '붙여넣은 SVG 코드를 파싱할 수 없습니다.' };
+        candidate = imported;
+      } else {
+        return { ok: false, error: 'SVG 파서를 사용할 수 없습니다.' };
+      }
+      candidate.id = currentBoard.id;
+      candidate.revision = Math.min(9999, (currentBoard.revision || 1) + 1);
+      candidate.revisions = Core.clone(currentBoard.revisions || []);
+      candidate.mailBase = currentBoard.mailBase ? Core.clone(currentBoard.mailBase) : null;
+      candidate.mailDraft = currentBoard.mailDraft ? Core.clone(currentBoard.mailDraft) : null;
+    } else {
+      let parsed;
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch (err) {
+        return { ok: false, error: 'JSON 파싱 실패: ' + err.message };
+      }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return { ok: false, error: 'JSON 패치는 객체({ "patch": { ... } } 또는 보드 필드 객체) 형식이어야 합니다.' };
+      }
+
+      const patchObj = (parsed.patch && typeof parsed.patch === 'object' && !Array.isArray(parsed.patch))
+        ? parsed.patch
+        : (parsed.board && typeof parsed.board === 'object' && !Array.isArray(parsed.board))
+          ? parsed.board
+          : parsed;
+
+      candidate = Core.clone(currentBoard);
+
+      // Apply dot-path ops if present
+      if (Array.isArray(patchObj.ops)) {
+        for (const op of patchObj.ops) {
+          if (op && typeof op.path === 'string') {
+            Core.setValueAtPath(candidate, op.path, Core.clone(op.value));
+          }
+        }
+      }
+
+      // Apply top-level allowed keys
+      for (const key of TOP_PATCH_KEYS) {
+        if (!Object.hasOwn(patchObj, key)) continue;
+        if (key === 'customPalette') {
+          const sanitized = typeof Core.sanitizeCustomPalette === 'function'
+            ? Core.sanitizeCustomPalette(patchObj.customPalette)
+            : patchObj.customPalette;
+          if (sanitized) candidate.customPalette = sanitized;
+          else delete candidate.customPalette;
+        } else {
+          candidate[key] = Core.clone(patchObj[key]);
+        }
+      }
+      if (Object.hasOwn(patchObj, 'widthMm') && Number.isInteger(Number(patchObj.widthMm))) {
+        candidate.mm = Number(patchObj.widthMm);
+      }
+
+      // Apply engine-specific patches
+      for (const eng of ENGINE_KEYS) {
+        if (Object.hasOwn(patchObj, eng) && patchObj[eng] && typeof patchObj[eng] === 'object') {
+          candidate[eng] = mergeEnginePatch(candidate[eng], patchObj[eng]);
+        }
+      }
+      if (Object.hasOwn(patchObj, 'data') && patchObj.data && typeof patchObj.data === 'object') {
+        const targetEng = ENGINE_KEYS.includes(candidate.kind) ? candidate.kind : currentBoard.kind;
+        candidate[targetEng] = mergeEnginePatch(candidate[targetEng], patchObj.data);
+      }
+
+      // Apply scene patch if provided
+      if (patchObj.scene && typeof patchObj.scene === 'object') {
+        if (candidate.scene && Array.isArray(patchObj.scene.nodes)) {
+          candidate.scene = {
+            ...candidate.scene,
+            ...Core.clone(patchObj.scene),
+            nodes: mergeArrayById(candidate.scene.nodes, patchObj.scene.nodes, 'id')
+          };
+        } else if (Core.validateScene(patchObj.scene)) {
+          candidate.scene = Core.clone(patchObj.scene);
+        }
+      }
+
+      candidate = Core.normalizeBoard(candidate);
+      if (!Core.validBoard(candidate)) {
+        return { ok: false, error: '패치를 적용한 결과가 diff.plate 보드 스키마 검증을 통과하지 못했습니다.' };
+      }
+    }
+
+    const piiReport = typeof Core.screenPII === 'function'
+      ? Core.screenPII(candidate, { mode: screeningMode })
+      : Core.screenProject({ boards: [candidate] }, { mode: screeningMode });
+    if (!piiReport.ok) {
+      return {
+        ok: false,
+        blocked: true,
+        error: 'AI 패치에 개인정보 형식 후보(' + piiReport.errors.length + '건)가 포함되어 적용을 차단했습니다.',
+        piiReport
+      };
+    }
+
+    const diff = Core.computeBoardDiff(currentBoard, candidate);
+    const fieldChanges = buildFieldChangeList(currentBoard, candidate, diff);
+    return {
+      ok: true,
+      blocked: false,
+      inputType,
+      candidateBoard: candidate,
+      diff,
+      fieldChanges,
+      hasChanges: diff.stats.total > 0 || diff.summary.length > 0,
+      piiReport
+    };
+  }
+
+  Object.assign(Core, {
+    buildAiEditBrief,
+    parseAiPatchInput
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script><script>(function (root) {
+  'use strict';
+  const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
+
   function installIconCatalog(catalog, notices) {
     const packs = Object.freeze(catalog.packs.map(pack => Object.freeze(pack)));
     const icons = Object.freeze(Object.fromEntries(Object.entries(catalog.icons).map(([key, icon]) =>
@@ -7989,6 +9650,52 @@ DiffPlateCore.installIconCatalog({"packs":[{"id":"mingcute","label":"MingCute","
   };
   let sources = {};
   const loading = new Map();
+  const customFonts = new Map(); // family -> { family, base64, format, mime, weight, filename }
+
+  function installCustomFont(spec) {
+    if (!spec || typeof spec.family !== 'string' || !spec.family.trim() || typeof spec.base64 !== 'string' || !spec.base64) return false;
+    const fam = spec.family.trim();
+    const fmt = spec.format === 'truetype' || spec.format === 'ttf' ? 'truetype' : 'woff2';
+    const mime = fmt === 'truetype' ? 'font/ttf' : 'font/woff2';
+    const entry = {
+      family: fam,
+      base64: spec.base64,
+      format: fmt,
+      mime,
+      weight: String(spec.weight || '400 800'),
+      filename: String(spec.filename || fam + '.' + (fmt === 'truetype' ? 'ttf' : 'woff2'))
+    };
+    customFonts.set(fam, entry);
+    if (root.document?.fonts && typeof root.FontFace === 'function') {
+      try {
+        const ff = new root.FontFace(fam, 'url(data:' + mime + ';base64,' + entry.base64 + ')', {
+          style: 'normal', weight: entry.weight
+        });
+        root.document.fonts.add(ff);
+        ff.load().catch(() => {});
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  function getCustomFonts() {
+    return Array.from(customFonts.values()).map(({ family: fam, format, filename, weight }) => ({
+      family: fam, format, filename, weight
+    }));
+  }
+
+  function clearCustomFont(fam) {
+    return customFonts.delete(fam);
+  }
+
+  function customFontCSS() {
+    if (!customFonts.size) return '';
+    const rule = String.fromCharCode(64) + 'font-face';
+    return Array.from(customFonts.values()).map(entry =>
+      rule + '{font-family:"' + entry.family + '";font-style:normal;font-weight:' + entry.weight +
+      ';src:url(data:' + entry.mime + ';base64,' + entry.base64 + ') format("' + entry.format + '");}'
+    ).join('');
+  }
 
   function snapEditorialWeight(weight) {
     const value = Number(weight) || 400;
@@ -8030,7 +9737,8 @@ DiffPlateCore.installIconCatalog({"packs":[{"id":"mingcute","label":"MingCute","
 
   Object.assign(Core, {
     installEditorialFonts(files) { sources = files; },
-    snapEditorialWeight, editorialFontFamily, editorialFontCSS, loadEditorialFonts
+    snapEditorialWeight, editorialFontFamily, editorialFontCSS, loadEditorialFonts,
+    installCustomFont, getCustomFonts, clearCustomFont, customFontCSS
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
 
@@ -9072,15 +10780,25 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     // Keep the smallest labels readable down to the 75 mm preset (and enforce >= 8.0 pt when responsive reflow is active).
     const minPtFloor = reflowActive ? (options.reflow?.targetMinFontPt || 8.0) : SMALL_FONT_PT;
     const body = compact ? Math.max(20, Math.ceil(minPtFloor / printPoint(Math.max(60, board.mm), WIDTH))) : BODY;
-    const selected = Core.PALETTES[board.palette] || Core.PALETTES.cobalt;
+    const selected = typeof Core.resolveBoardPalette === 'function'
+      ? Core.resolveBoardPalette(board)
+      : (Core.PALETTES[board.palette] || Core.PALETTES.cobalt);
     const original = compact ? { ...selected, border: selected.muted } : selected;
     const isGray = Boolean(options.grayscale);
     const palette = isGray ? Object.fromEntries(Object.entries(original).map(([key, value]) => [key, grayscale(value)])) : original;
     const generous = board.cardPadding === 'generous';
+    const strokeMult = typeof Core.resolveBoardStrokeMultiplier === 'function'
+      ? Core.resolveBoardStrokeMultiplier(board)
+      : 1;
+    const radius = (base = 8) => typeof Core.resolveBoardCornerRadius === 'function'
+      ? Core.resolveBoardCornerRadius(board, base)
+      : base;
     return {
       board, palette, face: Core.FACES[board.face] || Core.FACES.reportPair,
-      compact, reflowActive, body, margin, inner: WIDTH - margin * 2, stroke: compact ? 2.2 : STROKE,
-      wireStroke: compact ? 3.2 : 2.6, arrowSize: compact ? 12 : 10.5,
+      compact, reflowActive, body, margin, inner: WIDTH - margin * 2,
+      stroke: round((compact ? 2.2 : STROKE) * strokeMult),
+      wireStroke: round((compact ? 3.2 : 2.6) * strokeMult), arrowSize: compact ? 12 : 10.5,
+      radius,
       space: value => compact ? Math.round(value * .75) : value,
       leading: board.cardLeading === 'regular' ? REGULAR_LEADING : 1.18,
       cardInset(width, base = 16) {
@@ -9100,14 +10818,31 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     };
   }
 
-  function resolveFieldFont(ctx, heading, weight) {
+  function resolveFieldFont(ctx, heading, weight, role = 'body') {
+    const faceId = ctx.board.face;
+    if (faceId === 'paperlogy-freesentation' || faceId === 'paperlogy') {
+      const isTitleRole = faceId === 'paperlogy' || Boolean(heading || role === 'header' || role === 'badge' || role === 'metric' || Number(weight) >= 700);
+      const snapped = Core.snapEditorialWeight ? Core.snapEditorialWeight(weight) : weight;
+      ctx.editorialWeights.add(snapped);
+      const baseStack = isTitleRole ? ctx.face.titleStack : ctx.face.bodyStack;
+      const runtimeFamily = isTitleRole
+        ? "'Paperlogy', '페이퍼로지', 'Freesentation', '프리젠테이션', \"diff.plate Freesentation\", sans-serif"
+        : "'Freesentation', '프리젠테이션', \"diff.plate Freesentation\", sans-serif";
+      const approxStack = 'Freesentation, sans-serif';
+      return {
+        family: ctx.forExport ? baseStack : runtimeFamily,
+        measureFamily: runtimeFamily,
+        approx: approxStack,
+        textClass: isTitleRole ? 'dp-font-title' : 'dp-font-body'
+      };
+    }
     const baseStack = heading ? ctx.face.titleStack : ctx.face.bodyStack;
-    const usesFreesentation = ctx.board.face === 'freesentation' || (ctx.board.face === 'reportPair' && heading);
-    if (!usesFreesentation) return { family: baseStack, approx: baseStack };
+    const usesFreesentation = faceId === 'freesentation' || (faceId === 'reportPair' && heading);
+    if (!usesFreesentation) return { family: baseStack, measureFamily: baseStack, approx: baseStack, textClass: undefined };
     const snapped = Core.snapEditorialWeight ? Core.snapEditorialWeight(weight) : weight;
     ctx.editorialWeights.add(snapped);
     const family = Core.editorialFontFamily ? Core.editorialFontFamily(snapped) : baseStack;
-    return { family, approx: baseStack };
+    return { family, measureFamily: family, approx: baseStack, textClass: undefined };
   }
 
   function inferFieldRole(path, style) {
@@ -9159,13 +10894,14 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const alignOffset = align === 'center' ? width / 2 : align === 'right' ? width : 0;
     const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
     const weight = style.weight || (heading ? 700 : 500);
-    const { family, approx } = resolveFieldFont(ctx, heading, weight);
-    const measure = textMeasure(size, family, weight, approx);
+    const fieldRole = inferFieldRole(path, style);
+    const { family, measureFamily, approx, textClass } = resolveFieldFont(ctx, heading, weight, fieldRole);
+    const measure = textMeasure(size, measureFamily || family, weight, approx);
     const baseWrapped = wrap(clean, width, size, measure);
     let ragResult = null;
     const useRagEngine = (ctx.ragMode !== 'off' || Boolean(ctx.ragAudit)) && typeof Core.computeGoodRagLines === 'function';
     if (useRagEngine && clean.trim()) {
-      const role = inferFieldRole(path, style);
+      const role = fieldRole;
       const evalMode = ctx.ragMode !== 'off' ? ctx.ragMode : (ctx.ragAuditMode || 'natural');
       ragResult = Core.computeGoodRagLines(clean, {
         maxWidth: width,
@@ -9199,7 +10935,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
         }));
     const height = Math.ceil(size * (style.endLeading ?? REGULAR_LEADING)) + (lines.length - 1) * lineHeight;
     const hit = ctx.editing && path ? {
-      'data-hit': '1', 'data-path': path, 'data-edit-mode': isLines ? 'lines' : 'text',
+      'data-hit': '1', 'data-path': path, 'data-field-path': path, 'data-edit-mode': isLines ? 'lines' : 'text',
       'data-item-id': id, 'data-item-kind': kind
     } : {};
     return {
@@ -9233,7 +10969,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
               }, fragments.map(escape).join(mark));
             }).join('');
             text = tag('text', {
-              x: tx, y: firstY, 'text-anchor': anchor,
+              x: tx, y: firstY, 'text-anchor': anchor, class: textClass,
               'font-size': size, 'font-family': family, 'font-weight': weight, fill: color,
               'data-good-rag': ctx.ragMode
             }, spans);
@@ -9244,7 +10980,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
             const fragments = ctx.checks ? value.split(MARK) : [value];
             const mark = tag('tspan', { class: 'check-overlay' }, escape(MARK));
             return tag('text', {
-              x: round(x + alignOffset), y: round(y + index * lineHeight + size), 'text-anchor': anchor,
+              x: round(x + alignOffset), y: round(y + index * lineHeight + size), 'text-anchor': anchor, class: textClass,
               'font-size': size, 'font-family': family, 'font-weight': weight, fill: color,
               textLength: fitLength, lengthAdjust: fitLength === undefined ? undefined : 'spacingAndGlyphs'
             }, fragments.map(escape).join(mark));
@@ -9282,7 +11018,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const stroke = check ? p.checkBorder : style.stroke || p.border;
     const strokeWidth = style.strokeWidth ?? ctx.stroke;
     const strokeDash = check ? '5 3' : style.strokeDash;
-    const layout = rect(x, y, w, h, { rx: style.radius ?? 8, fill, stroke, 'stroke-width': strokeWidth,
+    const layout = rect(x, y, w, h, { rx: ctx.radius(style.radius ?? 8), fill, stroke, 'stroke-width': strokeWidth,
       'stroke-dasharray': strokeDash });
     const marker = style.check && (ctx.checks || !ctx.forExport) ? tag('g', {
       class: 'check-overlay', display: ctx.checks ? undefined : 'none', 'aria-hidden': 'true'
@@ -10931,11 +12667,24 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     700: 'Freesentation 7 Bold', 800: 'Freesentation 8 ExtraBold'
   };
 
-  function graphicFont(ctx, weight) {
-    if (ctx.board.face !== 'freesentation' && ctx.board.face !== 'reportPair') return ctx.face.titleStack;
+  function graphicFont(ctx, weight, role = '') {
+    if (ctx.board.face === 'paperlogy-freesentation' || ctx.board.face === 'paperlogy') {
+      const isTitle = ctx.board.face === 'paperlogy' || role === 'header' || role === 'badge' || role === 'metric' || Number(weight) >= 700;
+      const snapped = Core.snapEditorialWeight ? Core.snapEditorialWeight(weight) : weight;
+      ctx.editorialWeights.add(snapped);
+      const runtime = isTitle
+        ? "'Paperlogy', '페이퍼로지', 'Freesentation', '프리젠테이션', \"diff.plate Freesentation\", sans-serif"
+        : "'Freesentation', '프리젠테이션', \"diff.plate Freesentation\", sans-serif";
+      const exported = isTitle ? ctx.face.titleStack : ctx.face.bodyStack;
+      return { family: ctx.forExport ? exported : runtime, measureFamily: runtime };
+    }
+    if (ctx.board.face !== 'freesentation' && ctx.board.face !== 'reportPair') {
+      return { family: ctx.face.titleStack, measureFamily: ctx.face.titleStack };
+    }
     const snapped = Core.snapEditorialWeight ? Core.snapEditorialWeight(weight) : weight;
     ctx.editorialWeights.add(snapped);
-    return Core.editorialFontFamily?.(snapped) || '"' + (freesentationNames[snapped] || freesentationNames[400]) + '", ' + ctx.face.titleStack;
+    const fam = Core.editorialFontFamily?.(snapped) || '"' + (freesentationNames[snapped] || freesentationNames[400]) + '", ' + ctx.face.titleStack;
+    return { family: fam, measureFamily: fam };
   }
 
   function wrapGraphicText(text, width, measure) {
@@ -10962,8 +12711,10 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const original = node.title || '';
     const title = ctx.checks ? original : original.replaceAll(MARK, '');
     const visible = Boolean(title.trim());
-    const family = visible ? graphicFont(ctx, weight) : ctx.face.titleStack;
-    const measure = textMeasure(size, family, weight, ctx.face.titleStack);
+    const fontInfo = visible ? graphicFont(ctx, weight, node.role || '') : { family: ctx.face.titleStack, measureFamily: ctx.face.titleStack };
+    const family = fontInfo.family;
+    const measureFamily = fontInfo.measureFamily;
+    const measure = textMeasure(size, measureFamily, weight, ctx.face.titleStack);
     const baseLines = visible ? wrapGraphicText(title, w, measure) : [];
     let ragResult = null;
     const useRagEngine = visible && (ctx.ragMode !== 'off' || Boolean(ctx.ragAudit)) && typeof Core.computeGoodRagLines === 'function';
@@ -10994,7 +12745,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     let requiredWidth = 0;
     let top = Infinity;
     let bottom = -Infinity;
-    if (measuringCanvas && visible) measuringCanvas.font = weight + ' ' + size + 'px ' + family;
+    if (measuringCanvas && visible) measuringCanvas.font = weight + ' ' + size + 'px ' + measureFamily;
     let text = '';
     if (ragApplied) {
       const nonEmpty = [];
@@ -11055,7 +12806,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       }).join('');
     }
     const hit = ctx.editing ? {
-      'data-hit': '1', 'data-path': path + '.title', 'data-edit-mode': 'lines',
+      'data-hit': '1', 'data-path': path + '.title', 'data-field-path': path + '.title', 'data-edit-mode': 'lines',
       'data-item-id': node.id, 'data-item-kind': 'scene'
     } : {};
     const emptyBox = ctx.editing && !visible ? rect(x, y, w, h, { fill: 'transparent', 'pointer-events': 'all' }) : '';
@@ -11224,7 +12975,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     };
     const selected = sceneSelected(ctx, path);
     const background = isPlain ? '' : rect(x, y, w, h, {
-      rx: isFrame || style === 'metric' ? 11 : 7,
+      rx: ctx.radius(isFrame || style === 'metric' ? 11 : 7),
       fill: dark ? colors.dark : style === 'outline' ? p.paper : colors.fill,
       stroke: dark ? colors.dark : isFrame ? p.border : colors.ink,
       'stroke-width': style === 'metric' ? 2.2 : 1.2
@@ -11887,8 +13638,13 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const fontCSS = options.forExport && options.includeFonts !== false && fontWeightsToEmbed.length
       ? Core.editorialFontCSS?.(fontWeightsToEmbed)
       : '';
+    const customFontCss = options.includeFonts !== false ? (Core.customFontCSS?.() || '') : '';
+    const pairFontCss = (activeBoard.face === 'paperlogy-freesentation' || activeBoard.face === 'paperlogy')
+      ? '.dp-font-title{font-family:' + ctx.face.titleStack + ';}.dp-font-body{font-family:' + ctx.face.bodyStack + ';}'
+      : '';
+    const combinedStyle = [fontCSS, customFontCss, pairFontCss].filter(Boolean).join('');
     const grayFilter = ctx.grayscale ? tag('filter', { id: 'dp-grayscale' }, tag('feColorMatrix', { type: 'saturate', values: '0' })) : '';
-    const defsInner = (fontCSS ? tag('style', {}, escape(fontCSS)) : '') + grayFilter;
+    const defsInner = (combinedStyle ? tag('style', {}, escape(combinedStyle)) : '') + grayFilter;
     const defs = defsInner ? tag('defs', {}, defsInner) : '';
     const backdrop = rect(0, 0, WIDTH, height, { fill: '#ffffff' });
     const title = ctx.checks ? activeBoard.title : activeBoard.title.replaceAll(MARK, '').trim() || '도식';
@@ -11989,7 +13745,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       if (minFontPt < 10) warnings.push('최소 글자가 10 pt 미만입니다. 글자 크기를 키워 주세요.');
       else if (minFontPt < 12) warnings.push('최소 글자가 12 pt 미만입니다.');
     } else if (minFontPt < SMALL_FONT_PT) {
-      warnings.push('초소형 축소 시 가독성 위험 — 축소 고가독성 모드를 켜거나 항목을 줄여 주세요');
+      warnings.push('초소형 축소 시 가독성 위험 · 축소 고가독성 모드를 켜거나 항목을 줄여 주세요');
     }
     if (minStrokePt < .5) warnings.push('최소 선이 0.5 pt 미만입니다');
     const reflow = typeof Core.resolveReflowBoard === 'function'
@@ -11998,12 +13754,16 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const bwContrast = typeof Core.auditBwContrast === 'function'
       ? Core.auditBwContrast(board)
       : { ok: true, issueCount: 0, warnings: [], minRatio: 21 };
+    const textBalance = typeof Core.auditTextBalance === 'function'
+      ? Core.auditTextBalance(board)
+      : { ok: true, issueCount: 0, imbalanceCount: 0, safeMarginCount: 0, statusLabel: '균형 양호', issues: [] };
     return {
       widthMm, heightMm, pxW, pxH, minFontPt, minStrokePt, tier, warnings,
       profile: reflow.profile,
       reflowActive: Boolean(reflow.active),
       reflowNote: reflow.layoutNote || '',
-      bwContrast
+      bwContrast,
+      textBalance
     };
   }
 
@@ -12484,7 +14244,20 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
   let lockedLayerIds = new Set();
   let zoom = 1;
   let userCustomZoom = false;
-  let activeModal = null; // null | 'bake-confirm' | 'restore-confirm' | 'export-preview' | 'text-to-plate'
+  let activeModal = null; // null | 'bake-confirm' | 'restore-confirm' | 'export-preview' | 'text-to-plate' | 'master-tokens' | 'ai-bridge'
+  let masterDraft = null;
+  let zipIncludePng = false;
+  let zipIncludeManifest = true;
+  let aiBridgeTab = 'brief'; // 'brief' | 'patch'
+  let aiBriefRequest = '';
+  let aiPatchInputText = '';
+  let aiPatchPreview = null;
+  const catalogThumbCache = new Map();
+  const catalogTemplateMap = new Map(allTemplates.map(t => [t.id, t]));
+  let catalogObserver = null;
+  let catalogScrollCleanup = null;
+  let catalogLazyQueue = [];
+  let catalogLazyRaf = 0;
   let embedIROnExport = true;
   let svgProfile = 'used-weights'; // 'used-weights' | 'hwpx-lite' | 'full-embed'
   let stageViewMode = 'diagram'; // 'diagram' | 'a4' | 'table-cell'
@@ -12999,6 +14772,10 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
           <button type="button" data-action="open-folder"${canDir ? '' : ' title="브라우저 폴더 API 미지원 시 다중 파일 선택"'}>폴더 열기</button>
         </div>
         <button type="button" class="ttp-drawer-btn" data-action="open-text-to-plate" style="width:100%;margin-top:6px;">원고 → 도식 3안 자동 생성</button>
+        <div class="row grow" style="margin-top:6px;">
+          <button type="button" data-action="open-master-tokens">마스터 스타일 · ZIP 납품</button>
+          <button type="button" data-action="open-ai-bridge">AI 핑퐁 패치</button>
+        </div>
         <p class="muted">JSON(v4, v5), SVG 또는 diff.plate 스마트 PNG 파일을 끌어다 놓거나 ⌘V로 바로 붙여넣으세요.</p>
         ${workspaceDirName ? `<p class="muted">폴더: <strong>${esc(workspaceDirName)}</strong> (${workspaceFiles.length}개)</p>` : ''}
         ${wsCards ? `<div class="ws-grid">${wsCards}</div>` : ''}
@@ -13445,6 +15222,104 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       </div>`;
   }
 
+  function disconnectCatalogLazy() {
+    if (catalogObserver) {
+      catalogObserver.disconnect();
+      catalogObserver = null;
+    }
+    if (catalogScrollCleanup) {
+      catalogScrollCleanup();
+      catalogScrollCleanup = null;
+    }
+    if (catalogLazyRaf) {
+      cancelAnimationFrame(catalogLazyRaf);
+      catalogLazyRaf = 0;
+    }
+    catalogLazyQueue = [];
+  }
+
+  function renderSingleCatalogThumb(thumbEl) {
+    if (!thumbEl || thumbEl.dataset.lazyState === 'rendered') return;
+    const tplId = thumbEl.dataset.tplThumb;
+    const tpl = catalogTemplateMap.get(tplId);
+    if (!tpl) return;
+    let preview = catalogThumbCache.get(tplId);
+    if (!preview) {
+      try {
+        const res = C.renderBoardSVG(tpl.board, { asString: true, editing: false, showChecks: false });
+        preview = typeof res === 'string' ? res : res.outerHTML;
+      } catch (_) {
+        preview = '<span class="muted">미리보기 오류</span>';
+      }
+      catalogThumbCache.set(tplId, preview);
+    }
+    thumbEl.innerHTML = preview;
+    thumbEl.dataset.lazyState = 'rendered';
+    thumbEl.classList.remove('is-lazy');
+    thumbEl.classList.add('is-rendered');
+  }
+
+  function flushCatalogLazyQueue() {
+    catalogLazyRaf = 0;
+    const batchSize = 4;
+    let count = 0;
+    while (catalogLazyQueue.length && count < batchSize) {
+      const el = catalogLazyQueue.shift();
+      if (el && el.isConnected && el.dataset.lazyState !== 'rendered') {
+        renderSingleCatalogThumb(el);
+        count++;
+      }
+    }
+    if (catalogLazyQueue.length) {
+      catalogLazyRaf = requestAnimationFrame(flushCatalogLazyQueue);
+    }
+    const counterEl = $('catalog-lazy-counter');
+    if (counterEl) counterEl.textContent = catalogThumbCache.size + '/' + allTemplates.length + '종';
+  }
+
+  function enqueueCatalogThumb(el) {
+    if (!el || el.dataset.lazyState === 'rendered' || el.dataset.lazyQueued === '1') return;
+    el.dataset.lazyQueued = '1';
+    catalogLazyQueue.push(el);
+    if (!catalogLazyRaf) {
+      catalogLazyRaf = requestAnimationFrame(flushCatalogLazyQueue);
+    }
+  }
+
+  function hydrateCatalogThumbs() {
+    disconnectCatalogLazy();
+    if (!drawerOpen || activeDrawer !== 'catalog') return;
+    const drawerEl = $('wb-drawer');
+    if (!drawerEl) return;
+    const pending = Array.from(drawerEl.querySelectorAll('.catalog-thumb[data-lazy-state="pending"]'));
+    if (!pending.length) return;
+
+    if (typeof IntersectionObserver === 'function') {
+      catalogObserver = new IntersectionObserver(entries => {
+        for (const entry of entries) {
+          if (entry.isIntersecting || entry.intersectionRatio > 0) {
+            catalogObserver?.unobserve(entry.target);
+            enqueueCatalogThumb(entry.target);
+          }
+        }
+      }, { root: drawerEl, rootMargin: '60px 0px', threshold: 0.01 });
+      pending.forEach(el => catalogObserver.observe(el));
+    } else {
+      const checkVisible = () => {
+        const dRect = drawerEl.getBoundingClientRect();
+        drawerEl.querySelectorAll('.catalog-thumb[data-lazy-state="pending"]').forEach(el => {
+          const r = el.getBoundingClientRect();
+          if (r.top <= dRect.bottom + 80 && r.bottom >= dRect.top - 80) {
+            enqueueCatalogThumb(el);
+          }
+        });
+      };
+      drawerEl.addEventListener('scroll', checkVisible, { passive: true });
+      catalogScrollCleanup = () => drawerEl.removeEventListener('scroll', checkVisible);
+      checkVisible();
+    }
+  }
+
   function renderCatalogDrawer() {
     const categories = ['전체', '보고서 예시', ...(C.CATALOG_CATEGORIES || []).map(c => c.label)];
     const catCount = cat => cat === '전체' ? allTemplates.length : allTemplates.filter(t => t.category === cat).length;
@@ -13456,13 +15331,12 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         (t.tags || []).some(tag => tag.toLowerCase().includes(q)) || (t.kind || '').includes(q);
     });
     const cards = list.map(t => {
-      let preview = '';
-      try {
-        const res = C.renderBoardSVG(t.board, { asString: true, editing: false, showChecks: false });
-        preview = typeof res === 'string' ? res : res.outerHTML;
-      } catch (_) { preview = '<span class="muted">미리보기 오류</span>'; }
+      const cached = catalogThumbCache.get(t.id);
+      const thumbHtml = cached
+        ? `<div class="catalog-thumb is-rendered" data-tpl-thumb="${esc(t.id)}" data-lazy-state="rendered">${cached}</div>`
+        : `<div class="catalog-thumb is-lazy" data-tpl-thumb="${esc(t.id)}" data-lazy-state="pending"><div class="catalog-thumb-skeleton" aria-hidden="true"><span>${esc(t.category)}</span></div></div>`;
       return `<article class="catalog-item" data-tpl-id="${esc(t.id)}">
-        <div class="catalog-thumb">${preview}</div>
+        ${thumbHtml}
         <div class="catalog-meta">
           <strong>${esc(t.name)}</strong>
           <p>${esc(t.category)} · ${esc(t.desc)}</p>
@@ -13477,7 +15351,7 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       <div class="section">
         <input id="catalog-search-input" type="search" value="${esc(catalogQuery)}" placeholder="유형, 키워드 검색 (예: 간트, 스윔레인)">
         <div class="cat-tabs">${categories.map(cat => `<button type="button" data-action="cat-filter" data-cat="${esc(cat)}" aria-pressed="${catalogFilter === cat}">${esc(cat)} (${catCount(cat)})</button>`).join('')}</div>
-        <p class="muted">표시 중: ${list.length}종 · ${esc(catalogSummary.detail)}</p>
+        <p class="muted">표시 중: ${list.length}종 · ${esc(catalogSummary.detail)} · 지연 렌더링 캐시 <span id="catalog-lazy-counter" class="num">${catalogThumbCache.size}/${allTemplates.length}종</span></p>
         <div class="catalog-guide">
           <div><strong>새 보드</strong>: 현재 보드는 그대로 두고 선택한 도식으로 새 보드를 추가한 뒤 문구 편집으로 이동</div>
           <div><strong>현재 적용</strong>: 현재 선택된 보드의 구조만 선택한 도식으로 교체</div>
@@ -13664,17 +15538,35 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     </div>`;
     }).join('');
     const bwAudit = metrics.bwContrast || { ok: true, issueCount: 0, warnings: [], minRatio: 21 };
+    const tbAudit = metrics.textBalance || { ok: true, issueCount: 0, imbalanceCount: 0, safeMarginCount: 0, statusLabel: '균형 양호', issues: [] };
+    const balanceRowsHtml = tbAudit.issues.map(it => `<div class="audit-card balance-issue-card" data-balance-kind="${esc(it.kind)}">
+      <div class="audit-card-head">
+        <strong>${esc(it.locationLabel)}</strong>
+        <span class="balance-char-pill num">현재 ${it.currentChars}자 / 권장 ${it.recommendedChars}자</span>
+      </div>
+      <div class="audit-card-msg">${esc(it.tip)}</div>
+      <div class="row grow">
+        <button type="button" class="primary" data-action="focus-balance-path" data-path="${esc(it.path)}">해당 위치로 이동</button>
+      </div>
+    </div>`).join('');
     return `<div class="wb-panel-head"><h2>프리플라이트 검수</h2><button type="button" data-action="close-drawer">닫기</button></div>
       <div class="section">
         <h3>현재 보드 인쇄 진단</h3>
         <p class="num">폭 ${metrics.widthMm}mm · 높이 ${metrics.heightMm.toFixed(1)}mm · 최소 글자 ${metrics.minFontPt.toFixed(1)}pt · 최소 선 ${metrics.minStrokePt.toFixed(2)}pt</p>
         ${metrics.reflowActive ? `<p class="preflight-pass num">표 안 반응형(${metrics.widthMm}mm) 활성 · ${esc(metrics.reflowNote)}</p>` : ''}
         <p class="num">흑백 명도 대비: 본문 ${bwRatio.toFixed(1)}:1 · 강조배경 ${bwTintRatio.toFixed(1)}:1</p>
-        ${metrics.warnings.length ? `<p class="preflight-issue">${metrics.warnings.map(esc).join(' · ')}</p>` : '<p class="preflight-pass">A4 축소 및 안전여백 기준 통과</p>'}
+        ${metrics.warnings.length || tbAudit.issueCount ? `<p class="preflight-issue">${[...metrics.warnings, ...(tbAudit.issueCount ? [tbAudit.statusLabel] : [])].map(esc).join(' · ')}</p>` : '<p class="preflight-pass">A4 축소 및 안전여백 기준 통과</p>'}
         <div class="row grow" style="margin-top:6px;">
           <button type="button" class="primary" data-action="auto-fit">원클릭 자동 맞춤</button>
-          <button type="button" data-action="apply-common-style">전체 보드 규격 통일</button>
+          <button type="button" data-action="open-master-tokens">마스터 · ZIP 납품</button>
         </div>
+      </div>
+      <div class="section" id="preflight-text-balance">
+        <h3>칸별 글자 수 균형 · 안전여백 가이드</h3>
+        ${tbAudit.issueCount > 0
+          ? `<p class="preflight-issue num">${esc(tbAudit.statusLabel)} · 문구를 권장 글자 수 안으로 줄이면 즉시 해소됩니다.</p>
+             <div class="audit-list">${balanceRowsHtml}</div>`
+          : '<p class="preflight-pass">모든 칸의 글자 수 균형과 안전여백이 양호합니다 (0건).</p>'}
       </div>
       <div class="section" id="preflight-bw-contrast">
         <h3>흑백 토너 명도차 검수 (300dpi)</h3>
@@ -13843,15 +15735,57 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       </div>`;
     }
 
-    const pal = C.PALETTES[b.palette] || C.PALETTES.cobalt;
-    const swatches = [pal.primary, pal.secondary, pal.accent, pal.tint, pal.border].map(c => `<span style="background:${c};"></span>`).join('');
+    const pal = typeof C.resolveBoardPalette === 'function' ? C.resolveBoardPalette(b) : (C.PALETTES[b.palette] || C.PALETTES.cobalt);
+    const palFields = C.PALETTE_EDIT_FIELDS || [
+      { key: 'primary', label: '주색 (primary)' },
+      { key: 'secondary', label: '보조 (secondary)' },
+      { key: 'accent', label: '강조 (accent)' },
+      { key: 'tint', label: '연한 배경 (tint)' },
+      { key: 'ink', label: '본문 글자 (ink)' },
+      { key: 'border', label: '테두리 (border)' }
+    ];
+    const hasCustomHex = Boolean(b.customPalette && Object.keys(b.customPalette).length);
+    const hexRowsHtml = palFields.map(f => {
+      const hexVal = String(pal[f.key] || '#000000').toUpperCase();
+      return `<div class="hex-token-row">
+        <span class="hex-token-label">${esc(f.label)}</span>
+        <div class="hex-token-inputs">
+          <input type="color" data-board-hex-picker="${esc(f.key)}" value="${isHex(hexVal) ? hexVal.toLowerCase() : '#002f8d'}" aria-label="${esc(f.label)} 색상 선택">
+          <input type="text" class="hex-code-input num" data-board-hex-input="${esc(f.key)}" value="${esc(hexVal)}" maxlength="7" spellcheck="false" aria-label="${esc(f.label)} HEX 코드">
+        </div>
+      </div>`;
+    }).join('');
+    const loadedFonts = typeof C.getCustomFonts === 'function' ? C.getCustomFonts() : [];
+    const cornerOpts = Object.fromEntries(Object.entries(C.CORNER_STYLES || {
+      sharp: { label: '직각 (2px · 공공/보고서)' },
+      balanced: { label: '기본 (8px · 균형)' },
+      soft: { label: '둥글게 (14px · 부드러움)' }
+    }).map(([k, v]) => [k, v.label]));
+    const strokeOpts = Object.fromEntries(Object.entries(C.STROKE_SCALES || {
+      thin: { label: '얇게 (0.85x)' },
+      normal: { label: '보통 (1.0x)' },
+      bold: { label: '굵게 (1.3x)' }
+    }).map(([k, v]) => [k, v.label]));
+    const swatches = [pal.primary, pal.secondary, pal.accent, pal.tint, pal.border].map(c => `<span style="background:${c};" title="${esc(c)}"></span>`).join('');
     const curRagMode = b.ragMode || 'off';
     const inspectorRagAudit = curRagMode !== 'off' && typeof C.auditBoardRag === 'function' ? C.auditBoardRag(b) : null;
     body += `<div class="section">
-      <h3>보드 스타일 · 출력 규격</h3>
+      <h3>보드 스타일 · 디자인 토큰</h3>
       ${selectField('palette', '팔레트', Object.fromEntries(Object.entries(C.PALETTES).map(([k, v]) => [k, v.label])))}
       <div class="palette-swatches">${swatches}</div>
-      ${selectField('face', '서체', Object.fromEntries(Object.entries(C.FACES).map(([k, v]) => [k, v.label])))}
+      <div class="hex-token-grid" id="inspector-hex-grid">
+        ${hexRowsHtml}
+      </div>
+      ${hasCustomHex ? `<button type="button" data-action="reset-board-custom-palette" style="width:100%;margin-top:4px;font-size:11.5px;">프리셋 기본 HEX 복원</button>` : ''}
+      ${selectField('face', '서체 조합', Object.fromEntries(Object.entries(C.FACES).map(([k, v]) => [k, v.label])))}
+      <div class="custom-font-row">
+        <button type="button" data-action="load-local-font" style="width:100%;font-size:11.5px;" title="로컬에 설치된 Paperlogy 등 .woff2/.ttf 서체 파일을 브라우저 세션에 즉시 로드합니다.">로컬 서체 로드 (.woff2 / .ttf)</button>
+        ${loadedFonts.length ? `<div class="custom-font-chips">${loadedFonts.map(f => `<span class="custom-font-chip">${esc(f.family)} (${esc(f.filename)})</span>`).join('')}</div>` : ''}
+      </div>
+      <div class="field-grid">
+        ${selectField('cornerStyle', '모서리 스타일', cornerOpts, 'balanced')}
+        ${selectField('strokeScale', '선 굵기 토큰', strokeOpts, 'normal')}
+      </div>
       <div class="field-grid">
         ${selectField('cardPadding', '카드 여백', cardTypography.cardPadding, 'balanced')}
         ${selectField('cardLeading', '줄 간격', cardTypography.cardLeading, 'tight')}
@@ -13867,6 +15801,13 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         <input type="checkbox" id="inspector-reflow-chk" ${b.responsiveReflow !== false ? 'checked' : ''}> 표 안 자동 재배치 (75mm 반응형)
       </label>
       <label class="check-line"><input type="checkbox" data-path="showChecks" ${b.showChecks ? 'checked' : ''}> [확인필요] 강조 표시</label>
+      <div class="row grow" style="margin-top:8px;">
+        <button type="button" class="primary" data-action="open-master-tokens">마스터 일괄 동기화</button>
+      </div>
+      <div class="row grow" style="margin-top:5px;">
+        <button type="button" data-action="open-ai-bridge" data-tab="brief">AI 수정 브리프</button>
+        <button type="button" data-action="open-ai-bridge" data-tab="patch">AI 패치 적용</button>
+      </div>
     </div>
     <div class="section">
       <details>
@@ -13935,7 +15876,11 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     </div>
     <div class="diff-notice" role="note">
       <span class="diff-notice-text">주황 점선 강조 표시는 화면 검수 전용이며 내보내기 SVG/PNG 파일에는 포함되지 않습니다.</span>
-      <button type="button" data-action="open-export-preview">최종 출력 미리보기</button>
+      <span class="row-nowrap">
+        <button type="button" data-action="open-ai-bridge" data-tab="brief">AI 수정 브리프</button>
+        <button type="button" data-action="open-ai-bridge" data-tab="patch">AI 패치 적용</button>
+        <button type="button" data-action="open-export-preview">최종 출력 미리보기</button>
+      </span>
     </div>`;
 
     const svgOpts = { asString: true, editing: false, showChecks: b.showChecks, grayscale: false };
@@ -14151,7 +16096,7 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       renderReviewStage(grid, b);
     } else {
       grid.className = 'canvas-grid' + (mode === 'copy' ? ' scene-copy-active' : '');
-      const editing = !free || mode === 'layout' || mode === 'copy';
+      const editing = mode !== 'review';
       const wrap = document.createElement('div');
       wrap.className = 'paper-wrap' + (grayscale && !tonerSim ? ' grayscale' : '') + (tonerSim ? ' toner-sim' : '') + (free ? ' scene-editable' : '');
       wrap.dataset.direction = b.hierarchy.direction;
@@ -14262,7 +16207,33 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
           : ' <span class="ok">· 흑백 대비 통과</span>')
         : '';
       const reflowTag = m.reflowActive && m.reflowNote ? ` · ${esc(m.reflowNote)}` : '';
-      $('metrics').innerHTML = `<span class="num">${esc(tierLbl)}${reflowTag} · ${m.widthMm.toFixed(0)}×${m.heightMm.toFixed(1)}mm · ${m.pxW}×${m.pxH}px · 최소 글자 ${m.minFontPt.toFixed(1)}pt · 최소 선 ${m.minStrokePt.toFixed(2)}pt</span>${m.warnings.length ? ` <span class="warning">· ${m.warnings.map(esc).join(' · ')}</span>` : ' <span class="ok">· 인쇄 적합</span>'}${bwTag}`;
+      const tb = m.textBalance || { ok: true, issueCount: 0, imbalanceCount: 0, safeMarginCount: 0, statusLabel: '균형 양호', issues: [] };
+      const statusPillHtml = m.warnings.length
+        ? ` <button type="button" class="metrics-warn-btn" data-action="open-balance-preflight">· ${m.warnings.map(esc).join(' · ')}</button>`
+        : tb.issueCount > 0
+          ? ` <button type="button" class="metrics-warn-btn" data-action="open-balance-preflight">· ${esc(tb.statusLabel)}</button>`
+          : ' <span class="ok">· 인쇄 적합</span>';
+      $('metrics').innerHTML = `<span class="num">${esc(tierLbl)}${reflowTag} · ${m.widthMm.toFixed(0)}×${m.heightMm.toFixed(1)}mm · ${m.pxW}×${m.pxH}px · 최소 글자 ${m.minFontPt.toFixed(1)}pt · 최소 선 ${m.minStrokePt.toFixed(2)}pt</span>${statusPillHtml}${bwTag}`;
+      const balBar = $('balance-tip-bar');
+      if (balBar) {
+        if (tb.issueCount > 0 && mode !== 'review') {
+          const topIssue = tb.issues[0];
+          balBar.hidden = false;
+          balBar.innerHTML = `<div class="balance-tip-main">
+            <span class="balance-tip-badge">${esc(tb.statusLabel)}</span>
+            <strong>${esc(topIssue.locationLabel)}</strong>
+            <span class="num muted">(현재 ${topIssue.currentChars}자 / 권장 ${topIssue.recommendedChars}자)</span>
+            <span class="balance-tip-text">${esc(topIssue.tip)}</span>
+          </div>
+          <div class="row-nowrap">
+            <button type="button" class="primary" data-action="focus-balance-path" data-path="${esc(topIssue.path)}">위치 이동</button>
+            <button type="button" data-action="open-balance-preflight">전체 가이드 (${tb.issueCount})</button>
+          </div>`;
+        } else {
+          balBar.hidden = true;
+          balBar.innerHTML = '';
+        }
+      }
       const pBar = $('print-sim-bar');
       if (pBar) {
         if ((m.reflowActive || tonerSim) && mode !== 'review') {
@@ -14509,6 +16480,201 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
           </div>
         </div>
       </div>`;
+      return;
+    }
+    if (activeModal === 'master-tokens') {
+      if (!masterDraft) {
+        masterDraft = typeof C.extractMasterTokens === 'function'
+          ? C.extractMasterTokens(project, b)
+          : { palette: b.palette, customPalette: b.customPalette || null, face: b.face, cornerStyle: b.cornerStyle || 'balanced', strokeScale: b.strokeScale || 'normal', mm: b.mm, dpi: b.dpi, svgProfile, cardPadding: b.cardPadding || 'balanced', cardLeading: b.cardLeading || 'tight' };
+      }
+      const mPal = typeof C.resolveBoardPalette === 'function'
+        ? C.resolveBoardPalette({ palette: masterDraft.palette, customPalette: masterDraft.customPalette })
+        : (C.PALETTES[masterDraft.palette] || C.PALETTES.cobalt);
+      const palFields = C.PALETTE_EDIT_FIELDS || [];
+      const hexEditorHtml = palFields.map(f => {
+        const hv = String(mPal[f.key] || '#000000').toUpperCase();
+        return `<div class="hex-token-row">
+          <span class="hex-token-label">${esc(f.label)}</span>
+          <div class="hex-token-inputs">
+            <input type="color" data-master-hex-picker="${esc(f.key)}" value="${isHex(hv) ? hv.toLowerCase() : '#1e56a8'}">
+            <input type="text" class="hex-code-input num" data-master-hex-input="${esc(f.key)}" value="${esc(hv)}" maxlength="7" spellcheck="false">
+          </div>
+        </div>`;
+      }).join('');
+      const dash = typeof C.evaluateWorkspacePreflight === 'function'
+        ? C.evaluateWorkspacePreflight(project, { svgProfile: masterDraft.svgProfile || svgProfile, embedIR: embedIROnExport, screeningMode })
+        : { total: project.boards.length, green: project.boards.length, amber: 0, red: 0, rows: [] };
+      const dashRowsHtml = dash.rows.map(r => `<tr>
+        <td class="num">${esc(r.seq)}</td>
+        <td><button type="button" class="dash-board-jump" data-action="master-jump-board" data-id="${esc(r.boardId)}">${esc(r.title)}</button></td>
+        <td><span class="tl-pill tl-${esc(r.status)}"><span class="tl-dot" aria-hidden="true"></span>${esc(r.statusLabel)}</span></td>
+        <td class="num">${r.widthMm}mm</td>
+        <td class="num">${r.minFontPt.toFixed(1)}pt</td>
+        <td class="num">${esc(r.svgKbLabel)}</td>
+      </tr>`).join('');
+      const cornerOpts = Object.entries(C.CORNER_STYLES || {}).map(([k, v]) => `<option value="${esc(k)}"${masterDraft.cornerStyle === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('');
+      const strokeOpts = Object.entries(C.STROKE_SCALES || {}).map(([k, v]) => `<option value="${esc(k)}"${masterDraft.strokeScale === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('');
+      const palOpts = Object.entries(C.PALETTES).map(([k, v]) => `<option value="${esc(k)}"${masterDraft.palette === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('');
+      const faceOpts = Object.entries(C.FACES).map(([k, v]) => `<option value="${esc(k)}"${masterDraft.face === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('');
+      const profOpts = Object.entries(C.SVG_PROFILES || {}).map(([k, v]) => `<option value="${esc(k)}"${(masterDraft.svgProfile || svgProfile) === k ? ' selected' : ''}>${esc(v.label)}</option>`).join('');
+      rootEl.innerHTML = `<div class="wb-modal-backdrop" data-modal-backdrop="1">
+        <div class="wb-modal wb-modal-wide wb-modal-master" role="dialog" aria-modal="true" aria-labelledby="modal-title-master">
+          <div class="wb-modal-head">
+            <div class="row">
+              <h2 id="modal-title-master">마스터 디자인 토큰 · 일괄 납품</h2>
+              <span class="ir-badge on">워크스페이스 ${project.boards.length}개 보드</span>
+            </div>
+            <button type="button" data-action="close-modal" aria-label="닫기">닫기</button>
+          </div>
+          <div class="wb-modal-body master-modal-body">
+            <div class="master-grid">
+              <div class="master-col">
+                <div class="ttp-sec-title">1. 마스터 디자인 토큰 (전체 보드 동기화)</div>
+                <label>공식 팔레트 프리셋<select id="master-palette-sel">${palOpts}</select></label>
+                <div class="palette-swatches" style="margin-bottom:6px;">
+                  ${[mPal.primary, mPal.secondary, mPal.accent, mPal.tint, mPal.headerTint || mPal.tint, mPal.border].map(c => `<span style="background:${c};" title="${esc(c)}"></span>`).join('')}
+                </div>
+                <div class="hex-token-grid">${hexEditorHtml}</div>
+                <label style="margin-top:8px;">서체 조합<select id="master-face-sel">${faceOpts}</select></label>
+                <div class="field-grid">
+                  <label>모서리 스타일<select id="master-corner-sel">${cornerOpts}</select></label>
+                  <label>선 굵기 토큰<select id="master-stroke-sel">${strokeOpts}</select></label>
+                </div>
+                <div class="field-grid">
+                  <label>기본 삽입 폭 (mm)<input type="number" id="master-mm-input" min="60" max="350" value="${esc(masterDraft.mm)}"></label>
+                  <label>SVG 최적화 프로파일<select id="master-svg-prof-sel">${profOpts}</select></label>
+                </div>
+                <div class="row grow" style="margin-top:10px;">
+                  <button type="button" class="primary" id="master-apply-all-btn" data-action="master-apply-all">전체 보드 일괄 적용 (${project.boards.length}개)</button>
+                  <button type="button" data-action="master-reset-custom-hex">HEX 초기화</button>
+                </div>
+              </div>
+              <div class="master-col">
+                <div class="ttp-sec-title">2. 전체 보드 프리플라이트 신호등 &amp; ZIP 일괄 납품</div>
+                <div class="tl-summary-bar">
+                  <span class="tl-pill tl-green"><span class="tl-dot"></span>인쇄 적합 ${dash.green}</span>
+                  <span class="tl-pill tl-amber"><span class="tl-dot"></span>주의 ${dash.amber}</span>
+                  <span class="tl-pill tl-red"><span class="tl-dot"></span>차단·PII ${dash.red}</span>
+                </div>
+                <div class="dash-table-wrap">
+                  <table class="preflight-table master-dash-table">
+                    <thead><tr><th>#</th><th>보드 제목</th><th>상태</th><th>폭</th><th>최소 글자</th><th>SVG</th></tr></thead>
+                    <tbody>${dashRowsHtml}</tbody>
+                  </table>
+                </div>
+                <div class="zip-delivery-box">
+                  <div class="row" style="justify-content:space-between;">
+                    <strong>원클릭 납품 번들 (.zip)</strong>
+                    <span class="muted num">${esc(C.SVG_PROFILES?.[masterDraft.svgProfile || svgProfile]?.shortLabel || '최적화')} · IR ${embedIROnExport ? 'ON' : 'OFF'}</span>
+                  </div>
+                  <p class="muted" style="margin:4px 0 6px;">그림01_&lt;제목&gt;.svg 형식으로 자동 넘버링·파일명 위생 정리 후 단일 ZIP으로 다운로드합니다.</p>
+                  <div class="row" style="gap:12px;margin-bottom:8px;">
+                    <label class="check-line" style="margin:0;"><input type="checkbox" id="zip-manifest-chk" ${zipIncludeManifest ? 'checked' : ''}> manifest.json 포함</label>
+                    <label class="check-line" style="margin:0;"><input type="checkbox" id="zip-png-chk" ${zipIncludePng ? 'checked' : ''}> PNG(300dpi) 함께 포함</label>
+                  </div>
+                  <button type="button" class="primary" id="master-zip-download-btn" data-action="download-delivery-zip" style="width:100%;" ${dash.red > 0 ? 'disabled title="차단(PII/오류) 항목을 먼저 해소해 주세요."' : ''}>ZIP 일괄 납품 다운로드 (${project.boards.length}종)</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="wb-modal-foot">
+            <button type="button" data-action="close-modal">닫기</button>
+          </div>
+        </div>
+      </div>`;
+      return;
+    }
+    if (activeModal === 'ai-bridge') {
+      const briefRes = typeof C.buildAiEditBrief === 'function'
+        ? C.buildAiEditBrief(b, { request: aiBriefRequest })
+        : { ok: false, prompt: '', approxTokens: 0, maskedCount: 0 };
+      let diffHtml = '';
+      if (aiPatchPreview) {
+        if (!aiPatchPreview.ok) {
+          diffHtml = `<p class="preflight-issue" style="margin-top:8px;">${esc(aiPatchPreview.error || '패치를 분석할 수 없습니다.')}</p>`;
+        } else {
+          const beforeSvg = C.renderBoardSVG(b, { asString: true, editing: false, showChecks: b.showChecks });
+          const afterSvg = C.renderBoardSVG(aiPatchPreview.candidateBoard, { asString: true, editing: false, showChecks: aiPatchPreview.candidateBoard.showChecks });
+          const changeRows = aiPatchPreview.fieldChanges.length
+            ? aiPatchPreview.fieldChanges.map(ch => `<tr>
+                <td><strong>${esc(ch.label)}</strong></td>
+                <td class="diff-before-cell">${esc(ch.before || '(없음)')}</td>
+                <td class="diff-after-cell">${esc(ch.after || '(삭제)')}</td>
+              </tr>`).join('')
+            : '<tr><td colspan="3" class="muted">변경된 항목이 없습니다.</td></tr>';
+          diffHtml = `<div class="ai-diff-preview" id="ai-patch-diff-preview">
+            <div class="ai-diff-head">
+              <strong>Visual Diff 미리보기 (${aiPatchPreview.fieldChanges.length}건 변경 · ${aiPatchPreview.inputType === 'svg' ? 'Layer SVG' : 'JSON 패치'})</strong>
+              <span class="ir-badge on">수락 전까지 원본 유지</span>
+            </div>
+            <div class="ai-diff-visual-grid">
+              <div class="ai-diff-pane">
+                <div class="ai-diff-pane-label">변경 전 (현재 보드)</div>
+                <div class="ai-diff-paper">${beforeSvg}</div>
+              </div>
+              <div class="ai-diff-pane">
+                <div class="ai-diff-pane-label">변경 후 (AI 패치 제안)</div>
+                <div class="ai-diff-paper">${afterSvg}</div>
+              </div>
+            </div>
+            <div class="ai-diff-table-wrap">
+              <table class="preflight-table">
+                <thead><tr><th>변경 위치</th><th>변경 전</th><th>변경 후</th></tr></thead>
+                <tbody>${changeRows}</tbody>
+              </table>
+            </div>
+            <div class="row grow" style="margin-top:10px;">
+              <button type="button" data-action="ai-patch-reject">거절 (원본 유지)</button>
+              <button type="button" class="primary" id="ai-patch-accept-btn" data-action="ai-patch-accept">변경 수락 (Undo 저장)</button>
+            </div>
+          </div>`;
+        }
+      }
+      rootEl.innerHTML = `<div class="wb-modal-backdrop" data-modal-backdrop="1">
+        <div class="wb-modal wb-modal-wide wb-modal-ai" role="dialog" aria-modal="true" aria-labelledby="modal-title-ai">
+          <div class="wb-modal-head">
+            <div class="row">
+              <h2 id="modal-title-ai">AI 핑퐁 · 수정 브리프 &amp; 패치 Diff 수락</h2>
+              <div class="stage-view-seg" role="tablist">
+                <button type="button" data-action="ai-bridge-tab" data-tab="brief" aria-pressed="${aiBridgeTab === 'brief'}">1. 수정 브리프 복사</button>
+                <button type="button" data-action="ai-bridge-tab" data-tab="patch" aria-pressed="${aiBridgeTab === 'patch'}">2. 패치 적용 (Diff)</button>
+              </div>
+            </div>
+            <button type="button" data-action="close-modal" aria-label="닫기">닫기</button>
+          </div>
+          <div class="wb-modal-body ai-modal-body">
+            ${aiBridgeTab === 'brief' ? `
+              <label>수정 요청 메모 (선택)
+                <input id="ai-brief-request" value="${esc(aiBriefRequest)}" placeholder="예: 단계별 문구를 20자 이내로 다듬고 Pattern C 톤으로 통일해 주세요">
+              </label>
+              <div class="row" style="justify-content:space-between;margin:8px 0 4px;">
+                <span class="ttp-sec-title" style="margin:0;">생성된 경량 AI 수정 브리프</span>
+                <span class="muted num">약 ${briefRes.approxTokens}토큰 · PII 자동 마스킹${briefRes.maskedCount ? ' (' + briefRes.maskedCount + '건)' : ''}</span>
+              </div>
+              <textarea id="ai-brief-output" class="json-box ai-brief-box" rows="12" readonly>${esc(briefRes.prompt)}</textarea>
+              <div class="row grow" style="margin-top:8px;">
+                <button type="button" class="primary" data-action="ai-copy-brief">AI 수정 브리프 복사</button>
+                <button type="button" data-action="ai-bridge-tab" data-tab="patch">응답 패치 붙여넣기 →</button>
+              </div>
+            ` : `
+              <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+                <label for="ai-patch-input" style="margin:0;font-weight:600;">AI 응답 JSON 패치 ({ "patch": { ... } }) 또는 Layer SVG 붙여넣기</label>
+                <button type="button" data-action="ai-fill-sample-patch" style="font-size:11.5px;">예시 패치 채우기</button>
+              </div>
+              <textarea id="ai-patch-input" class="json-box ai-patch-box" rows="6" placeholder='{ "patch": { "title": "개선된 추진 절차", "palette": "pattern-c" } }'>${esc(aiPatchInputText)}</textarea>
+              <div class="row grow" style="margin-top:6px;">
+                <button type="button" class="primary" id="ai-patch-analyze-btn" data-action="ai-patch-analyze">변경 전/후 Diff 미리보기</button>
+                <button type="button" data-action="ai-patch-clear">입력 지우기</button>
+              </div>
+              ${diffHtml}
+            `}
+          </div>
+          <div class="wb-modal-foot">
+            <button type="button" data-action="close-modal">닫기</button>
+          </div>
+        </div>
+      </div>`;
     }
   }
 
@@ -14610,7 +16776,8 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     const scr = C.screenProject(project, { mode: screeningMode });
     const b = board();
     const layoutWarns = sceneMode(b) && typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b).length : 0;
-    const hasWarn = !scr.ok || C.analyzePrintMetrics(b).warnings.length > 0 || layoutWarns > 0;
+    const m = C.analyzePrintMetrics(b);
+    const hasWarn = !scr.ok || m.warnings.length > 0 || (m.textBalance?.issueCount || 0) > 0 || layoutWarns > 0;
     mount.querySelectorAll('.wb-rail button[data-drawer]').forEach(btn => {
       btn.setAttribute('aria-selected', String(drawerOpen && btn.dataset.drawer === activeDrawer));
     });
@@ -14622,7 +16789,11 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     updateHeader();
     updateRailAndBody();
     const dEl = $('wb-drawer');
-    if (dEl) dEl.innerHTML = renderDrawer();
+    if (dEl) {
+      dEl.innerHTML = renderDrawer();
+      if (drawerOpen && activeDrawer === 'catalog') hydrateCatalogThumbs();
+      else disconnectCatalogLazy();
+    }
     const iEl = $('wb-inspector');
     if (iEl) iEl.innerHTML = renderInspector();
     renderCanvas();
@@ -14656,13 +16827,17 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         </div>
         <div class="wb-top-right">
           <button type="button" class="ttp-trigger-btn" data-action="open-text-to-plate" title="원고를 붙여넣으면 오프라인에서 도식 3안을 자동 제안합니다">원고 → 도식</button>
+          <button type="button" data-action="open-master-tokens" title="마스터 디자인 토큰 일괄 동기화 및 ZIP 일괄 납품">마스터 · 납품</button>
+          <button type="button" data-action="open-ai-bridge" data-tab="brief" title="AI 수정 브리프 복사 및 응답 패치 Diff 미리보기·수락">AI 핑퐁</button>
           <button type="button" data-action="open">열기</button>
           <input id="file-input" type="file" accept=".json,.svg,.png,application/json,image/svg+xml,image/png" multiple hidden>
+          <input id="custom-font-input" type="file" accept=".woff2,.ttf,font/woff2,font/ttf" hidden>
           <button type="button" data-action="save">저장</button>
           <div class="wb-export-wrap">
             <button type="button" class="primary" data-action="toggle-export">내보내기 ▾</button>
             <div id="export-popover" class="wb-popover" hidden>
               <button type="button" data-action="open-export-preview"><span>최종 출력 미리보기</span><span class="muted">실제 출력</span></button>
+              <button type="button" data-action="open-master-tokens"><span>마스터 스타일 · ZIP 일괄 납품</span><span class="muted">번들</span></button>
               <label class="export-ir-toggle" title="내보내는 PNG/SVG 파일 내부에 원본 도식 구조를 안전하게 내장합니다.">
                 <input type="checkbox" id="export-ir-chk" checked>
                 <span>재편집 원본(IR) 자동 내장</span>
@@ -14742,6 +16917,7 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
             <button type="button" data-action="zoom-fit" title="화면에 도식 전체 맞추기">맞춤</button>
           </div>
           <div id="print-sim-bar" class="print-sim-bar" hidden></div>
+          <div id="balance-tip-bar" class="balance-tip-bar" hidden></div>
           <div id="morph-quickbar" class="morph-quickbar" hidden></div>
           <div id="scene-restore-bar" class="scene-restore-bar" hidden></div>
           <div id="group-edit-bar" class="group-edit-bar" hidden></div>
@@ -14850,25 +17026,49 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     }
   }
 
-  function beginEdit(hit) {
+  function syncInputsForPath(path, rawValue) {
+    if (!path) return;
+    const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(path) : path.replace(/["\\]/g, '\\$&');
+    mount.querySelectorAll(`[data-copy-live-path="${escaped}"], [data-path="${escaped}"]`).forEach(field => {
+      if (field === document.activeElement) return;
+      if (field.tagName === 'INPUT' || field.tagName === 'TEXTAREA') {
+        if (field.value !== rawValue) field.value = rawValue;
+      }
+    });
+  }
+
+  function beginEdit(hit, overridePath = null) {
     finishEdit(true);
-    const path = hit.dataset.path;
+    const path = overridePath || hit?.dataset?.fieldPath || hit?.dataset?.path;
+    if (!path) return;
     const val = get(board(), path);
     if (val === undefined) return;
     selected = path;
     const rect = hit.getBoundingClientRect();
+    const vw = window.innerWidth || 1280;
+    const vh = window.innerHeight || 800;
+    const width = Math.min(vw - 24, Math.max(210, Math.round(rect.width + 20)));
+    const height = Math.min(260, Math.max(58, Math.round(rect.height + 16)));
+    const left = clamp(Math.round(rect.left - 4), 10, Math.max(10, vw - width - 10));
+    const top = clamp(Math.round(rect.top - 22), 10, Math.max(10, vh - height - 34));
     const wrap = document.createElement('div');
+    const head = document.createElement('div');
     const ta = document.createElement('textarea');
+    const koreanLabel = C.formatFieldPathKorean(path, board());
     wrap.className = 'inline-editor-wrap';
-    wrap.style.left = Math.max(4, rect.left) + 'px';
-    wrap.style.top = Math.max(4, rect.top) + 'px';
-    wrap.style.width = Math.max(160, rect.width) + 'px';
-    wrap.style.height = Math.max(52, rect.height) + 'px';
+    wrap.dataset.editPath = path;
+    wrap.style.left = left + 'px';
+    wrap.style.top = top + 'px';
+    wrap.style.width = width + 'px';
+    head.className = 'inline-editor-head';
+    head.innerHTML = `<span class="ellipsis">${esc(koreanLabel)}</span><span class="inline-editor-hint">Enter 확정 · Esc 취소</span>`;
+    ta.style.minHeight = height + 'px';
     ta.value = Array.isArray(val) ? val.join('\n') : String(val ?? '');
-    ta.setAttribute('aria-label', '캔버스 문구 수정');
+    ta.setAttribute('aria-label', koreanLabel + ' 인라인 편집');
+    wrap.appendChild(head);
     wrap.appendChild(ta);
     document.body.appendChild(wrap);
-    const isLines = Array.isArray(val) || hit.dataset.editMode === 'lines';
+    const isLines = Array.isArray(val) || hit?.dataset?.editMode === 'lines';
     editor = { wrap, ta, path, isLines, before: snapshot() };
     ta.addEventListener('input', () => {
       if (!editor) return;
@@ -14879,12 +17079,13 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       } else {
         set(board(), path, isLines ? ta.value.split('\n') : ta.value);
       }
+      syncInputsForPath(path, ta.value);
       renderCanvas();
     });
     ta.addEventListener('keydown', e => {
       if (e.isComposing) return;
       if (e.key === 'Escape') { e.preventDefault(); finishEdit(false); }
-      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || (!isLines && !e.shiftKey))) {
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || !e.shiftKey)) {
         e.preventDefault();
         finishEdit(true);
       }
@@ -15293,6 +17494,204 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       activeModal = 'text-to-plate';
       renderModal();
       setTimeout(() => $('ttp-input')?.focus(), 20);
+      return;
+    }
+    if (action === 'open-master-tokens') {
+      finishEdit(true);
+      exportMenuOpen = false;
+      updateHeader();
+      masterDraft = typeof C.extractMasterTokens === 'function' ? C.extractMasterTokens(project, b) : null;
+      if (masterDraft) masterDraft.svgProfile = svgProfile;
+      activeModal = 'master-tokens';
+      renderModal();
+      return;
+    }
+    if (action === 'master-reset-custom-hex') {
+      if (masterDraft) masterDraft.customPalette = null;
+      renderModal();
+      return;
+    }
+    if (action === 'master-apply-all') {
+      if (!masterDraft || typeof C.applyMasterTokensToProject !== 'function') return;
+      let count = 0;
+      change(() => {
+        const res = C.applyMasterTokensToProject(project, masterDraft, { mutate: true });
+        count = res.updatedCount;
+        svgProfile = res.tokens.svgProfile || svgProfile;
+      });
+      showToast(`마스터 디자인 토큰을 워크스페이스 전체 ${count}개 보드에 일괄 적용했습니다 (⌘Z 실행 취소).`);
+      return;
+    }
+    if (action === 'master-jump-board') {
+      const targetId = el.dataset.id;
+      if (targetId && project.boards.some(item => item.id === targetId)) {
+        project.activeBoardId = targetId;
+        clearSceneSelection();
+        activeModal = null;
+        render();
+        scheduleFitZoom(true);
+      }
+      return;
+    }
+    if (action === 'download-delivery-zip') {
+      if (typeof C.buildWorkspaceDeliveryZip !== 'function') return;
+      const prof = masterDraft?.svgProfile || svgProfile;
+      (async () => {
+        try {
+          const pngMap = new Map();
+          if (zipIncludePng) {
+            status('전체 보드 PNG(300dpi) 렌더링 및 ZIP 패키징 중...');
+            for (const item of project.boards) {
+              const svg = C.renderBoardSVG(item, { editing: false, showChecks: item.showChecks, grayscale });
+              const res = await C.exportBoardPNG(item, svg, { grayscale, embedIR: embedIROnExport, screeningMode });
+              pngMap.set(item.id, new Uint8Array(await res.blob.arrayBuffer()));
+            }
+          }
+          const built = C.buildWorkspaceDeliveryZip(project, {
+            svgProfile: prof,
+            embedIR: embedIROnExport,
+            grayscale,
+            screeningMode,
+            includeManifest: zipIncludeManifest,
+            pngMap: zipIncludePng ? pngMap : null
+          });
+          if (!built.ok || !built.bytes) {
+            showToast(built.reason || 'ZIP 납품 번들을 생성하지 못했습니다.', 'warn', 7000);
+            return;
+          }
+          download(new Blob([built.bytes], { type: 'application/zip' }), built.filename);
+          const kb = (built.totalBytes / 1024).toFixed(1);
+          showToast(`ZIP 일괄 납품 완료 · ${built.filename} (${built.fileCount}개 파일 · ${kb} KB)`);
+        } catch (err) {
+          showToast('ZIP 생성 오류: ' + (err?.message || '오류'), 'warn', 7000);
+        }
+      })();
+      return;
+    }
+    if (action === 'reset-board-custom-palette') {
+      change(() => { delete b.customPalette; });
+      status('팔레트 프리셋 기본 HEX 색상으로 복원했습니다.');
+      return;
+    }
+    if (action === 'load-local-font') {
+      $('custom-font-input')?.click();
+      return;
+    }
+    if (action === 'open-ai-bridge') {
+      finishEdit(true);
+      exportMenuOpen = false;
+      updateHeader();
+      aiBridgeTab = el.dataset.tab === 'patch' ? 'patch' : 'brief';
+      aiPatchPreview = null;
+      activeModal = 'ai-bridge';
+      renderModal();
+      return;
+    }
+    if (action === 'ai-bridge-tab') {
+      aiBridgeTab = el.dataset.tab === 'patch' ? 'patch' : 'brief';
+      renderModal();
+      return;
+    }
+    if (action === 'ai-copy-brief') {
+      const briefRes = typeof C.buildAiEditBrief === 'function' ? C.buildAiEditBrief(b, { request: aiBriefRequest }) : null;
+      if (!briefRes?.ok) return;
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(briefRes.prompt).then(
+          () => showToast(`AI 수정 브리프를 복사했습니다 (약 ${briefRes.approxTokens}토큰 · PII 차단).`),
+          () => showToast('브리프 생성 완료 (텍스트 영역에서 직접 복사하세요).', 'ok')
+        );
+      } else {
+        showToast('브리프 생성 완료 (텍스트 영역에서 직접 복사하세요).', 'ok');
+      }
+      return;
+    }
+    if (action === 'ai-fill-sample-patch') {
+      const sample = {
+        patch: {
+          title: (b.title || '도식') + ' (개선안)',
+          palette: 'pattern-c',
+          cornerStyle: 'sharp',
+          ...(b.kind === 'process' && b.process?.steps?.length ? {
+            process: {
+              steps: b.process.steps.map((s, idx) => idx === 0
+                ? { ...s, title: '핵심 목표 정립', items: ['추진 범위 확정 · 기준 합의'] }
+                : s)
+            }
+          } : {})
+        }
+      };
+      aiPatchInputText = JSON.stringify(sample, null, 2);
+      aiPatchPreview = null;
+      renderModal();
+      return;
+    }
+    if (action === 'ai-patch-clear') {
+      aiPatchInputText = '';
+      aiPatchPreview = null;
+      renderModal();
+      return;
+    }
+    if (action === 'ai-patch-analyze') {
+      const box = $('ai-patch-input');
+      if (box) aiPatchInputText = box.value;
+      aiPatchPreview = typeof C.parseAiPatchInput === 'function'
+        ? C.parseAiPatchInput(aiPatchInputText, b, { screeningMode })
+        : { ok: false, error: 'AI 패치 분석기를 사용할 수 없습니다.' };
+      renderModal();
+      return;
+    }
+    if (action === 'ai-patch-reject') {
+      aiPatchPreview = null;
+      renderModal();
+      showToast('AI 패치 제안을 거절했습니다. 원본 보드는 그대로 유지됩니다.');
+      return;
+    }
+    if (action === 'ai-patch-accept') {
+      if (!aiPatchPreview?.ok || !aiPatchPreview.candidateBoard) return;
+      const accepted = copy(aiPatchPreview.candidateBoard);
+      const count = aiPatchPreview.fieldChanges?.length || 0;
+      aiPatchPreview = null;
+      aiPatchInputText = '';
+      activeModal = null;
+      change(() => {
+        accepted.id = b.id;
+        project.boards[boardIndex()] = accepted;
+        clearSceneSelection();
+      });
+      scheduleFitZoom(true);
+      showToast(`AI 패치 ${count}건을 수락하여 보드에 반영했습니다 (⌘Z 실행 취소 가능).`);
+      return;
+    }
+    if (action === 'open-balance-preflight') {
+      activeDrawer = 'preflight';
+      drawerOpen = true;
+      render();
+      setTimeout(() => {
+        $('preflight-text-balance')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 30);
+      return;
+    }
+    if (action === 'focus-balance-path') {
+      const path = el.dataset.path;
+      if (!path) return;
+      selected = path;
+      if (sceneMode(b)) {
+        mode = 'copy';
+        activeDrawer = 'copy';
+      } else {
+        mode = 'copy';
+        activeDrawer = 'copy';
+      }
+      drawerOpen = true;
+      render();
+      setTimeout(() => {
+        const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(path) : path.replace(/["\\]/g, '\\$&');
+        const field = mount.querySelector(`[data-copy-live-path="${escaped}"], [data-path="${escaped}"]`);
+        if (field) {
+          field.focus();
+          field.scrollIntoView({ block: 'center' });
+        }
+      }, 30);
       return;
     }
     if (action === 'ttp-example') {
@@ -16508,6 +18907,7 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         if (owner) delete owner[k];
       } else {
         set(b, path, value);
+        if (path === 'palette') delete b.customPalette;
       }
     });
   }
@@ -16530,6 +18930,8 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     });
     Storage?.listRecents().then(list => { recentFiles = list; });
 
+    let lastCanvasHitClick = { path: '', time: 0 };
+
     mount.addEventListener('click', e => {
       if (e.target?.dataset?.modalBackdrop === '1') {
         activeModal = null;
@@ -16540,16 +18942,25 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       if (btn) { handleAction(btn.dataset.action, btn, e); return; }
       if (exportMenuOpen && !e.target.closest('.wb-export-wrap')) { exportMenuOpen = false; updateHeader(); }
       if (mode === 'layout' && activeScene()) return;
-      const hit = e.target.closest('[data-hit][data-path]');
+      const hit = e.target.closest('[data-hit][data-path], [data-field-path]');
       if (hit && mode !== 'review') {
-        selected = hit.dataset.path;
+        const hitPath = hit.dataset.fieldPath || hit.dataset.path;
+        const now = Date.now();
+        if (e.detail >= 2 || (lastCanvasHitClick.path === hitPath && now - lastCanvasHitClick.time < 450)) {
+          lastCanvasHitClick = { path: '', time: 0 };
+          e.preventDefault();
+          beginEdit(hit, hitPath);
+          return;
+        }
+        lastCanvasHitClick = { path: hitPath, time: now };
+        if (selected === hitPath && mode !== 'copy') return;
+        selected = hitPath;
         if (mode === 'copy') {
           activeDrawer = 'copy';
           drawerOpen = true;
           render();
           const field = mount.querySelector(`[data-copy-live-path="${CSS.escape(selected)}"]`);
           if (field) {
-            field.focus();
             field.scrollIntoView({ block: 'nearest' });
           }
         } else {
@@ -16561,7 +18972,15 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     mount.addEventListener('dblclick', e => {
       if (mode === 'review') return;
       const sc = activeScene();
-      if (mode === 'layout' && sc) {
+      const hit = e.target.closest('[data-hit][data-path], [data-field-path]');
+      if (hit) {
+        const hitPath = hit.dataset.fieldPath || hit.dataset.path;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!editor || editor.path !== hitPath) beginEdit(hit, hitPath);
+        return;
+      }
+      if (sc) {
         const treeGroup = e.target.closest('[data-action="group-select"]');
         if (treeGroup?.dataset.groupId) {
           e.preventDefault();
@@ -16572,7 +18991,20 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         const nodeEl = e.target.closest('[data-scene-node]');
         if (nodeEl) {
           const picked = sceneItem(nodeEl.dataset.path);
-          if (picked?.item.groupId && editingGroupId !== picked.item.groupId) {
+          const innerHit = nodeEl.querySelector('[data-hit][data-path], [data-field-path]');
+          if (innerHit) {
+            e.preventDefault();
+            e.stopPropagation();
+            beginEdit(innerHit);
+            return;
+          }
+          if (picked && !picked.item.graphic?.kind?.match(/^(rect|ellipse|line|rawSvg)$/)) {
+            e.preventDefault();
+            e.stopPropagation();
+            beginEdit(nodeEl, nodeEl.dataset.path + '.title');
+            return;
+          }
+          if (mode === 'layout' && picked?.item.groupId && editingGroupId !== picked.item.groupId) {
             e.preventDefault();
             enterGroupEdit(picked.item.groupId, nodeEl.dataset.path);
             render();
@@ -16580,8 +19012,15 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
           }
         }
       }
-      const hit = e.target.closest('[data-hit][data-path]');
-      if (hit) { e.preventDefault(); beginEdit(hit); }
+      // Fallback: if single-click re-rendered the SVG right before dblclick, resolve element at pointer coordinates
+      if (e.target.closest('#canvas-grid') && typeof document.elementsFromPoint === 'function') {
+        const under = document.elementsFromPoint(e.clientX, e.clientY);
+        const foundHit = under.map(n => n.closest?.('[data-hit][data-path], [data-field-path]')).find(Boolean);
+        if (foundHit) {
+          e.preventDefault();
+          beginEdit(foundHit);
+        }
+      }
     });
 
     mount.addEventListener('change', e => {
@@ -16625,6 +19064,89 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         return;
       }
       if (el.id === 'diff-base-select') { diffBaseRevId = el.value; renderCanvas(); return; }
+      if (el.id === 'zip-manifest-chk') { zipIncludeManifest = Boolean(el.checked); return; }
+      if (el.id === 'zip-png-chk') { zipIncludePng = Boolean(el.checked); return; }
+      if (el.id === 'master-palette-sel' && masterDraft) {
+        if (Object.hasOwn(C.PALETTES, el.value)) {
+          masterDraft.palette = el.value;
+          masterDraft.customPalette = null;
+          renderModal();
+        }
+        return;
+      }
+      if (el.id === 'master-face-sel' && masterDraft) {
+        if (Object.hasOwn(C.FACES, el.value)) masterDraft.face = el.value;
+        return;
+      }
+      if (el.id === 'master-corner-sel' && masterDraft) {
+        masterDraft.cornerStyle = el.value;
+        return;
+      }
+      if (el.id === 'master-stroke-sel' && masterDraft) {
+        masterDraft.strokeScale = el.value;
+        return;
+      }
+      if (el.id === 'master-mm-input' && masterDraft) {
+        masterDraft.mm = clamp(Math.round(Number(el.value) || 160), 60, 350);
+        return;
+      }
+      if (el.id === 'master-svg-prof-sel' && masterDraft) {
+        if (['used-weights', 'hwpx-lite', 'full-embed'].includes(el.value)) {
+          masterDraft.svgProfile = el.value;
+          svgProfile = el.value;
+          updateHeader();
+          renderModal();
+        }
+        return;
+      }
+      if (el.hasAttribute('data-master-hex-picker') && masterDraft) {
+        const key = el.dataset.masterHexPicker;
+        const hex = el.value.toUpperCase();
+        if (isHex(hex)) {
+          masterDraft.customPalette = { ...(masterDraft.customPalette || {}), [key]: hex };
+          renderModal();
+        }
+        return;
+      }
+      if (el.hasAttribute('data-master-hex-input') && masterDraft) {
+        const key = el.dataset.masterHexInput;
+        const raw = el.value.trim();
+        const hex = raw.startsWith('#') ? raw.toUpperCase() : '#' + raw.toUpperCase();
+        if (isHex(hex)) {
+          el.classList.remove('hex-invalid');
+          masterDraft.customPalette = { ...(masterDraft.customPalette || {}), [key]: hex };
+          renderModal();
+        } else {
+          el.classList.add('hex-invalid');
+        }
+        return;
+      }
+      if (el.hasAttribute('data-board-hex-picker')) {
+        const key = el.dataset.boardHexPicker;
+        const hex = el.value.toUpperCase();
+        if (isHex(hex)) {
+          change(() => {
+            const b = board();
+            b.customPalette = { ...(b.customPalette || {}), [key]: hex };
+          });
+        }
+        return;
+      }
+      if (el.hasAttribute('data-board-hex-input')) {
+        const key = el.dataset.boardHexInput;
+        const raw = el.value.trim();
+        const hex = raw.startsWith('#') ? raw.toUpperCase() : '#' + raw.toUpperCase();
+        if (isHex(hex)) {
+          el.classList.remove('hex-invalid');
+          change(() => {
+            const b = board();
+            b.customPalette = { ...(b.customPalette || {}), [key]: hex };
+          });
+        } else {
+          el.classList.add('hex-invalid');
+        }
+        return;
+      }
       if (el.hasAttribute('data-scene-color-picker')) {
         const target = el.dataset.sceneColorPicker;
         const picked = sceneItem(target);
@@ -16693,7 +19215,22 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       }
       if (el.id === 'copy-replace-find') { copyReplaceFind = el.value; return; }
       if (el.id === 'copy-replace-with') { copyReplaceWith = el.value; return; }
-      if (el.id === 'catalog-search-input') { catalogQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); $('catalog-search-input')?.focus(); return; }
+      if (el.id === 'ai-brief-request') {
+        aiBriefRequest = el.value;
+        const out = $('ai-brief-output');
+        if (out && typeof C.buildAiEditBrief === 'function') {
+          out.value = C.buildAiEditBrief(board(), { request: aiBriefRequest }).prompt;
+        }
+        return;
+      }
+      if (el.id === 'ai-patch-input') { aiPatchInputText = el.value; return; }
+      if (el.hasAttribute('data-board-hex-input') || el.hasAttribute('data-master-hex-input')) {
+        const raw = el.value.trim();
+        const candidate = raw.startsWith('#') ? raw : '#' + raw;
+        el.classList.toggle('hex-invalid', raw.length > 0 && !isHex(candidate));
+        return;
+      }
+      if (el.id === 'catalog-search-input') { catalogQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); hydrateCatalogThumbs(); $('catalog-search-input')?.focus(); return; }
       if (el.id === 'copy-search-input') { copyQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); $('copy-search-input')?.focus(); return; }
       if (el.id === 'layer-search-input') { layerQuery = el.value; $('wb-drawer').innerHTML = renderDrawer(); $('layer-search-input')?.focus(); return; }
       if (el.id === 'icon-search-input') { iconSearch = el.value; $('wb-inspector').innerHTML = renderInspector(); $('icon-search-input')?.focus(); return; }
@@ -16708,6 +19245,33 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       const files = Array.from(e.target.files || []);
       e.target.value = '';
       if (files.length) await ingestFiles(files, null);
+    });
+
+    $('custom-font-input')?.addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file || typeof C.installCustomFont !== 'function') return;
+      try {
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let bin = '';
+        for (let i = 0; i < bytes.length; i += 0x8000) {
+          bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+        }
+        const base64 = btoa(bin);
+        const isTtf = /\.ttf$/i.test(file.name);
+        const fam = /paperlogy|페이퍼로지/i.test(file.name)
+          ? 'Paperlogy'
+          : /freesentation|프리젠테이션/i.test(file.name)
+            ? 'Freesentation'
+            : file.name.replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9가-힣 _-]/g, '').trim() || 'CustomFont';
+        C.installCustomFont({ family: fam, base64, format: isTtf ? 'truetype' : 'woff2', filename: file.name });
+        C.clearTextMeasureCache?.();
+        render();
+        showToast(`로컬 서체 로드 완료 · ${fam} (${file.name})`);
+      } catch (err) {
+        showToast('서체 로드 실패: ' + (err?.message || '오류'), 'warn');
+      }
     });
 
     // Global multi-file drag-and-drop (.json and .svg)
@@ -16844,26 +19408,56 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     root.DiffPlateWorkbench = {
       getState: () => {
         const b = board();
+        const metrics = C.analyzePrintMetrics(b);
+        const drawerEl = $('wb-drawer');
+        const catalogRenderedCount = drawerEl ? drawerEl.querySelectorAll('.catalog-thumb[data-lazy-state="rendered"]').length : 0;
+        const catalogPendingCount = drawerEl ? drawerEl.querySelectorAll('.catalog-thumb[data-lazy-state="pending"]').length : 0;
         return {
           mode, activeDrawer, drawerOpen, inspectorOpen, theme, grayscale, a4Preview,
           stageViewMode, tonerSim, svgProfile,
           zoom, userCustomZoom, activeModal, embedIROnExport, toastMessage,
           boardId: b.id, boardKind: b.kind, morphKey: currentMorphKey(b),
+          palette: b.palette, face: b.face, cornerStyle: b.cornerStyle || 'balanced', strokeScale: b.strokeScale || 'normal',
+          customPalette: b.customPalette || null,
+          masterTokens: project.masterTokens || null,
           responsiveReflow: b.responsiveReflow !== false,
           widthMm: b.mm,
           morphSourceCount: getMorphItemCount(b),
           sceneEnabled: sceneMode(b), boardCount: project.boards.length,
           selectedGroupId, editingGroupId, selected,
+          inlineEditorOpen: Boolean(editor),
+          inlineEditorPath: editor?.path || null,
+          textBalanceCount: metrics.textBalance?.issueCount || 0,
+          textBalanceStatus: metrics.textBalance?.statusLabel || '균형 양호',
           hasPreBakeSnapshot: Boolean(C.findPreBakeRevision(b)),
           catalogCount: allTemplates.length,
           catalogSummary,
+          catalogThumbCacheSize: catalogThumbCache.size,
+          catalogRenderedCount,
+          catalogPendingCount,
           layerCount: b.scene?.layers?.length || 0,
           edgeCount: b.scene?.edges?.length || 0,
           auditIssueCount: sceneMode(b) && typeof C.auditSceneLayout === 'function' ? C.auditSceneLayout(b).length : 0
         };
       },
       getBoard: () => board(),
+      getProject: () => project,
       render: () => render(),
+      buildDeliveryZipBase64: opts => {
+        const built = C.buildWorkspaceDeliveryZip(project, {
+          svgProfile: opts?.svgProfile || masterDraft?.svgProfile || svgProfile,
+          embedIR: embedIROnExport,
+          grayscale,
+          screeningMode,
+          includeManifest: opts?.includeManifest ?? zipIncludeManifest
+        });
+        if (!built.ok || !built.bytes) return built;
+        let bin = '';
+        for (let i = 0; i < built.bytes.length; i += 0x8000) {
+          bin += String.fromCharCode(...built.bytes.subarray(i, i + 0x8000));
+        }
+        return { ok: true, filename: built.filename, fileCount: built.fileCount, totalBytes: built.totalBytes, files: built.files, base64: btoa(bin) };
+      },
       ingestFiles: files => ingestFiles(files, null),
       ingestPayload: (payload, meta) => {
         const res = C.ingestDiagramPayload(payload, meta);

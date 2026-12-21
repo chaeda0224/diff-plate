@@ -293,15 +293,25 @@
     // Keep the smallest labels readable down to the 75 mm preset (and enforce >= 8.0 pt when responsive reflow is active).
     const minPtFloor = reflowActive ? (options.reflow?.targetMinFontPt || 8.0) : SMALL_FONT_PT;
     const body = compact ? Math.max(20, Math.ceil(minPtFloor / printPoint(Math.max(60, board.mm), WIDTH))) : BODY;
-    const selected = Core.PALETTES[board.palette] || Core.PALETTES.cobalt;
+    const selected = typeof Core.resolveBoardPalette === 'function'
+      ? Core.resolveBoardPalette(board)
+      : (Core.PALETTES[board.palette] || Core.PALETTES.cobalt);
     const original = compact ? { ...selected, border: selected.muted } : selected;
     const isGray = Boolean(options.grayscale);
     const palette = isGray ? Object.fromEntries(Object.entries(original).map(([key, value]) => [key, grayscale(value)])) : original;
     const generous = board.cardPadding === 'generous';
+    const strokeMult = typeof Core.resolveBoardStrokeMultiplier === 'function'
+      ? Core.resolveBoardStrokeMultiplier(board)
+      : 1;
+    const radius = (base = 8) => typeof Core.resolveBoardCornerRadius === 'function'
+      ? Core.resolveBoardCornerRadius(board, base)
+      : base;
     return {
       board, palette, face: Core.FACES[board.face] || Core.FACES.reportPair,
-      compact, reflowActive, body, margin, inner: WIDTH - margin * 2, stroke: compact ? 2.2 : STROKE,
-      wireStroke: compact ? 3.2 : 2.6, arrowSize: compact ? 12 : 10.5,
+      compact, reflowActive, body, margin, inner: WIDTH - margin * 2,
+      stroke: round((compact ? 2.2 : STROKE) * strokeMult),
+      wireStroke: round((compact ? 3.2 : 2.6) * strokeMult), arrowSize: compact ? 12 : 10.5,
+      radius,
       space: value => compact ? Math.round(value * .75) : value,
       leading: board.cardLeading === 'regular' ? REGULAR_LEADING : 1.18,
       cardInset(width, base = 16) {
@@ -321,14 +331,31 @@
     };
   }
 
-  function resolveFieldFont(ctx, heading, weight) {
+  function resolveFieldFont(ctx, heading, weight, role = 'body') {
+    const faceId = ctx.board.face;
+    if (faceId === 'paperlogy-freesentation' || faceId === 'paperlogy') {
+      const isTitleRole = faceId === 'paperlogy' || Boolean(heading || role === 'header' || role === 'badge' || role === 'metric' || Number(weight) >= 700);
+      const snapped = Core.snapEditorialWeight ? Core.snapEditorialWeight(weight) : weight;
+      ctx.editorialWeights.add(snapped);
+      const baseStack = isTitleRole ? ctx.face.titleStack : ctx.face.bodyStack;
+      const runtimeFamily = isTitleRole
+        ? "'Paperlogy', '페이퍼로지', 'Freesentation', '프리젠테이션', \"diff.plate Freesentation\", sans-serif"
+        : "'Freesentation', '프리젠테이션', \"diff.plate Freesentation\", sans-serif";
+      const approxStack = 'Freesentation, sans-serif';
+      return {
+        family: ctx.forExport ? baseStack : runtimeFamily,
+        measureFamily: runtimeFamily,
+        approx: approxStack,
+        textClass: isTitleRole ? 'dp-font-title' : 'dp-font-body'
+      };
+    }
     const baseStack = heading ? ctx.face.titleStack : ctx.face.bodyStack;
-    const usesFreesentation = ctx.board.face === 'freesentation' || (ctx.board.face === 'reportPair' && heading);
-    if (!usesFreesentation) return { family: baseStack, approx: baseStack };
+    const usesFreesentation = faceId === 'freesentation' || (faceId === 'reportPair' && heading);
+    if (!usesFreesentation) return { family: baseStack, measureFamily: baseStack, approx: baseStack, textClass: undefined };
     const snapped = Core.snapEditorialWeight ? Core.snapEditorialWeight(weight) : weight;
     ctx.editorialWeights.add(snapped);
     const family = Core.editorialFontFamily ? Core.editorialFontFamily(snapped) : baseStack;
-    return { family, approx: baseStack };
+    return { family, measureFamily: family, approx: baseStack, textClass: undefined };
   }
 
   function inferFieldRole(path, style) {
@@ -380,13 +407,14 @@
     const alignOffset = align === 'center' ? width / 2 : align === 'right' ? width : 0;
     const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
     const weight = style.weight || (heading ? 700 : 500);
-    const { family, approx } = resolveFieldFont(ctx, heading, weight);
-    const measure = textMeasure(size, family, weight, approx);
+    const fieldRole = inferFieldRole(path, style);
+    const { family, measureFamily, approx, textClass } = resolveFieldFont(ctx, heading, weight, fieldRole);
+    const measure = textMeasure(size, measureFamily || family, weight, approx);
     const baseWrapped = wrap(clean, width, size, measure);
     let ragResult = null;
     const useRagEngine = (ctx.ragMode !== 'off' || Boolean(ctx.ragAudit)) && typeof Core.computeGoodRagLines === 'function';
     if (useRagEngine && clean.trim()) {
-      const role = inferFieldRole(path, style);
+      const role = fieldRole;
       const evalMode = ctx.ragMode !== 'off' ? ctx.ragMode : (ctx.ragAuditMode || 'natural');
       ragResult = Core.computeGoodRagLines(clean, {
         maxWidth: width,
@@ -420,7 +448,7 @@
         }));
     const height = Math.ceil(size * (style.endLeading ?? REGULAR_LEADING)) + (lines.length - 1) * lineHeight;
     const hit = ctx.editing && path ? {
-      'data-hit': '1', 'data-path': path, 'data-edit-mode': isLines ? 'lines' : 'text',
+      'data-hit': '1', 'data-path': path, 'data-field-path': path, 'data-edit-mode': isLines ? 'lines' : 'text',
       'data-item-id': id, 'data-item-kind': kind
     } : {};
     return {
@@ -454,7 +482,7 @@
               }, fragments.map(escape).join(mark));
             }).join('');
             text = tag('text', {
-              x: tx, y: firstY, 'text-anchor': anchor,
+              x: tx, y: firstY, 'text-anchor': anchor, class: textClass,
               'font-size': size, 'font-family': family, 'font-weight': weight, fill: color,
               'data-good-rag': ctx.ragMode
             }, spans);
@@ -465,7 +493,7 @@
             const fragments = ctx.checks ? value.split(MARK) : [value];
             const mark = tag('tspan', { class: 'check-overlay' }, escape(MARK));
             return tag('text', {
-              x: round(x + alignOffset), y: round(y + index * lineHeight + size), 'text-anchor': anchor,
+              x: round(x + alignOffset), y: round(y + index * lineHeight + size), 'text-anchor': anchor, class: textClass,
               'font-size': size, 'font-family': family, 'font-weight': weight, fill: color,
               textLength: fitLength, lengthAdjust: fitLength === undefined ? undefined : 'spacingAndGlyphs'
             }, fragments.map(escape).join(mark));
@@ -503,7 +531,7 @@
     const stroke = check ? p.checkBorder : style.stroke || p.border;
     const strokeWidth = style.strokeWidth ?? ctx.stroke;
     const strokeDash = check ? '5 3' : style.strokeDash;
-    const layout = rect(x, y, w, h, { rx: style.radius ?? 8, fill, stroke, 'stroke-width': strokeWidth,
+    const layout = rect(x, y, w, h, { rx: ctx.radius(style.radius ?? 8), fill, stroke, 'stroke-width': strokeWidth,
       'stroke-dasharray': strokeDash });
     const marker = style.check && (ctx.checks || !ctx.forExport) ? tag('g', {
       class: 'check-overlay', display: ctx.checks ? undefined : 'none', 'aria-hidden': 'true'
@@ -2152,11 +2180,24 @@
     700: 'Freesentation 7 Bold', 800: 'Freesentation 8 ExtraBold'
   };
 
-  function graphicFont(ctx, weight) {
-    if (ctx.board.face !== 'freesentation' && ctx.board.face !== 'reportPair') return ctx.face.titleStack;
+  function graphicFont(ctx, weight, role = '') {
+    if (ctx.board.face === 'paperlogy-freesentation' || ctx.board.face === 'paperlogy') {
+      const isTitle = ctx.board.face === 'paperlogy' || role === 'header' || role === 'badge' || role === 'metric' || Number(weight) >= 700;
+      const snapped = Core.snapEditorialWeight ? Core.snapEditorialWeight(weight) : weight;
+      ctx.editorialWeights.add(snapped);
+      const runtime = isTitle
+        ? "'Paperlogy', '페이퍼로지', 'Freesentation', '프리젠테이션', \"diff.plate Freesentation\", sans-serif"
+        : "'Freesentation', '프리젠테이션', \"diff.plate Freesentation\", sans-serif";
+      const exported = isTitle ? ctx.face.titleStack : ctx.face.bodyStack;
+      return { family: ctx.forExport ? exported : runtime, measureFamily: runtime };
+    }
+    if (ctx.board.face !== 'freesentation' && ctx.board.face !== 'reportPair') {
+      return { family: ctx.face.titleStack, measureFamily: ctx.face.titleStack };
+    }
     const snapped = Core.snapEditorialWeight ? Core.snapEditorialWeight(weight) : weight;
     ctx.editorialWeights.add(snapped);
-    return Core.editorialFontFamily?.(snapped) || '"' + (freesentationNames[snapped] || freesentationNames[400]) + '", ' + ctx.face.titleStack;
+    const fam = Core.editorialFontFamily?.(snapped) || '"' + (freesentationNames[snapped] || freesentationNames[400]) + '", ' + ctx.face.titleStack;
+    return { family: fam, measureFamily: fam };
   }
 
   function wrapGraphicText(text, width, measure) {
@@ -2183,8 +2224,10 @@
     const original = node.title || '';
     const title = ctx.checks ? original : original.replaceAll(MARK, '');
     const visible = Boolean(title.trim());
-    const family = visible ? graphicFont(ctx, weight) : ctx.face.titleStack;
-    const measure = textMeasure(size, family, weight, ctx.face.titleStack);
+    const fontInfo = visible ? graphicFont(ctx, weight, node.role || '') : { family: ctx.face.titleStack, measureFamily: ctx.face.titleStack };
+    const family = fontInfo.family;
+    const measureFamily = fontInfo.measureFamily;
+    const measure = textMeasure(size, measureFamily, weight, ctx.face.titleStack);
     const baseLines = visible ? wrapGraphicText(title, w, measure) : [];
     let ragResult = null;
     const useRagEngine = visible && (ctx.ragMode !== 'off' || Boolean(ctx.ragAudit)) && typeof Core.computeGoodRagLines === 'function';
@@ -2215,7 +2258,7 @@
     let requiredWidth = 0;
     let top = Infinity;
     let bottom = -Infinity;
-    if (measuringCanvas && visible) measuringCanvas.font = weight + ' ' + size + 'px ' + family;
+    if (measuringCanvas && visible) measuringCanvas.font = weight + ' ' + size + 'px ' + measureFamily;
     let text = '';
     if (ragApplied) {
       const nonEmpty = [];
@@ -2276,7 +2319,7 @@
       }).join('');
     }
     const hit = ctx.editing ? {
-      'data-hit': '1', 'data-path': path + '.title', 'data-edit-mode': 'lines',
+      'data-hit': '1', 'data-path': path + '.title', 'data-field-path': path + '.title', 'data-edit-mode': 'lines',
       'data-item-id': node.id, 'data-item-kind': 'scene'
     } : {};
     const emptyBox = ctx.editing && !visible ? rect(x, y, w, h, { fill: 'transparent', 'pointer-events': 'all' }) : '';
@@ -2445,7 +2488,7 @@
     };
     const selected = sceneSelected(ctx, path);
     const background = isPlain ? '' : rect(x, y, w, h, {
-      rx: isFrame || style === 'metric' ? 11 : 7,
+      rx: ctx.radius(isFrame || style === 'metric' ? 11 : 7),
       fill: dark ? colors.dark : style === 'outline' ? p.paper : colors.fill,
       stroke: dark ? colors.dark : isFrame ? p.border : colors.ink,
       'stroke-width': style === 'metric' ? 2.2 : 1.2
@@ -3108,8 +3151,13 @@
     const fontCSS = options.forExport && options.includeFonts !== false && fontWeightsToEmbed.length
       ? Core.editorialFontCSS?.(fontWeightsToEmbed)
       : '';
+    const customFontCss = options.includeFonts !== false ? (Core.customFontCSS?.() || '') : '';
+    const pairFontCss = (activeBoard.face === 'paperlogy-freesentation' || activeBoard.face === 'paperlogy')
+      ? '.dp-font-title{font-family:' + ctx.face.titleStack + ';}.dp-font-body{font-family:' + ctx.face.bodyStack + ';}'
+      : '';
+    const combinedStyle = [fontCSS, customFontCss, pairFontCss].filter(Boolean).join('');
     const grayFilter = ctx.grayscale ? tag('filter', { id: 'dp-grayscale' }, tag('feColorMatrix', { type: 'saturate', values: '0' })) : '';
-    const defsInner = (fontCSS ? tag('style', {}, escape(fontCSS)) : '') + grayFilter;
+    const defsInner = (combinedStyle ? tag('style', {}, escape(combinedStyle)) : '') + grayFilter;
     const defs = defsInner ? tag('defs', {}, defsInner) : '';
     const backdrop = rect(0, 0, WIDTH, height, { fill: '#ffffff' });
     const title = ctx.checks ? activeBoard.title : activeBoard.title.replaceAll(MARK, '').trim() || '도식';
@@ -3210,7 +3258,7 @@
       if (minFontPt < 10) warnings.push('최소 글자가 10 pt 미만입니다. 글자 크기를 키워 주세요.');
       else if (minFontPt < 12) warnings.push('최소 글자가 12 pt 미만입니다.');
     } else if (minFontPt < SMALL_FONT_PT) {
-      warnings.push('초소형 축소 시 가독성 위험 — 축소 고가독성 모드를 켜거나 항목을 줄여 주세요');
+      warnings.push('초소형 축소 시 가독성 위험 · 축소 고가독성 모드를 켜거나 항목을 줄여 주세요');
     }
     if (minStrokePt < .5) warnings.push('최소 선이 0.5 pt 미만입니다');
     const reflow = typeof Core.resolveReflowBoard === 'function'
@@ -3219,12 +3267,16 @@
     const bwContrast = typeof Core.auditBwContrast === 'function'
       ? Core.auditBwContrast(board)
       : { ok: true, issueCount: 0, warnings: [], minRatio: 21 };
+    const textBalance = typeof Core.auditTextBalance === 'function'
+      ? Core.auditTextBalance(board)
+      : { ok: true, issueCount: 0, imbalanceCount: 0, safeMarginCount: 0, statusLabel: '균형 양호', issues: [] };
     return {
       widthMm, heightMm, pxW, pxH, minFontPt, minStrokePt, tier, warnings,
       profile: reflow.profile,
       reflowActive: Boolean(reflow.active),
       reflowNote: reflow.layoutNote || '',
-      bwContrast
+      bwContrast,
+      textBalance
     };
   }
 

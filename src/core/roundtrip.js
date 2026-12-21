@@ -171,6 +171,15 @@
       cardLeading: normalized.cardLeading || 'tight',
       data: Core.clone(normalized[engine])
     };
+    if (normalized.customPalette && typeof normalized.customPalette === 'object') {
+      boardPayload.customPalette = Core.clone(normalized.customPalette);
+    }
+    if (normalized.cornerStyle && normalized.cornerStyle !== 'balanced') {
+      boardPayload.cornerStyle = normalized.cornerStyle;
+    }
+    if (normalized.strokeScale && normalized.strokeScale !== 'normal') {
+      boardPayload.strokeScale = normalized.strokeScale;
+    }
     if (normalized.responsiveReflow === false) boardPayload.responsiveReflow = false;
     if (normalized.brief) boardPayload.brief = normalized.brief;
     if (normalized.scene && normalized.scene.enabled !== false) {
@@ -254,6 +263,18 @@
     if (typeof src.showChecks === 'boolean') board.showChecks = src.showChecks;
     if (src.cardPadding === 'balanced' || src.cardPadding === 'generous') board.cardPadding = src.cardPadding;
     if (src.cardLeading === 'tight' || src.cardLeading === 'regular') board.cardLeading = src.cardLeading;
+    if (src.customPalette && typeof src.customPalette === 'object') {
+      const sanitized = typeof Core.sanitizeCustomPalette === 'function'
+        ? Core.sanitizeCustomPalette(src.customPalette)
+        : src.customPalette;
+      if (sanitized) board.customPalette = sanitized;
+    }
+    if (src.cornerStyle === 'sharp' || src.cornerStyle === 'balanced' || src.cornerStyle === 'soft') {
+      board.cornerStyle = src.cornerStyle;
+    }
+    if (src.strokeScale === 'thin' || src.strokeScale === 'normal' || src.strokeScale === 'bold') {
+      board.strokeScale = src.strokeScale;
+    }
 
     const engineData = src.data ?? src[engine];
     if (engineData && typeof engineData === 'object' && !Array.isArray(engineData)) {

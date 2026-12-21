@@ -15,6 +15,10 @@ await import('./roundtrip.js');
 await import('./text-to-plate.js');
 await import('./print-reflow.js');
 await import('./svg-optimize.js');
+await import('./master-tokens.js');
+await import('./zip-bundle.js');
+await import('./text-balance.js');
+await import('./ai-bridge.js');
 await import('./icons.js');
 await import('./editorial-fonts.js');
 await import('./good-rag.js');
@@ -128,7 +132,12 @@ for (const file of ['build.mjs', 'README.md']) {
   if (file.endsWith('.mjs')) execFileSync(process.execPath, ['--check', join(root, file)]);
   assert.equal(C.hasPrivate(src), false, file + ' 개인정보 형식 후보');
 }
-for (const cleanFile of ['docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg', 'src/core/good-rag.js', 'src/core/roundtrip.js', 'src/core/text-to-plate.js', 'src/core/print-reflow.js', 'src/core/svg-optimize.js', 'src/ui/app.js', 'src/ui/styles.css']) {
+for (const cleanFile of [
+  'docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg', 'src/core/good-rag.js',
+  'src/core/roundtrip.js', 'src/core/text-to-plate.js', 'src/core/print-reflow.js', 'src/core/svg-optimize.js',
+  'src/core/master-tokens.js', 'src/core/zip-bundle.js', 'src/core/text-balance.js', 'src/core/ai-bridge.js',
+  'src/ui/app.js', 'src/ui/styles.css'
+]) {
   const txt = readFileSync(join(root, cleanFile), 'utf8');
   assert.equal(txt.includes('\u2014'), false, cleanFile + ' em-dash 금지');
   assert.equal(txt.includes('/Us' + 'ers/'), false, cleanFile + ' 로컬 경로 금지');
@@ -1165,3 +1174,184 @@ for (const pid of ['full-embed', 'used-weights', 'hwpx-lite']) {
 // Restore lightweight test stubs after real font measurement
 C.installEditorialFonts({ 400: 'AAAA', 500: 'BBBB', 600: 'CCCC', 700: 'DDDD', 800: 'EEEE' });
 console.log(`초경량 SVG 3단 최적화 — full(${Math.round(fullBytes / 1024)}KB) → used(${Math.round(usedBytes / 1024)}KB) → hwpx-lite(${(liteBytes / 1024).toFixed(1)}KB, -${dietAnalysis.profiles['hwpx-lite'].savingsVsFullPct}%) + IR 100% 라운드트립 통과`);
+
+// =========================================================================
+// Phase 3: Master Design Tokens + Pattern C + Paperlogy + Pure-JS ZIP + AI Bridge + Text Balance
+// =========================================================================
+
+// 1) Pattern C palette HEX, custom HEX override, Paperlogy+Freesentation, cornerStyle & strokeScale, Master sync
+const patC = C.PALETTES['pattern-c'];
+assert.ok(patC, 'pattern-c preset must exist');
+assert.equal(patC.primary, '#1E56A8');
+assert.equal(patC.secondary, '#142F45');
+assert.equal(patC.accent, '#2B6CB0');
+assert.equal(patC.tint, '#EDF3F7');
+assert.equal(patC.headerTint, '#DCE8F0');
+assert.equal(patC.border, '#9CB6CF');
+
+const p3Board = C.clone(processBoard);
+p3Board.palette = 'pattern-c';
+p3Board.face = 'paperlogy-freesentation';
+p3Board.cornerStyle = 'sharp';
+p3Board.strokeScale = 'bold';
+p3Board.customPalette = { accent: '#0D7A5F' };
+assert.ok(C.validBoard(p3Board), 'Phase 3 tokenized board must pass validBoard');
+const resolvedP3Pal = C.resolveBoardPalette(p3Board);
+assert.equal(resolvedP3Pal.primary, '#1E56A8');
+assert.equal(resolvedP3Pal.accent, '#0D7A5F');
+
+const p3Svg = C.renderBoardSVG(p3Board, { asString: true, editing: true });
+assert.match(p3Svg, /#1E56A8/i, 'Pattern C primary HEX must render in SVG');
+assert.match(p3Svg, /#0D7A5F/i, 'custom accent HEX must render in SVG');
+assert.match(p3Svg, /Paperlogy/, 'Paperlogy font stack must appear in SVG');
+assert.match(p3Svg, /Freesentation/, 'Freesentation body font stack must appear in SVG');
+assert.match(p3Svg, /<style>[^<]*\.dp-font-title\{font-family:[^<]*Paperlogy/, 'Paperlogy <style> rule must be emitted');
+assert.match(p3Svg, /\brx="2"/, 'sharp cornerStyle must emit rx="2"');
+assert.match(p3Svg, /data-field-path="process\.steps\.0\.title"/, 'data-field-path must be emitted for inline editing');
+
+const p3LiteSvg = C.serializeSVGForExport(p3Board, null, { svgProfile: 'hwpx-lite', embedIR: true });
+assert.match(p3LiteSvg, /Paperlogy/, 'hwpx-lite optimization must preserve Paperlogy title font stack');
+const p3Restored = C.extractIRFromSVG(p3LiteSvg);
+assert.equal(p3Restored.ok, true);
+assert.equal(p3Restored.board.palette, 'pattern-c');
+assert.equal(p3Restored.board.face, 'paperlogy-freesentation');
+assert.equal(p3Restored.board.cornerStyle, 'sharp');
+assert.equal(p3Restored.board.strokeScale, 'bold');
+assert.equal(p3Restored.board.customPalette.accent, '#0D7A5F');
+
+// Master token batch sync across all boards in workspace
+const wsProj = C.clone(project);
+const syncRes = C.applyMasterTokensToProject(wsProj, {
+  palette: 'pattern-c',
+  customPalette: { primary: '#1E56A8', accent: '#1D4ED8' },
+  face: 'paperlogy-freesentation',
+  cornerStyle: 'sharp',
+  strokeScale: 'normal',
+  mm: 160,
+  dpi: 300,
+  svgProfile: 'hwpx-lite'
+});
+assert.equal(syncRes.ok, true);
+assert.equal(syncRes.updatedCount, wsProj.boards.length);
+assert.ok(C.validateProject(syncRes.project), 'project after master token sync must validate cleanly');
+for (const b of syncRes.project.boards) {
+  assert.equal(b.palette, 'pattern-c');
+  assert.equal(b.face, 'paperlogy-freesentation');
+  assert.equal(b.cornerStyle, 'sharp');
+  assert.equal(b.customPalette.accent, '#1D4ED8');
+}
+const dash = C.evaluateWorkspacePreflight(syncRes.project, { svgProfile: 'hwpx-lite', screeningMode: 'strict' });
+assert.equal(dash.total, syncRes.project.boards.length);
+assert.equal(dash.red, 0, 'clean workspace must have 0 red boards');
+console.log('마스터 디자인 토큰 — Pattern C HEX·Paperlogy+Freesentation·직각(2px)·전체 보드 동기화 및 대시보드 통과');
+
+// 2) Pure-JS Zero-Dependency ZIP Bundle (STORE + IEEE CRC32 + UTF-8 Korean filenames + IR roundtrip inside ZIP)
+const zipDelivery = C.buildWorkspaceDeliveryZip(syncRes.project, {
+  svgProfile: 'hwpx-lite',
+  embedIR: true,
+  includeManifest: true,
+  screeningMode: 'strict'
+});
+assert.equal(zipDelivery.ok, true, 'ZIP delivery must succeed: ' + zipDelivery.reason);
+assert.ok(zipDelivery.bytes instanceof Uint8Array);
+assert.equal(zipDelivery.bytes[0], 0x50); // P
+assert.equal(zipDelivery.bytes[1], 0x4b); // K
+assert.equal(zipDelivery.bytes[2], 0x03);
+assert.equal(zipDelivery.bytes[3], 0x04);
+// Verify EOCD PK\x05\x06 at end
+const eocdPos = zipDelivery.bytes.length - 22;
+assert.equal(zipDelivery.bytes[eocdPos], 0x50);
+assert.equal(zipDelivery.bytes[eocdPos + 1], 0x4b);
+assert.equal(zipDelivery.bytes[eocdPos + 2], 0x05);
+assert.equal(zipDelivery.bytes[eocdPos + 3], 0x06);
+
+const parsedZip = C.parseZipEntries(zipDelivery.bytes);
+assert.equal(parsedZip.ok, true, 'ZIP parse & CRC32 verify must pass: ' + parsedZip.error);
+assert.equal(parsedZip.entryCount, syncRes.project.boards.length + 1, 'N SVG files + manifest.json');
+assert.ok(parsedZip.entries[0].name.startsWith('그림01_') && parsedZip.entries[0].name.endsWith('.svg'), 'Korean numbered SVG filename: ' + parsedZip.entries[0].name);
+const firstZipSvg = parsedZip.entries[0].text();
+const zipSvgIr = C.extractIRFromSVG(firstZipSvg);
+assert.equal(zipSvgIr.ok, true);
+assert.equal(zipSvgIr.found, true);
+assert.equal(zipSvgIr.board.title, syncRes.project.boards[0].title);
+assert.equal(zipSvgIr.board.palette, 'pattern-c');
+const manifestEntry = parsedZip.entries.find(e => e.name === 'manifest.json');
+assert.ok(manifestEntry, 'manifest.json must be in ZIP');
+const manifestJson = JSON.parse(manifestEntry.text());
+assert.equal(manifestJson.boardCount, syncRes.project.boards.length);
+assert.equal(manifestJson.svgProfile, 'hwpx-lite');
+assert.equal(C.hasPrivate(manifestEntry.text()), false, 'manifest.json hygiene clean');
+
+// PII board must block ZIP creation
+const piiZipProj = C.clone(syncRes.project);
+piiZipProj.boards[0].title = '문의 user' + String.fromCharCode(64) + 'example.test';
+const blockedZip = C.buildWorkspaceDeliveryZip(piiZipProj, { screeningMode: 'strict' });
+assert.equal(blockedZip.ok, false);
+assert.equal(blockedZip.blocked, true);
+console.log(`순수 JS ZIP 일괄 납품 — ${parsedZip.entryCount}파일(${(zipDelivery.totalBytes / 1024).toFixed(1)}KB)·CRC32·한글파일명·내부 SVG IR 복원·PII 차단 통과`);
+
+// 3) AI Ping-Pong Brief & Patch Diff (Accept / Reject lossless, PII zero)
+const piiSourceBoard = C.clone(processBoard);
+piiSourceBoard.process.steps[0].title = '문의 user' + String.fromCharCode(64) + 'example.test';
+const briefWithMask = C.buildAiEditBrief(piiSourceBoard, { request: '간결하게 다듬어 주세요' });
+assert.equal(briefWithMask.ok, true);
+assert.equal(C.hasPrivate(briefWithMask.prompt), false, 'AI brief must mask all PII automatically');
+assert.ok(briefWithMask.approxTokens > 80 && briefWithMask.approxTokens < 1200, 'brief token budget reasonable: ' + briefWithMask.approxTokens);
+
+const baseForPatch = C.clone(processBoard);
+const baseBeforeStr = JSON.stringify(baseForPatch);
+const patchPayload = JSON.stringify({
+  patch: {
+    title: 'AI 개선 추진 절차',
+    palette: 'pattern-c',
+    cornerStyle: 'sharp',
+    process: {
+      steps: [
+        { id: 's1', code: '01', title: '핵심 목표 정립', items: ['범위 확정'] },
+        ...baseForPatch.process.steps.slice(1)
+      ]
+    }
+  }
+});
+const parsedPatch = C.parseAiPatchInput(patchPayload, baseForPatch);
+assert.equal(parsedPatch.ok, true, 'AI JSON patch must parse cleanly: ' + parsedPatch.error);
+assert.equal(JSON.stringify(baseForPatch), baseBeforeStr, 'parseAiPatchInput must NEVER mutate original board (reject lossless)');
+assert.equal(parsedPatch.candidateBoard.title, 'AI 개선 추진 절차');
+assert.equal(parsedPatch.candidateBoard.palette, 'pattern-c');
+assert.equal(parsedPatch.candidateBoard.cornerStyle, 'sharp');
+assert.equal(parsedPatch.candidateBoard.process.steps[0].title, '핵심 목표 정립');
+assert.ok(parsedPatch.fieldChanges.length >= 3, 'diff must list changed fields');
+assert.ok(C.validBoard(parsedPatch.candidateBoard), 'accepted candidate must pass validBoard');
+
+// AI patch with PII must be blocked
+const piiPatch = C.parseAiPatchInput(JSON.stringify({ patch: { title: 'admin' + String.fromCharCode(64) + 'example.test' } }), baseForPatch);
+assert.equal(piiPatch.ok, false);
+assert.equal(piiPatch.blocked, true);
+console.log('AI 핑퐁 패치 — 경량 브리프 PII 자동 마스킹·JSON 패치 Diff 분석·수락/거절 무손실·PII 차단 통과');
+
+// 4) Per-Slot Text Balance & Safe Margin Guidance Tip (detect -> shorten -> immediately clear)
+for (const cleanInitBoard of project.boards) {
+  const cleanBal = C.auditTextBalance(cleanInitBoard);
+  assert.equal(cleanBal.issueCount, 0, 'INITIAL_PROJECT board "' + cleanInitBoard.title + '" must have 0 balance false positives, got: ' + JSON.stringify(cleanBal.issues));
+}
+const unbalancedBoard = C.clone(processBoard);
+unbalancedBoard.process.steps[1].items = [
+  '세부 실행 과제를 과도하게 길게 서술하여 형제 단계와 글자 수 편차가 크게 발생하고 인쇄 안전여백을 초과하는 상황을 재현합니다'
+];
+const badBal = C.auditTextBalance(unbalancedBoard);
+assert.equal(badBal.ok, false, 'overlong sibling cell must trigger text balance warning');
+assert.ok(badBal.issueCount >= 1);
+const hitIssue = badBal.issues.find(it => it.path === 'process.steps.1.items');
+assert.ok(hitIssue, 'must pinpoint exact path process.steps.1.items');
+assert.equal(hitIssue.locationLabel, '단계 2 · 세부 항목', 'must provide exact Korean location label');
+assert.ok(hitIssue.currentChars > hitIssue.recommendedChars);
+assert.ok(hitIssue.tip.includes('자 이내'), 'tip must include concrete char recommendation');
+const metricsWithBal = C.analyzePrintMetrics(unbalancedBoard);
+assert.equal(metricsWithBal.textBalance.issueCount, badBal.issueCount);
+
+// Shorten text back within recommended range -> warning clears immediately
+unbalancedBoard.process.steps[1].items = ['일정 배정 · 담당 확정'];
+const fixedBal = C.auditTextBalance(unbalancedBoard);
+assert.equal(fixedBal.ok, true, 'shortening text must immediately clear balance warning');
+assert.equal(fixedBal.issueCount, 0);
+console.log('칸별 글자 수 균형·안전여백 가이드 — 불균형/여백 초과 한글 위치·수정 팁 검출 및 축소 시 즉시 해소 통과');

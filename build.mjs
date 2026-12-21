@@ -8,6 +8,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const files = [
   'src/core/schema.js', 'src/core/catalog.js', 'src/core/svg-import.js', 'src/core/ir-convert.js',
   'src/core/roundtrip.js', 'src/core/text-to-plate.js', 'src/core/print-reflow.js', 'src/core/svg-optimize.js',
+  'src/core/master-tokens.js', 'src/core/zip-bundle.js', 'src/core/text-balance.js', 'src/core/ai-bridge.js',
   'src/core/icons.js', 'src/core/good-rag.js', 'src/core/renderer.js', 'src/ui/styles.css', 'src/ui/storage.js', 'src/ui/app.js',
   'assets/diff-plate-wordmark.svg', 'assets/diff-plate-wordmark-dark.svg', 'assets/diff-plate-icon.svg',
   'vendor/icons/catalog.json', 'vendor/icons/NOTICE.txt', 'src/core/editorial-fonts.js', 'src/core/report-examples.json',
@@ -21,6 +22,7 @@ for (const name of files) {
 const [
   schema, catalogModule, svgImport, irConvert,
   roundtripModule, textToPlateModule, printReflowModule, svgOptimizeModule,
+  masterTokensModule, zipBundleModule, textBalanceModule, aiBridgeModule,
   icons, goodRag, renderer, styles, uiStorage, source,
   wordmarkLight, wordmarkDark, icon, iconCatalog, notices, editorialFonts, editorialExamples,
   pilotLayerSvg
@@ -64,6 +66,6 @@ for (const [placeholder, wordmark] of placeholders) {
 const safeScript = value => value.replace(/<\/script/gi, '<\\/script');
 const safeStyle = value => value.replace(/<\/style/gi, '<\\/style');
 const favicon = 'data:image/svg+xml,' + encodeURIComponent(icon);
-const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>diff.plate</title><link rel="icon" type="image/svg+xml" href="${favicon}"><style>${safeStyle(styles)}</style></head><body><div id="diff-plate"></div><script>${safeScript(schema)}</script><script>${safeScript(catalogModule)}</script><script>${safeScript(svgImport)}</script><script>${safeScript(irConvert)}</script><script>${safeScript(roundtripModule)}</script><script>${safeScript(textToPlateModule)}</script><script>${safeScript(printReflowModule)}</script><script>${safeScript(svgOptimizeModule)}</script><script>${safeScript(iconScript)}</script><script>${safeScript(fontScript)}</script><script>${safeScript(goodRag)}</script><script>${safeScript(renderer)}</script><script>${safeScript(reportScript)}</script><script>${safeScript(uiStorage)}</script><script>${safeScript(app)}</script></body></html>`;
+const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>diff.plate</title><link rel="icon" type="image/svg+xml" href="${favicon}"><style>${safeStyle(styles)}</style></head><body><div id="diff-plate"></div><script>${safeScript(schema)}</script><script>${safeScript(catalogModule)}</script><script>${safeScript(svgImport)}</script><script>${safeScript(irConvert)}</script><script>${safeScript(roundtripModule)}</script><script>${safeScript(textToPlateModule)}</script><script>${safeScript(printReflowModule)}</script><script>${safeScript(svgOptimizeModule)}</script><script>${safeScript(masterTokensModule)}</script><script>${safeScript(zipBundleModule)}</script><script>${safeScript(textBalanceModule)}</script><script>${safeScript(aiBridgeModule)}</script><script>${safeScript(iconScript)}</script><script>${safeScript(fontScript)}</script><script>${safeScript(goodRag)}</script><script>${safeScript(renderer)}</script><script>${safeScript(reportScript)}</script><script>${safeScript(uiStorage)}</script><script>${safeScript(app)}</script></body></html>`;
 await writeFile(path.join(root, 'index.html'), html, 'utf8');
 console.log('diff.plate 단일 HTML 번들을 만들었습니다.');

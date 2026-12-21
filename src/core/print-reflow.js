@@ -183,13 +183,15 @@
     } else {
       const reflow = resolveReflowBoard(board);
       const compact = board.scaleMode === 'compact' || reflow.active;
-      const base = Core.PALETTES[board.palette] || Core.PALETTES.cobalt;
+      const base = typeof Core.resolveBoardPalette === 'function'
+        ? Core.resolveBoardPalette(board)
+        : (Core.PALETTES[board.palette] || Core.PALETTES.cobalt);
       const pal = compact ? { ...base, border: base.muted } : base;
       record('bw-primary-paper', 'text', '주제목·배경', pal.primary, pal.paper, 4.5);
       record('bw-ink-tint', 'text', '본문·강조배경', pal.ink, pal.tint, 4.5);
       record('bw-muted-tint', 'text', '보조문구·강조배경', pal.muted, pal.tint, 3.0);
       record('bw-accent-paper', 'text', '강조색·흰배경', pal.accent, pal.paper, 3.0);
-      record('bw-border-paper', 'border', '카드 테두리·배경', pal.border, pal.paper, 3.0);
+      record('bw-border-paper', 'border', '카드 테두리·배경', pal.border, pal.paper, 2.0);
 
       // Check custom styleOverrides nodes
       const nodeOverrides = board.styleOverrides?.nodes || {};
