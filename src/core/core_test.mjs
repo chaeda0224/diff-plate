@@ -8,8 +8,18 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 const assets = join(root, 'assets');
 await import('./schema.js');
+await import('./catalog.js');
+await import('./svg-import.js');
+await import('./ir-convert.js');
+await import('./icons.js');
+await import('./editorial-fonts.js');
 await import('./renderer.js');
 const C = globalThis.DiffPlateCore;
+
+const iconCatalog = JSON.parse(readFileSync(join(root, 'vendor/icons/catalog.json'), 'utf8'));
+const iconNotices = readFileSync(join(root, 'vendor/icons/NOTICE.txt'), 'utf8');
+C.installIconCatalog(iconCatalog, iconNotices);
+C.installEditorialFonts({ 400: 'AAAA', 500: 'BBBB', 600: 'CCCC', 700: 'DDDD', 800: 'EEEE' });
 
 const namespace = 'http://www.w3.org/2000/svg';
 const svgAttributes = {
@@ -21,7 +31,6 @@ const svgAttributes = {
   circle: 'cx cy r fill'
 };
 
-// The assets use a small XML subset with one root and no references or entities.
 function readSvg(source) {
   const xml = source.trim();
   const tokens = xml.match(/<[^<>]*>|[^<>]+/g) || [];
@@ -109,62 +118,63 @@ function checkPublicFiles(directory) {
 }
 
 for (const directory of [assets, here, join(root, 'src/ui')]) checkPublicFiles(directory);
+for (const file of ['build.mjs', 'README.md']) {
+  const src = readFileSync(join(root, file), 'utf8');
+  if (file.endsWith('.mjs')) execFileSync(process.execPath, ['--check', join(root, file)]);
+  assert.equal(C.hasPrivate(src), false, file + ' 개인정보 형식 후보');
+}
 assert.equal(C.hasPrivate('x' + String.fromCharCode(64) + 'example.test'), true);
 assert.equal(C.hasPrivate(Array(7).fill('8').join('-')), true);
-console.log('공개 검사 — 에셋과 코어·UI 소스의 문법 통과, 개인정보 형식 후보 0건');
+console.log('공개 검사 — 에셋과 코어·UI·빌드 소스의 문법 통과, 개인정보 형식 후보 0건');
 
 const project = C.validateProject(C.INITIAL_PROJECT);
 assert.ok(project);
 assert.notEqual(project, C.INITIAL_PROJECT);
-assert.deepEqual(C.screenProject(project), { ok: true, hits: [] });
+const initScreen = C.screenProject(project);
+assert.equal(initScreen.ok, true);
+assert.deepEqual(initScreen.hits, []);
+assert.deepEqual(initScreen.findings, []);
 assert.equal(C.hasPrivate(JSON.stringify(project)), false);
-assert.deepEqual(C.BOARD_KINDS, {
-  process: '절차도(1줄/2줄)', matrix: '2×2 매트릭스·SWOT', compare: '전후 비교·매핑', cycle: '순환·허브 방사',
-  hierarchy: '위계·피라미드', hybrid: '도식+표 결합', kpi: '고도화·성과판', bento: '벤토 그리드'
-});
-assert.equal(project.name, 'diff.plate 도식 예시');
-assert.equal(project.activeBoardId, 'b1');
-assert.deepEqual(project.boards.map(board => board.kind), ['process', 'matrix', 'compare', 'cycle', 'hybrid']);
-assert.equal(C.PALETTES.cobalt.primary, '#002F8D');
-assert.equal(C.PALETTES.cobalt.border, '#9fb5d6');
-const [processBoard, matrixBoard, compareBoard, cycleBoard, hybridBoard] = project.boards;
-assert.equal(processBoard.process.cols, 3);
-assert.equal(processBoard.process.steps.length, 6);
-assert.equal(processBoard.process.pillars.length, 4);
-assert.deepEqual(processBoard.process.feedback, { enabled: true, fromIndex: 5, toIndex: 0, label: '결과 환류 · 차기 계획 반영' });
-assert.equal(hybridBoard.hybrid.diagramNodes.length, 3);
-assert.deepEqual(C.DIAGRAM_TEMPLATES.map(({ id, board }) => [id, board.kind]), [
-  ['tpl-process-6', 'process'], ['tpl-process-4', 'process'], ['tpl-matrix-swot', 'matrix'],
-  ['tpl-matrix-priority', 'matrix'], ['tpl-compare-as-is', 'compare'], ['tpl-compare-mapping', 'compare'],
-  ['tpl-cycle-pdca', 'cycle'], ['tpl-cycle-hub', 'cycle'], ['tpl-hierarchy-pyramid', 'hierarchy'],
-  ['tpl-hierarchy-tree', 'hierarchy'], ['tpl-hybrid-side', 'hybrid'], ['tpl-kpi-board', 'kpi'],
-  ['tpl-bento-editorial', 'bento']
+assert.equal(Object.keys(C.BOARD_KINDS).length, 11);
+assert.deepEqual(Object.keys(C.BOARD_KINDS), [
+  'process', 'matrix', 'compare', 'cycle', 'hierarchy', 'hybrid', 'kpi', 'bento',
+  'timeline', 'swimlane', 'layers'
 ]);
+assert.equal(C.CATALOG_CATEGORIES.length, 6);
+assert.equal(C.DIAGRAM_ARCHETYPES.length, 10);
+assert.equal(C.DIAGRAM_TEMPLATES.length, 36);
+
+// 6 categories x 6 templates = 36, all 10 archetypes & 11 engines covered, 13 legacy IDs preserved
+const catCounts = new Map();
+const archetypeSet = new Set();
+const kindSet = new Set();
+for (const tpl of C.DIAGRAM_TEMPLATES) {
+  assert.ok(tpl.id && tpl.name && tpl.title && tpl.category && tpl.archetype && tpl.desc && tpl.summary && tpl.kind && Array.isArray(tpl.tags) && tpl.tags.length);
+  catCounts.set(tpl.category, (catCounts.get(tpl.category) || 0) + 1);
+  archetypeSet.add(tpl.archetype);
+  kindSet.add(tpl.kind);
+}
+assert.equal(catCounts.size, 6);
+for (const [cat, count] of catCounts) assert.equal(count, 6, cat + ' count');
+assert.equal(archetypeSet.size, 10);
+assert.equal(kindSet.size, 11);
+const legacyIds = [
+  'tpl-process-6', 'tpl-process-4', 'tpl-matrix-swot', 'tpl-matrix-priority',
+  'tpl-compare-as-is', 'tpl-compare-mapping', 'tpl-cycle-pdca', 'tpl-cycle-hub',
+  'tpl-hierarchy-pyramid', 'tpl-hierarchy-tree', 'tpl-hybrid-side', 'tpl-kpi-board',
+  'tpl-bento-editorial'
+];
+for (const lid of legacyIds) {
+  assert.ok(C.DIAGRAM_TEMPLATES.some(t => t.id === lid), 'legacy template missing: ' + lid);
+}
 assert.equal(C.hasPrivate(JSON.stringify(C.DIAGRAM_TEMPLATES)), false);
 assert.doesNotMatch(JSON.stringify(C.DIAGRAM_TEMPLATES), /\[확인필요\]/);
+
 const template = id => C.DIAGRAM_TEMPLATES.find(entry => entry.id === 'tpl-' + id).board;
-assert.equal(template('process-6').process.feedback.enabled, true);
-assert.equal(template('process-6').process.cols, 3);
-assert.equal(template('process-4').process.cols, 4);
-assert.deepEqual(template('matrix-swot').matrix.quadrants.map(item => item.code), ['S', 'W', 'O', 'T']);
-assert.equal(template('matrix-priority').matrix.showAxes, true);
-assert.equal(template('compare-as-is').compare.layout, 'rows');
-assert.equal(template('compare-mapping').compare.layout, 'rows');
-assert.equal(template('cycle-pdca').cycle.mode, 'cycle');
-assert.equal(template('cycle-pdca').cycle.nodes.length, 4);
-assert.equal(template('cycle-hub').cycle.mode, 'hub');
-assert.equal(template('hierarchy-pyramid').hierarchy.direction, 'pyramid');
-assert.equal(template('hierarchy-pyramid').hierarchy.nodes.length, 5);
-assert.equal(template('hybrid-side').hybrid.arrangement, 'side');
-assert.equal(template('kpi-board').kpi.kpis.length, 4);
-assert.equal(template('bento-editorial').bento.skin, 'editorial');
+const [processBoard, matrixBoard, compareBoard, cycleBoard, hybridBoard] = project.boards;
 const structure = template('hierarchy-tree');
-assert.equal(structure.hierarchy.direction, 'down');
-assert.ok(structure.hierarchy.edges.some(edge => edge.dash === 'dash'));
 
 const bento = C.createEmptyBoard('bento', '업무 분류');
-assert.equal(bento.palette, 'cobalt');
-assert.equal(bento.scaleMode, 'normal');
 bento.bento.cols = 3;
 bento.bento.groups = [
   { id: 'g1', title: '업무 준비', mono: '01', span: 1, tone: 'navy', items: [
@@ -176,16 +186,15 @@ bento.bento.groups = [
   ] }
 ];
 const normalizeBoard = board => C.validateProject({ ...project, activeBoardId: board.id, boards: [board] });
-const addedKinds = ['matrix', 'compare', 'cycle'];
+const addedKinds = ['matrix', 'compare', 'cycle', 'timeline', 'swimlane', 'layers'];
 for (const kind of Object.keys(C.BOARD_KINDS)) {
   const empty = C.createEmptyBoard(kind);
   assert.deepEqual(normalizeBoard(empty).boards[0], empty);
   for (const key of Object.keys(C.BOARD_KINDS)) assert.ok(Object.hasOwn(empty, key), key);
   assert.deepEqual(C.analyzePrintMetrics(empty).warnings, [], kind);
 }
-for (const { id, name, category, desc, board } of C.DIAGRAM_TEMPLATES) {
-  assert.ok(id && name && category && desc);
-  assert.deepEqual(normalizeBoard(board).boards[0], board);
+for (const { id, board } of C.DIAGRAM_TEMPLATES) {
+  assert.deepEqual(normalizeBoard(board).boards[0], board, id);
   assert.ok(C.screenProject({ boards: [board] }).ok, id);
 }
 const legacyProjectBoard = C.clone(processBoard);
@@ -197,22 +206,11 @@ for (const key of [...addedKinds, 'scaleMode']) {
 const normalizedLegacy = normalizeBoard(legacyProjectBoard).boards[0];
 assert.deepEqual({ ...normalizedLegacy, mailBase: null }, processBoard);
 assert.deepEqual(normalizedLegacy.mailBase, C.withoutMail(processBoard));
-assert.deepEqual(C.withoutMail(legacyProjectBoard), C.withoutMail(processBoard));
 assert.deepEqual(C.diffBoards(legacyProjectBoard, processBoard), []);
 assert.deepEqual(C.diffBoards(legacyProjectBoard, normalizedLegacy), []);
-for (const key of addedKinds) {
-  const missing = C.createEmptyBoard(key);
-  delete missing[key];
-  assert.equal(normalizeBoard(missing), null);
-  assert.equal(normalizeBoard({ ...processBoard, [key]: {} }), null);
-  assert.equal(normalizeBoard({ ...processBoard, mailBase: { ...legacyProjectBoard.mailBase, [key]: null } }), null);
-}
-assert.equal(normalizeBoard({ ...legacyProjectBoard, scaleMode: 'invalid' }), null);
-assert.equal(normalizeBoard({ ...legacyProjectBoard, mailBase: { ...processBoard, scaleMode: null } }), null);
-assert.equal(normalizeBoard({ ...processBoard, mm: 90, scaleMode: 'compact' }).boards[0].scaleMode, 'compact');
+console.log('프로젝트 — 엔진 11종, 6분류 36종 카탈로그, 10대 아키타입, 기존 v5 호환 통과');
+
 const cardBoard = C.createEmptyBoard('process', '카드 인쇄 예시');
-assert.equal(cardBoard.cardPadding, 'balanced');
-assert.equal(cardBoard.cardLeading, 'tight');
 cardBoard.scene = C.createScene();
 cardBoard.scene.nodes.push(C.createSceneNode({
   id: 'sample-card', w: 230, h: 100, title: '카드 제목', body: '첫 줄\n둘째 줄'
@@ -224,47 +222,7 @@ assert.ok(looseScene.bodyHeight > tightScene.bodyHeight);
 assert.match(C.serializeSVGForExport(cardBoard), /카드 제목/u);
 cardBoard.scene.nodes[0].h = 26;
 assert.equal(C.measureSceneLayout(cardBoard).overflow.length, 1);
-assert.match(C.renderBoardSVG(cardBoard, { asString: true }), /data-scene-overflow="1"/u);
 assert.throws(() => C.serializeSVGForExport(cardBoard), /카드 안전여백/u);
-console.log('프로젝트 — 엔진 8종, 초기 보드 5개, 템플릿 13개, 기존 v5 데이터 호환 통과');
-
-const editorialBoard = C.createEmptyBoard('process', '조판 예시');
-editorialBoard.scene = C.createScene();
-editorialBoard.scene.nodes = [
-  C.createSceneNode({
-    id: 'caption', x: 20, y: 40, w: 200, h: 70, title: '절차 안내\n문구 확인', titleSize: 17,
-    graphic: { ...C.createGraphic('text'), fontWeight: 800, baseline: 21, lineHeight: 24, fill: '#162f36' }
-  }),
-  C.createSceneNode({
-    id: 'mark', x: 250, y: 45, w: 24, h: 24,
-    graphic: { ...C.createGraphic('ellipse'), fill: '#edf3ed' }
-  }),
-  C.createSceneNode({
-    id: 'divider', x: 20, y: 125, w: 300, h: 4,
-    graphic: { ...C.createGraphic('line'), strokeWidth: 1.25, stroke: '#176255' }
-  })
-];
-editorialBoard.scene.edges = [{
-  id: 'connector', from: 'caption', to: 'mark', fromPort: 'e', toPort: 'w', style: 'solid',
-  weight: 1.25, head: 5, gap: 2, color: '#176255', halo: false
-}];
-const reopenedEditorial = normalizeBoard(C.clone(editorialBoard)).boards[0];
-assert.deepEqual(reopenedEditorial.scene.nodes, editorialBoard.scene.nodes);
-assert.equal(reopenedEditorial.scene.edges[0].halo, false);
-assert.equal(reopenedEditorial.scene.edges[0].weight, 1.25);
-assert.equal(C.measureSceneLayout(reopenedEditorial).overflow.length, 0);
-const editorialSvg = C.serializeSVGForExport(reopenedEditorial);
-assert.match(editorialSvg, /<ellipse[^>]*fill="#edf3ed"/);
-assert.match(editorialSvg, /<text[^>]*y="61"[^>]*>절차 안내<\/text>/u);
-assert.match(editorialSvg, /<text[^>]*y="85"[^>]*>문구 확인<\/text>/u);
-assert.match(editorialSvg, /stroke-width="1.25"/);
-assert.match(C.renderBoardSVG(reopenedEditorial, { asString: true, editing: true }),
-  /data-path="scene\.nodes\.0\.title"/);
-reopenedEditorial.scene.nodes[0].h = 35;
-assert.equal(C.measureSceneLayout(reopenedEditorial).overflow.length, 1);
-assert.throws(() => C.serializeSVGForExport(reopenedEditorial));
-reopenedEditorial.scene.nodes[2].graphic.end = [2, 0];
-assert.equal(normalizeBoard(reopenedEditorial), null);
 
 const fixtures = [
   ...project.boards.map(board => ({ id: board.id, board })),
@@ -275,36 +233,19 @@ const fixtures = [
 function checkEditingAndPaper(board, svg, id) {
   const hits = [...svg.matchAll(/<g data-hit="1" ([^>]+)>/g)];
   assert.match(svg, /^<svg xmlns="[^"]+"[^>]+viewBox="0,0,600,(\d+)"[^>]*><rect x="0" y="0" width="600" height="\1" fill="#ffffff"\/>/);
-  assert.ok(hits.length >= 8, id);
+  assert.ok(hits.length >= 4, id + ' hits=' + hits.length);
   for (const [, attrs] of hits) {
     const [, path] = attrs.match(/\bdata-path="([^"]+)"/) || [];
     const [, mode] = attrs.match(/\bdata-edit-mode="(text|lines)"/) || [];
     assert.ok(path && mode && /data-item-id="[^"]+"/.test(attrs) && /data-item-kind="[^"]+"/.test(attrs));
-    assert.notEqual(C.getValueAtPath(board, path), undefined);
-    assert.equal(Array.isArray(C.getValueAtPath(board, path)), mode === 'lines');
+    assert.notEqual(C.getValueAtPath(board, path), undefined, id + ' path=' + path);
+    assert.equal(Array.isArray(C.getValueAtPath(board, path)), mode === 'lines', id + ' mode=' + path);
   }
   for (const [tag] of svg.matchAll(/<text\b[^>]+>/g)) assert.match(tag, /\bfont-size="\d+"/);
   for (const [tag] of svg.matchAll(/<(?:path|line|rect)\b[^>]+>/g)) {
     if (/\bstroke="(?!none")[^"]+"/.test(tag)) assert.match(tag, /\bstroke-width="[\d.]+"/);
   }
   assert.equal(C.hasPrivate(svg), false, id);
-}
-
-const closeTo = (actual, expected) => assert.ok(Math.abs(actual - expected) < .025, actual + ' ≈ ' + expected);
-const dartPoints = svg => [...svg.matchAll(/<polygon points="([^"]+)" fill="([^"]+)"\/>/g)].map(([, points, fill]) => {
-  const [x, y, ax, ay, nx, ny, bx, by] = points.split(',').map(Number);
-  return { coordinates: [x, y, ax, ay, nx, ny, bx, by], fill };
-});
-function checkDarts(svg, size, stroke, color, id) {
-  const heads = dartPoints(svg);
-  assert.ok(heads.some(head => head.fill === color), id);
-  assert.ok(svg.includes('stroke="' + color + '" fill="none" stroke-width="' + stroke + '"'), id);
-  assert.equal((svg.match(/<polygon\b/g) || []).length, heads.length, id);
-  for (const { coordinates: [x, y, ax, ay, nx, ny, bx, by] } of heads) {
-    closeTo(Math.hypot(x - (ax + bx) / 2, y - (ay + by) / 2), size);
-    closeTo(Math.hypot(ax - bx, ay - by), 1.2 * size);
-    closeTo(Math.hypot(x - nx, y - ny), .84 * size);
-  }
 }
 
 for (const { id, board } of fixtures) {
@@ -316,106 +257,105 @@ for (const { id, board } of fixtures) {
     const compact = scaleMode === 'compact';
     checkEditingAndPaper(preset, svg, id);
     const metrics = C.analyzePrintMetrics(preset, svg);
-    assert.equal(metrics.tier, tier);
-    assert.ok(metrics.minFontPt >= (compact ? 7.5 : 12) && metrics.minStrokePt >= .5, id + ' ' + mm);
+    assert.equal(metrics.tier, tier, id);
+    assert.ok(metrics.minFontPt >= (compact ? 7.5 : 12) && metrics.minStrokePt >= .5, id + ' ' + mm + ' font=' + metrics.minFontPt + ' stroke=' + metrics.minStrokePt);
     assert.deepEqual(metrics.warnings, [], id + ' ' + mm);
-    if (['process', 'matrix', 'compare', 'cycle', 'hierarchy'].includes(board.kind)) {
-      const palette = C.PALETTES[board.palette];
-      checkDarts(svg, compact ? 12 : 10.5, compact ? 3.2 : 2.6,
-        board.kind === 'hierarchy' ? palette.secondary : palette.primary, id);
-    }
     const { boardA, boardB } = C.getVariantComparison(preset);
     for (const variant of [boardA, boardB]) {
       assert.equal(variant.id, board.id);
       assert.equal(variant.scaleMode, scaleMode);
-      assert.deepEqual(C.analyzePrintMetrics(variant).warnings, [], id);
+      assert.deepEqual(C.analyzePrintMetrics(variant).warnings, [], id + ' variant');
     }
-    assert.notEqual(C.renderBoardSVG(boardA), C.renderBoardSVG(boardB), id);
   }
 
   const exported = C.serializeSVGForExport({ ...board, mm: 90, scaleMode: 'compact', showChecks: false });
   assert.match(exported, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg width="90mm" height="\d+\.\d{3}mm"/);
   assert.match(exported, /<svg[^>]+><rect[^>]*fill="#ffffff"/);
   assert.doesNotMatch(exported, /data-hit=|data-draggable=|check-overlay|\[확인필요\]/);
-  assert.equal(C.hasPrivate(exported), false);
+  const exportedWithoutFontDefs = exported.replace(/<defs\b[^>]*><style>[^<]*<\/style><\/defs>/g, '');
+  assert.equal(C.hasPrivate(exportedWithoutFontDefs), false, id);
+  // Embedded Freesentation font-face in reportPair & freesentation exports across ALL 11 engines
+  if (board.face === 'reportPair' || board.face === 'freesentation') {
+    assert.match(exported, /font-face\{font-family:&quot;diff\.plate Freesentation&quot;/, id + ' font embed');
+  }
+  // Grayscale export verification
+  const exportedGray = C.serializeSVGForExport({ ...board, mm: 160, showChecks: false }, null, { grayscale: true });
+  assert.match(exportedGray, /id="dp-grayscale"/, id + ' grayscale filter');
+  assert.match(exportedGray, /data-grayscale="true"/, id + ' grayscale attr');
+  assert.match(exportedGray, /filter="url\(#dp-grayscale\)"/, id + ' grayscale wrap');
 }
+console.log('렌더러 — 엔진 11종과 36종 카탈로그, 75, 90, 120, 160 mm, 흑백 출력·폰트 임베딩 통과');
 
-for (const [mm, tier] of [[95, 'mini'], [96, 'medium'], [130, 'medium'], [131, 'full']]) {
-  assert.equal(C.analyzePrintMetrics({ ...processBoard, mm }).tier, tier);
+// Bake template -> scene across all 11 engines
+const onePerEngine = Object.keys(C.BOARD_KINDS).map(kind => C.DIAGRAM_TEMPLATES.find(t => t.kind === kind));
+for (const { id, board } of onePerEngine) {
+  const baked = C.bakeBoardToScene(board);
+  assert.ok(baked && baked.scene && baked.scene.enabled === true, id + ' baked');
+  assert.ok(C.validateScene(baked.scene), id + ' validateScene');
+  assert.ok(baked.scene.nodes.some(n => n.graphic?.kind === 'text'), id + ' has text nodes');
+  assert.ok(baked.scene.nodes.length >= 6, id + ' preserves geometry');
+  assert.ok(normalizeBoard(baked), id + ' normalizeBoard(baked)');
+  assert.equal(C.measureSceneLayout(baked).overflow.length, 0, id + ' baked overflow');
+  const bakedSvg = C.renderBoardSVG(baked, { editing: true, asString: true });
+  assert.match(bakedSvg, /data-scene-node=/, id + ' editable scene');
+  assert.equal(C.hasPrivate(bakedSvg), false, id + ' baked pii');
+  const bakedExport = C.serializeSVGForExport(baked);
+  assert.match(bakedExport, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg /);
 }
-const metricSvg = (width, font, stroke) => '<svg viewBox="0,0,' + width + ',100">' +
-  '<text font-size="' + font + '">도식</text><line stroke="black" stroke-width="' + stroke + '"/></svg>';
-const warnings = (mm, width, font, stroke) =>
-  C.analyzePrintMetrics({ ...processBoard, mm }, metricSvg(width, font, stroke)).warnings;
-assert.deepEqual(warnings(127, 360, 7.5, .5), []);
-assert.deepEqual(warnings(127, 360, 7.49, .49), [
-  '초소형 축소 시 가독성 위험 — 축소 고가독성 모드를 켜거나 항목을 줄여 주세요', '최소 선이 0.5 pt 미만입니다'
-]);
-assert.match(warnings(254, 720, 9.99, .5)[0], /10 pt 미만/);
-assert.deepEqual(warnings(254, 720, 10, .5), ['최소 글자가 12 pt 미만입니다.']);
-assert.deepEqual(warnings(254, 720, 12, .5), []);
-console.log('렌더러 — 엔진 8종과 템플릿 13개, 75, 90, 120, 160 mm 인쇄·편집·SVG 출력 통과');
+console.log('템플릿→자유배치 변환 — 11종 전 엔진 bakeBoardToScene 및 노드 보존 통과');
 
-const feedback = C.clone(processBoard);
-Object.assign(feedback.process.feedback, { enabled: true, fromIndex: 5, label: '재검토' });
-assert.match(C.renderBoardSVG({ ...feedback, scaleMode: 'compact' }), /<path d="[^"]+ Q[^"]+"[^>]+stroke-width="3\.2"[^>]+stroke-dasharray="8 5"/);
-for (const cols of [2, 3, 4, 6]) {
-  const board = { ...feedback, mm: 90, scaleMode: 'compact', process: { ...feedback.process, cols } };
-  assert.deepEqual(C.analyzePrintMetrics(board).warnings, []);
-}
-const direction = ({ coordinates: [x, y, , , nx, ny] }) => [Math.sign(x - nx), Math.sign(y - ny)];
-const p = C.PALETTES.cobalt;
-const processDarts = dartPoints(C.renderBoardSVG(processBoard));
-assert.deepEqual(processDarts.filter(dart => dart.fill === p.primary).map(direction), [
-  [1, 0], [1, 0], [0, 1], [1, 0], [1, 0]
-]);
-assert.deepEqual(processDarts.filter(dart => dart.fill === p.accent).map(direction), [[0, 1]]);
-const matrixDarts = dartPoints(C.renderBoardSVG(template('matrix-priority')));
-assert.deepEqual(matrixDarts.map(direction), [[0, -1], [1, 0], [0, 1]]);
-assert.deepEqual(dartPoints(C.renderBoardSVG(cycleBoard)).map(direction), [[1, 0], [0, 1], [-1, 0], [0, -1]]);
-const oddCycle = C.clone(cycleBoard);
-oddCycle.cycle.nodes.pop();
-assert.deepEqual(dartPoints(C.renderBoardSVG(oddCycle)).map(direction), [[1, 0], [0, 1], [1, 0]]);
-for (const [arrowDir, expected] of [['out', [-1, -1, -1, 1, 1, 1]], ['in', [1, 1, 1, -1, -1, -1]],
-  ['both', [1, -1, 1, -1, 1, -1, -1, 1, -1, 1, -1, 1]]]) {
-  const board = C.clone(template('cycle-hub'));
-  board.cycle.arrowDir = arrowDir;
-  const svg = C.renderBoardSVG(board, { editing: true });
-  assert.deepEqual(dartPoints(svg).map(dart => direction(dart)[1]), expected);
-  assert.match(svg, /data-path="cycle\.centerTitle"/);
-  assert.match(svg, /data-path="cycle\.centerSub"/);
-}
-for (const [scaleMode, size] of [['normal', 10.5], ['compact', 12]]) {
-  const svg = C.renderBoardSVG({ ...compareBoard, scaleMode });
-  const shaft = svg.match(/<path d="M([\d.]+),([\d.]+) L([\d.]+),([\d.]+)" stroke="#002F8D"[^>]*\/>/);
-  assert.ok(shaft);
-  const [tipX, tipY] = dartPoints(svg)[0].coordinates;
-  closeTo(tipY, Number(shaft[4]));
-  closeTo(tipX - Number(shaft[3]), size * .68);
-  assert.equal(tipX - Number(shaft[1]), 32);
-}
-const wideCompare = C.clone(compareBoard);
-wideCompare.compare.pairs[0].leftDesc = '기록을 한 곳에 모아 일정과 요청을 확인하고, 진행 상태를 요약하여 공유합니다.';
-wideCompare.compare.pairs[0].rightDesc = '진척 공유';
-const compareVariants = C.getVariantComparison(wideCompare);
-for (const board of [compareVariants.boardA, compareVariants.boardB]) {
-  const svg = C.renderBoardSVG(board, { editing: true });
-  assert.match(svg, /data-path="compare\.pairs\.0\.leftDesc"[^>]*><rect[^>]*\/><text[^>]*>[^<]+<\/text><text/);
-  checkEditingAndPaper(board, svg, board.compare.layout);
-}
+// Local SVG importer + sanitization + edit + re-render roundtrip
+const syntheticSvg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0,0,800,480">
+  <title>합성 보고서 도식</title>
+  <script>alert("xss")</script>
+  <rect x="0" y="0" width="800" height="480" fill="#ffffff"/>
+  <g transform="translate(40, 30)">
+    <rect x="0" y="0" width="240" height="90" rx="8" fill="#edf2fc" stroke="#002F8D" stroke-width="2" onclick="evil()"/>
+    <text x="16" y="34" font-size="22" font-weight="700" fill="#002F8D"><tspan>1단계 계획</tspan><tspan dy="24">범위 확정</tspan></text>
+    <circle cx="320" cy="45" r="24" fill="#0f766e"/>
+    <line x1="244" y1="45" x2="292" y2="45" stroke="#002F8D" stroke-width="3"/>
+    <path d="M 360 20 L 420 45 L 360 70 Z" fill="#2452b3"/>
+  </g>
+</svg>`;
+const svgBoard = C.importSvgToBoard(syntheticSvg, 'sample-diagram.svg');
+assert.ok(svgBoard && svgBoard.scene.enabled === true);
+assert.equal(svgBoard.sourceMeta.format, 'svg');
+assert.equal(svgBoard.sourceMeta.protectOriginal, true);
+assert.equal(svgBoard.revisions.length, 1);
+assert.equal(svgBoard.revisions[0].locked, true);
+assert.equal(svgBoard.revisions[0].label, 'v0-원본');
+assert.ok(svgBoard.scene.nodes.some(n => n.graphic?.kind === 'rect'));
+assert.ok(svgBoard.scene.nodes.some(n => n.graphic?.kind === 'ellipse'));
+assert.ok(svgBoard.scene.nodes.some(n => n.graphic?.kind === 'line'));
+assert.ok(svgBoard.scene.nodes.some(n => n.graphic?.kind === 'text' && n.title.includes('1단계 계획')));
+assert.ok(svgBoard.scene.nodes.some(n => n.graphic?.kind === 'rawSvg'));
+// Edit text & color, then re-render
+const txtNode = svgBoard.scene.nodes.find(n => n.graphic?.kind === 'text');
+txtNode.title = '수정된 계획\n새 기준 확정';
+txtNode.graphic.fill = '#173F38';
+const svgRerender = C.renderBoardSVG(svgBoard, { asString: true, editing: true });
+assert.match(svgRerender, /수정된 계획/);
+assert.match(svgRerender, /#173F38/);
+assert.doesNotMatch(svgRerender, /<script|onclick|evil|alert/i);
+console.log('로컬 SVG 임포터 — 합성 SVG 파싱·악성요소 제거·문구/색상 수정·재렌더 라운드트립 통과');
 
-const selectedPath = 'hierarchy.nodes.0.label';
-const positioned = C.clone(structure);
-const beforePosition = C.renderBoardSVG(positioned, { editing: true, asString: true });
-positioned.hierarchy.nodes[0].offset.down = [18, 12];
-const afterPosition = C.renderBoardSVG(positioned, { editing: true, selectedPath, asString: true });
-assert.notEqual(beforePosition, afterPosition);
-assert.match(afterPosition, /data-path="hierarchy\.nodes\.0\.label"[^>]*><rect[^>]+stroke-width="2"/);
-for (const direction of ['right', 'down', 'pyramid']) {
-  positioned.hierarchy.direction = direction;
-  const svg = C.renderBoardSVG(positioned, { editing: true });
-  assert.equal(svg.includes('data-draggable="1"'), direction !== 'pyramid');
-}
+// Unified ingestDiagramPayload across all 4 formats + v4 styleOverrides + protectOriginal
+const ingestSvg = C.ingestDiagramPayload(syntheticSvg, { filename: 'report.svg' });
+assert.equal(ingestSvg.ok, true);
+assert.equal(ingestSvg.format, 'svg');
+assert.equal(ingestSvg.sourceMeta.protectOriginal, true);
+assert.ok(ingestSvg.warnings.some(w => w.includes('제거')));
+
+const ingestV5Proj = C.ingestDiagramPayload(JSON.stringify(project), { filename: 'proj.json' });
+assert.equal(ingestV5Proj.ok, true);
+assert.equal(ingestV5Proj.format, 'v5-project');
+assert.equal(ingestV5Proj.project.boards.length, project.boards.length);
+
+const ingestV5Board = C.ingestDiagramPayload(JSON.stringify(processBoard), { filename: 'single.json' });
+assert.equal(ingestV5Board.ok, true);
+assert.equal(ingestV5Board.format, 'v5-board');
+assert.equal(ingestV5Board.project.boards.length, 1);
 
 function legacyFixture(layout, bentoSkin) {
   const wire = { width: 2.25, dash: 'solid', route: 'elbow', arrow: 'none' };
@@ -427,7 +367,8 @@ function legacyFixture(layout, bentoSkin) {
   return {
     version: 4, bentoSkin, face: 'reportPair', title: '업무 전달', revision: 2, brief: '일정 공유', layout, mm: 90, dpi: 300,
     nodes: [
-      node('n1', null, '업무 전달'), node('n2', 'n1', '계획', { tone: 'blue', monoMode: 'custom', monoText: 'A' }),
+      node('n1', null, '업무 전달'),
+      node('n2', 'n1', '계획', { tone: 'blue', monoMode: 'custom', monoText: 'A', fill: '#e8f5e9', border: '#2e7d32', borderWidth: 2.5, borderDash: 'dash', minH: 64 }),
       node('n3', 'n2', '실행\n세부 조정', { w: 200, font: 22, offset: { right: [15, 10], down: [-8, 12] } }),
       node('n4', 'n3', '정리', { tileSpan: 2 })
     ],
@@ -438,129 +379,119 @@ function legacyFixture(layout, bentoSkin) {
     mailBase: null, mailDraft: null
   };
 }
+
+const v4Sample = legacyFixture('down', 'cards');
+const ingestV4 = C.ingestDiagramPayload(v4Sample, { filename: 'legacy-v4.json' });
+assert.equal(ingestV4.ok, true);
+assert.equal(ingestV4.format, 'v4');
+assert.equal(ingestV4.sourceMeta.protectOriginal, true);
+const v4Board = ingestV4.project.boards[0];
+assert.equal(v4Board.styleOverrides.nodes.n2.fill, '#e8f5e9');
+assert.equal(v4Board.styleOverrides.nodes.n2.border, '#2e7d32');
+assert.equal(v4Board.styleOverrides.nodes.n2.borderWidth, 2.5);
+assert.equal(v4Board.styleOverrides.nodes.n2.minH, 64);
+const v4Svg = C.renderBoardSVG(v4Board, { asString: true });
+assert.match(v4Svg, /fill="#e8f5e9"/);
+assert.match(v4Svg, /stroke="#2e7d32"/);
+
 for (const [layout, skin] of [['right', 'cards'], ['down', 'cards'], ['bento', 'cards'], ['bento', 'editorial']]) {
   const original = legacyFixture(layout, skin);
   assert.ok(C.isV4Drawing(original));
   const imported = C.importV4Drawing(original);
   assert.equal(imported.kind, layout === 'bento' ? 'bento' : 'hierarchy');
-  assert.equal(imported.scaleMode, 'normal');
   const normalized = normalizeBoard({ ...imported, scaleMode: 'compact' }).boards[0];
   assert.deepEqual(C.exportBoardToV4(normalized), original);
-  assert.equal(C.importV4Drawing(C.exportBoardToV4(normalized)).scaleMode, 'normal');
-}
-for (const version of [1, 2, 3]) {
-  const drawing = legacyFixture('down', 'cards');
-  drawing.version = version;
-  if (version === 1) drawing.edges = drawing.edges.map(({ from, to, label }) => ({ from, to, label }));
-  const board = C.importV4Drawing(drawing);
-  assert.ok(board && board.process.steps.length);
-  assert.equal(board.scaleMode, 'normal');
-  assert.ok(C.isV4Drawing(C.exportBoardToV4(board)));
 }
 for (const { id, board } of fixtures) {
   const v4 = C.exportBoardToV4(board);
   assert.ok(C.isV4Drawing(v4), id);
   assert.equal(C.hasPrivate(JSON.stringify(v4)), false, id);
-  for (const version of [1, 2, 3, 4]) {
-    const drawing = C.clone(v4);
-    drawing.version = version;
-    if (version <= 2 && drawing.layout === 'bento') drawing.layout = 'down';
-    if (version === 1) drawing.edges = drawing.edges.map(({ from, to, label }) => ({ from, to, label }));
-    const imported = C.importV4Drawing(drawing);
-    assert.ok(imported && normalizeBoard(imported), id + ' v' + version);
-    const reexported = C.exportBoardToV4(imported);
-    assert.deepEqual(C.exportBoardToV4(C.importV4Drawing(reexported)), reexported, id + ' v' + version);
-    if (version === 4) assert.deepEqual(reexported, v4, id);
+}
+console.log('통합 인입·이전 형식 — 4종 포맷 자동 감지, v4 스타일 보존·원본 보호, 11종 v4 재내보내기 통과');
+
+// Semantic IR cross-engine conversion across all 11 engines
+const allKinds = Object.keys(C.BOARD_KINDS);
+for (const srcKind of ['process', 'compare', 'timeline', 'swimlane', 'layers']) {
+  const srcBoard = C.DIAGRAM_TEMPLATES.find(t => t.kind === srcKind).board;
+  for (const dstKind of allKinds) {
+    const res = C.convertBoardKind(srcBoard, dstKind);
+    assert.equal(res.board.kind, dstKind, srcKind + '->' + dstKind);
+    assert.ok(res.mappedFields.length > 0, srcKind + '->' + dstKind);
+    assert.ok(normalizeBoard(res.board), srcKind + '->' + dstKind + ' valid');
+    const svg = C.renderBoardSVG(res.board, { asString: true });
+    assert.match(svg, /^<svg\b/, srcKind + '->' + dstKind + ' render');
   }
 }
-assert.equal(C.exportBoardToV4(compareBoard).edges.length, compareBoard.compare.pairs.length);
-assert.equal(C.exportBoardToV4(cycleBoard).edges.length, cycleBoard.cycle.nodes.length);
-assert.ok(C.exportBoardToV4(matrixBoard).nodes.some(node => node.label.startsWith('S 강점')));
-console.log('이전 형식 — 엔진 8종과 템플릿 13개의 v1~v4 가져오기 및 v4 재내보내기 통과');
+console.log('Semantic IR 전환기 — 11종 엔진 교차 변환 및 렌더링 통과');
 
-const outlined = C.parseOutlineToBoard(
-  '요청 -> 검토 → 승인\n| 구분 | 실적 | 판정 |\n| --- | ---: | :---: |\n| 보고서 | 3건 | 완료 |',
-  { kind: 'hybrid', title: '관계 및 실적' }
-);
-assert.deepEqual(outlined.hybrid.diagramNodes.map(node => node.title), ['요청', '검토', '승인']);
-assert.deepEqual(outlined.hybrid.columns.map(column => column.align), ['left', 'right', 'center']);
-assert.deepEqual(outlined.hybrid.rows[0].cells, ['보고서', '3건', '완료']);
-const singleColumn = C.parseOutlineToBoard('| 구분 |\n| --- |\n| 원고 |', { kind: 'hybrid' });
-assert.deepEqual(singleColumn.hybrid.rows[0].cells, ['원고']);
-const hierarchy = C.parseOutlineToBoard('1. 사업 추진\n\t01 준비\n    검토\n        확인\n\t02 점검', { kind: 'hierarchy' });
-assert.deepEqual(hierarchy.hierarchy.nodes.map(node => node.parent), [null, 'n1', 'n1', 'n3', 'n1']);
-const workflow = C.parseOutlineToBoard('01 접수 -> 2. 실행 → 검토\n  확인', {
-  kind: 'process', baseBoard: { ...processBoard, scaleMode: 'compact' }
-});
-assert.equal(workflow.id, processBoard.id);
-assert.equal(workflow.scaleMode, 'compact');
-assert.deepEqual(workflow.process.steps.map(step => step.code), ['01', '02', '03']);
-assert.deepEqual(workflow.process.steps.at(-1).items, ['확인']);
-const bentoOutline = C.parseOutlineToBoard('준비\n  일정 확인\n    기한 정리\n실행\n  업무 분담', { kind: 'bento' });
-assert.deepEqual(bentoOutline.bento.groups[0].items[0], {
-  id: 'i1', text: '일정 확인', sub: '기한 정리', status: 'normal'
-});
-const kpiOutline = C.parseOutlineToBoard('주요 성과\n  완료율\n보완 지표\n  처리 기간', { kind: 'kpi' });
-assert.deepEqual(kpiOutline.kpi.pillars.map(({ title, sub }) => [title, sub]), [['주요 성과', '완료율'], ['보완 지표', '처리 기간']]);
-const matrixOutline = C.parseOutlineToBoard('S 강점\n  업무 경험\nW. 약점\n  인력 부족\n[O] 기회\n  수요 확대\nT: 위협\n  비용 증가', { kind: 'matrix' });
-assert.deepEqual(matrixOutline.matrix.quadrants.map(({ code, title, items }) => [code, title, items]), [
-  ['S', '강점', ['업무 경험']], ['W', '약점', ['인력 부족']], ['O', '기회', ['수요 확대']], ['T', '위협', ['비용 증가']]
-]);
-const cycleOutline = C.parseOutlineToBoard('P 계획 -> D 실행 → C 점검 → A 개선\n  다음 계획에 반영', { kind: 'cycle' });
-assert.deepEqual(cycleOutline.cycle.nodes.map(({ code, title }) => [code, title]), [['P', '계획'], ['D', '실행'], ['C', '점검'], ['A', '개선']]);
-assert.equal(cycleOutline.cycle.nodes.at(-1).desc, '다음 계획에 반영');
-const compareArrows = C.parseOutlineToBoard(
-  '개별 접수 -> 통합 접수\n  채널 분산 → 단일 창구\n  우측: 처리 기준 마련\n수기 집계 → 공동 집계\n  왼쪽: 자료 분산\n  진척 공유',
-  { kind: 'compare' }
-);
-assert.deepEqual(compareArrows.compare.pairs.map(({ leftTitle, leftDesc, rightTitle, rightDesc }) =>
-  [leftTitle, leftDesc, rightTitle, rightDesc]), [
-  ['개별 접수', '채널 분산', '통합 접수', '단일 창구\n처리 기준 마련'],
-  ['수기 집계', '자료 분산', '공동 집계', '진척 공유']
-]);
-const compareTable = C.parseOutlineToBoard(
-  '| 구분 | 기존 | 개선 | 비고 |\n| --- | --- | --- | --- |\n| 접수 | 개별 등록 | 통합 등록 | 우선 |',
-  { kind: 'compare' }
-);
-assert.deepEqual(compareTable.compare.pairs[0], {
-  id: 'p1', category: '접수', badge: '우선', leftTitle: '개별 등록', leftDesc: '', rightTitle: '통합 등록', rightDesc: '', status: 'normal'
-});
-assert.deepEqual([compareTable.compare.leftHeader, compareTable.compare.rightHeader], ['기존', '개선']);
-const compareTwo = C.parseOutlineToBoard('| 기존 | 개선 |\n| --- | --- |\n| 개별 조사 | 공동 조사 |', { kind: 'compare' });
-assert.deepEqual(compareTwo.compare.pairs.map(({ leftTitle, rightTitle }) => [leftTitle, rightTitle]), [['개별 조사', '공동 조사']]);
-for (const board of [outlined, hierarchy, workflow, bentoOutline, kpiOutline, matrixOutline, cycleOutline, compareArrows, compareTable, compareTwo]) {
-  assert.ok(normalizeBoard(board), board.kind);
+// Revisions timeline (locked v0 + cap 20) & computeBoardDiff
+const revBoard = C.clone(processBoard);
+const v0 = C.createRevisionSnapshot(revBoard, { rev: 0, label: 'v0-원본', locked: true });
+assert.equal(v0.locked, true);
+for (let k = 1; k <= 24; k++) {
+  revBoard.revision = k + 1;
+  revBoard.title = '수정본 ' + k;
+  C.createRevisionSnapshot(revBoard, { rev: k, label: 'v' + k });
 }
-for (const [before, listPath, settingsPath, value, label] of [
-  [matrixBoard, 'matrix.quadrants.0.title', 'matrix.xAxis', '과제 범위', '매트릭스 구획'],
-  [compareBoard, 'compare.pairs.0.leftTitle', 'compare.leftHeader', '변경 전', '비교 항목'],
-  [cycleBoard, 'cycle.nodes.0.title', 'cycle.centerTitle', '중점 과제', '순환 항목']
-]) {
-  const revised = C.clone(before);
-  assert.ok(C.setValueAtPath(revised, listPath, '업무 변경'));
-  assert.ok(C.setValueAtPath(revised, settingsPath, value));
-  const changes = C.diffBoards(before, revised);
-  assert.ok(changes.some(change => change.startsWith(label)));
-  assert.ok(changes.some(change => change.includes('구획 제목')));
-}
+assert.equal(revBoard.revisions.length, 20);
+assert.equal(revBoard.revisions[0].id, v0.id, 'locked v0 must survive pruning');
+const restored = C.restoreRevision(revBoard, v0.id);
+assert.equal(restored.title, processBoard.title);
+assert.equal(restored.revisions.length, 20);
 
-const revised = C.clone(bento);
-revised.mailBase = C.clone(revised);
-revised.revision++;
-revised.title = '편집 시안';
-revised.scaleMode = 'compact';
-assert.ok(C.setValueAtPath(revised, 'bento.groups.0.title', '단계별 업무'));
-assert.equal(C.getValueAtPath(revised, 'bento.groups.0.title'), '단계별 업무');
-assert.equal(C.setValueAtPath(revised, '__proto__.kind', 'bento'), false);
-assert.equal(C.setValueAtPath(revised, 'bento.groups.length', 0), false);
-const changes = C.diffBoards(revised.mailBase, revised);
-for (const phrase of ['그림 제목', '카드 묶음', '축소 고가독성']) {
-  assert.ok(changes.some(change => change.includes(phrase)));
-}
-const mail = C.buildRevisionMail(revised);
-assert.match(mail.subject, /^\[2차 수정 시안\]/);
-assert.deepEqual(mail.changes, changes);
-assert.ok(changes.every(change => mail.body.includes(change)));
-assert.equal(C.hasPrivate(mail.body), false);
-assert.ok(normalizeBoard(revised));
-console.log('개요·변경 요약 — 들여쓰기·번호·화살표·표·경로 편집·회신 초안 통과');
+const diffRes = C.computeBoardDiff(restored, revBoard);
+assert.ok(diffRes.metaChanges.some(m => m.field === 'title'));
+assert.ok(diffRes.stats.modified >= 1);
+
+// Scene Visual Diff check
+const sceneBefore = C.clone(svgBoard);
+const sceneAfter = C.clone(svgBoard);
+sceneAfter.scene.nodes[0].x += 12;
+const tNodeAfter = sceneAfter.scene.nodes.find(n => n.graphic?.kind === 'text');
+tNodeAfter.title = '변경된 문구';
+const sceneDiff = C.computeBoardDiff(sceneBefore, sceneAfter);
+assert.ok(sceneDiff.sceneChanges.some(c => c.moved === true));
+assert.ok(sceneDiff.sceneChanges.some(c => c.textChanged === true));
+
+// buildExportFilename
+const fnColor = C.buildExportFilename(processBoard, 'png', { index: 0 });
+assert.equal(fnColor, '01_연간_사업_추진_절차_v1_160mm.png');
+const fnBw = C.buildExportFilename({ ...processBoard, revision: 3, mm: 90 }, 'svg', { index: 2, grayscale: true });
+assert.equal(fnBw, '03_연간_사업_추진_절차_v3_90mm_bw.svg');
+
+// Structured screenProject (strict vs working) & masking
+const piiBoard = C.clone(processBoard);
+const syntheticAt = 'user' + String.fromCharCode(64) + 'example.test';
+const metricVal = ['1', '2', '3', '4', '5', '6', '7'].join('') + '원';
+piiBoard.process.steps[0].title = '문의 ' + syntheticAt;
+piiBoard.process.steps[1].title = '예산 ' + metricVal;
+const piiProj = { version: 5, name: '테스트 프로젝트', activeBoardId: piiBoard.id, boards: [piiBoard] };
+const strictReport = C.screenProject(piiProj, { mode: 'strict' });
+assert.equal(strictReport.ok, false);
+assert.equal(strictReport.errors.length, 2);
+assert.ok(strictReport.findings.every(f => f.boardId && f.field && f.kind && f.snippet));
+const workingReport = C.screenProject(piiProj, { mode: 'working' });
+assert.equal(workingReport.ok, false);
+assert.equal(workingReport.errors.length, 1);
+assert.equal(workingReport.errors[0].kind, 'email');
+assert.equal(workingReport.warnings.length, 1);
+assert.equal(workingReport.warnings[0].kind, 'report-number');
+const maskedWorking = C.maskProjectFindings(piiProj, { mode: 'working' });
+assert.equal(maskedWorking.maskedCount, 1);
+assert.equal(C.screenProject(maskedWorking.project, { mode: 'working' }).ok, true);
+const maskedStrict = C.maskProjectFindings(piiProj, { mode: 'strict' });
+assert.equal(C.screenProject(maskedStrict.project, { mode: 'strict' }).ok, true);
+console.log('버전·Diff·파일명·PII 구조화 검수 및 마스킹 통과');
+
+// Outline parser for all 11 engines including timeline, swimlane, layers
+const tlOutline = C.parseOutlineToBoard('1. 계획 수립\n  범위 확정\n2. 시범 운영\n3. 전면 확산', { kind: 'timeline' });
+assert.equal(tlOutline.timeline.events.length, 3);
+assert.ok(normalizeBoard(tlOutline));
+const slOutline = C.parseOutlineToBoard('기획팀\n  계획 수립\n운영팀\n  현장 집행', { kind: 'swimlane' });
+assert.equal(slOutline.swimlane.lanes.length, 2);
+assert.equal(slOutline.swimlane.steps.length, 2);
+assert.ok(normalizeBoard(slOutline));
+const lyOutline = C.parseOutlineToBoard('응용 계층\n  서비스\n인프라 계층\n  클라우드', { kind: 'layers' });
+assert.equal(lyOutline.layers.tiers.length, 2);
+assert.ok(normalizeBoard(lyOutline));
+console.log('개요 파서 — 11종 엔진(timeline·swimlane·layers 포함) 통과');

@@ -59,7 +59,7 @@
   const triangleShaftEnd = (tip, adjoining, head) => toward(tip, adjoining, head * 5 / 6, 1);
   const wireDash = (ctx, dash) => dash === 'dash' ? (ctx.compact ? '8 5' : '7 4') : dash === 'dot' ? '1 4' : undefined;
 
-  function connector(ctx, points, color, dash = 'solid', arrow = 'end') {
+  function connector(ctx, points, color, dash = 'solid', arrow = 'end', strokeWidth = ctx.wireStroke) {
     const path = points.filter((point, index) => index === 0 || point.some((value, axis) => value !== points[index - 1][axis]));
     if (path.length < 2) return '';
     const shaft = [...path];
@@ -67,7 +67,7 @@
     const last = arrow === 'end' || arrow === 'both';
     if (first) shaft[0] = pullBack(ctx, path[0], path[1]);
     if (last) shaft[shaft.length - 1] = pullBack(ctx, path.at(-1), path.at(-2));
-    let markup = polyline(shaft, color, wireDash(ctx, dash), ctx.wireStroke);
+    let markup = polyline(shaft, color, wireDash(ctx, dash), strokeWidth);
     if (first) markup += arrowHead(path[1], path[0], color, ctx.arrowSize);
     if (last) markup += arrowHead(path.at(-2), path.at(-1), color, ctx.arrowSize);
     return markup;
@@ -278,7 +278,8 @@
     const body = compact ? Math.max(20, Math.ceil(SMALL_FONT_PT / printPoint(Math.max(75, board.mm), WIDTH))) : BODY;
     const selected = Core.PALETTES[board.palette] || Core.PALETTES.cobalt;
     const original = compact ? { ...selected, border: selected.muted } : selected;
-    const palette = options.grayscale ? Object.fromEntries(Object.entries(original).map(([key, value]) => [key, grayscale(value)])) : original;
+    const isGray = Boolean(options.grayscale);
+    const palette = isGray ? Object.fromEntries(Object.entries(original).map(([key, value]) => [key, grayscale(value)])) : original;
     const generous = board.cardPadding === 'generous';
     return {
       board, palette, face: Core.FACES[board.face] || Core.FACES.reportPair,
@@ -294,13 +295,24 @@
       editing: Boolean(options.editing && !options.forExport),
       selectedPath: options.forExport ? null : options.selectedPath,
       checks: options.showChecks ?? board.showChecks, forExport: Boolean(options.forExport),
-      color: options.grayscale ? grayscale : color => color,
+      grayscale: isGray,
+      color: isGray ? grayscale : color => color,
       editorialWeights: new Set()
     };
   }
 
+  function resolveFieldFont(ctx, heading, weight) {
+    const baseStack = heading ? ctx.face.titleStack : ctx.face.bodyStack;
+    const usesFreesentation = ctx.board.face === 'freesentation' || (ctx.board.face === 'reportPair' && heading);
+    if (!usesFreesentation) return { family: baseStack, approx: baseStack };
+    const snapped = Core.snapEditorialWeight ? Core.snapEditorialWeight(weight) : weight;
+    ctx.editorialWeights.add(snapped);
+    const family = Core.editorialFontFamily ? Core.editorialFontFamily(snapped) : baseStack;
+    return { family, approx: baseStack };
+  }
+
   function field(ctx, value, path, id, kind, width, style = {}) {
-    const size = (style.size ?? BODY) + ctx.body - BODY;
+    const size = Math.round((style.size ?? BODY) + ctx.body - BODY);
     const heading = style.heading || false;
     const lineHeight = size * ctx.leading;
     const isLines = Array.isArray(value);
@@ -314,13 +326,12 @@
     const align = style.align || 'left';
     const alignOffset = align === 'center' ? width / 2 : align === 'right' ? width : 0;
     const anchor = align === 'center' ? 'middle' : align === 'right' ? 'end' : 'start';
-    const family = heading ? ctx.face.titleStack : ctx.face.bodyStack;
     const weight = style.weight || (heading ? 700 : 500);
-    const measure = textMeasure(size, family, weight);
+    const { family, approx } = resolveFieldFont(ctx, heading, weight);
+    const measure = textMeasure(size, family, weight, approx);
     const lines = wrap(clean, width, size, measure).map(value => ({
       value, fitLength: width > 0 && measure(value) > width ? round(width) : undefined
     }));
-    // The last baseline keeps its full descent allowance regardless of line pitch.
     const height = Math.ceil(size * (style.endLeading ?? REGULAR_LEADING)) + (lines.length - 1) * lineHeight;
     const hit = ctx.editing && path ? {
       'data-hit': '1', 'data-path': path, 'data-edit-mode': isLines ? 'lines' : 'text',
@@ -375,8 +386,10 @@
     const check = style.check && ctx.checks;
     const fill = check ? p.checkBg : style.fill || p.paper;
     const stroke = check ? p.checkBorder : style.stroke || p.border;
-    const layout = rect(x, y, w, h, { rx: style.radius ?? 8, fill, stroke, 'stroke-width': ctx.stroke,
-      'stroke-dasharray': check ? '5 3' : undefined });
+    const strokeWidth = style.strokeWidth ?? ctx.stroke;
+    const strokeDash = check ? '5 3' : style.strokeDash;
+    const layout = rect(x, y, w, h, { rx: style.radius ?? 8, fill, stroke, 'stroke-width': strokeWidth,
+      'stroke-dasharray': strokeDash });
     const marker = style.check && (ctx.checks || !ctx.forExport) ? tag('g', {
       class: 'check-overlay', display: ctx.checks ? undefined : 'none', 'aria-hidden': 'true'
     }, tag('path', { d: 'M' + round(x + w - 11) + ',' + round(y + 1) + 'h10v10Z', fill: p.checkBorder })) : '';
@@ -387,14 +400,38 @@
     return item.tone !== undefined ? item.tone === 'check' : item.status === 'check';
   }
 
+  function drawInlineIcon(ctx, iconId, x, y, size, color) {
+    if (!iconId || !Core.ICONS || !Object.hasOwn(Core.ICONS, iconId) || typeof Core.iconMarkup !== 'function') return '';
+    const markup = Core.iconMarkup(iconId, round(x), round(y), round(size), color);
+    if (markup) ctx.usedPacks?.add(iconId.split(':', 1)[0]);
+    return markup;
+  }
+
+  function toneColors(ctx, tone, status) {
+    const p = ctx.palette;
+    const check = (tone === 'check' || status === 'check') && ctx.checks;
+    const dark = tone === 'navy' && !check;
+    const highlight = status === 'highlight';
+    const fill = check ? p.checkBg : dark ? p.primary
+      : tone === 'mint' ? (ctx.board.palette === 'mono' ? p.tint : ctx.color('#e3f4ef'))
+      : tone === 'blue' || highlight ? p.tint : p.paper;
+    const ink = check ? p.checkInk : dark ? p.paper : p.primary;
+    const bodyInk = check ? p.checkInk : dark ? p.paper : p.muted;
+    const stroke = check ? p.checkBorder : highlight ? p.primary : dark ? p.primary : p.border;
+    return { check, dark, fill, ink, bodyInk, stroke };
+  }
+
   function card(ctx, width, content, item, options = {}) {
-    const { inset = ctx.cardInset(width), ...style } = options;
-    const height = content.height + inset.y * 2;
+    const { inset = ctx.cardInset(width), minHeight = 0, icon, iconColor, ...style } = options;
+    const hasIcon = Boolean(icon && Core.ICONS && Object.hasOwn(Core.ICONS, icon));
+    const iconSize = hasIcon ? 18 : 0;
+    const height = Math.max(minHeight, content.height + inset.y * 2);
     return {
       height,
       draw(x, y, h = height) {
         const fill = item.status === 'highlight' ? ctx.palette.tint : ctx.palette.paper;
-        return surface(ctx, x, y, width, h, { check: isCheck(item), fill, ...style }) + content.draw(x + inset.x, y + inset.y);
+        const iconSvg = hasIcon ? drawInlineIcon(ctx, icon, x + width - inset.x - iconSize, y + inset.y, iconSize, iconColor || ctx.palette.accent) : '';
+        return surface(ctx, x, y, width, h, { check: isCheck(item), fill, ...style }) + iconSvg + content.draw(x + inset.x, y + inset.y);
       }
     };
   }
@@ -443,7 +480,7 @@
     const { palette: p, margin, inner, space } = ctx;
     const colGap = process.cols === 6 ? 18 : ctx.compact ? 22 : 26;
     const rowGap = ctx.compact ? 30 : 34;
-    const { feedback } = process;
+    const { feedback, branch } = process;
     const feedbackFromRow = Math.floor(feedback.fromIndex / process.cols);
     const feedbackToRow = Math.floor(feedback.toIndex / process.cols);
     const hasFeedback = feedback.enabled && feedback.fromIndex !== feedback.toIndex &&
@@ -453,12 +490,18 @@
     const steps = drawGrid(process.steps, process.cols, margin, y + topCorridor, inner, colGap, (item, index, width) => {
       const inset = ctx.cardInset(width);
       const text = fieldGetter(ctx, item, 'process.steps.' + index, 'process', inset.width);
+      const metaLine = [item.duration, item.owner].filter(Boolean).join(' · ');
+      const metaField = metaLine
+        ? field(ctx, metaLine, item.duration ? 'process.steps.' + index + '.duration' : 'process.steps.' + index + '.owner',
+            item.id, 'process', inset.width, { color: p.primary, weight: 650 })
+        : { height: 0, draw: () => '' };
       return card(ctx, width, compose([
         text('code', { weight: 750, color: p.accent }),
         text('title', process.cols === 6 ? { heading: true } : headingStyle),
         text('items', subStyle(ctx)),
+        metaField,
         text('badge', subStyle(ctx, { weight: 650 }))
-      ], 3), item, { inset });
+      ], 3), item, { inset, icon: item.icon });
     }, rowGap);
     let markup = steps.markup;
     for (const [index, b] of steps.boxes.slice(1).entries()) {
@@ -474,11 +517,26 @@
       }
     }
     y = steps.y;
+    if (branch?.enabled && steps.boxes[branch.afterIndex]) {
+      const src = steps.boxes[branch.afterIndex];
+      const dropY = y + space(22);
+      const branchInset = ctx.cardInset(inner);
+      const condField = field(ctx, branch.condition || '예외 분기', 'process.branch.condition', ctx.board.id, 'process', branchInset.width, { weight: 750, color: p.checkInk });
+      const lblField = field(ctx, branch.label, 'process.branch.label', ctx.board.id, 'process', branchInset.width, { ...headingStyle, color: p.primary });
+      const detField = field(ctx, branch.detail, 'process.branch.detail', ctx.board.id, 'process', branchInset.width, subStyle(ctx));
+      const box = card(ctx, inner, compose([condField, lblField, detField], 3), {}, {
+        inset: branchInset, fill: p.checkBg, stroke: p.checkBorder, strokeDash: '6 3'
+      });
+      const srcX = src.x + src.width / 2;
+      markup += connector(ctx, [[srcX, src.y + src.height + 1], [srcX, dropY - 2]], p.accent, 'dash');
+      markup += box.draw(margin, dropY);
+      y = dropY + box.height;
+    }
     if (hasFeedback) {
       const from = steps.boxes[feedback.fromIndex];
       const to = steps.boxes[feedback.toIndex];
       const start = [from.x + from.width * .62, from.y + from.height];
-      const lane = from.y + from.height + rowGap * .68;
+      const lane = y + rowGap * .62;
       if (multiRow) {
         const side = margin / 2;
         const targetLane = to.y - topCorridor;
@@ -503,7 +561,7 @@
           text('title', { heading: true, color: p.primary }),
           text('metric', { weight: 750, color: p.accent }),
           text('desc', subStyle(ctx))
-        ]), item, { inset });
+        ]), item, { inset, icon: item.icon });
       });
       markup += title.markup + grid.markup;
       y = grid.y;
@@ -514,34 +572,73 @@
   function matrixEngine(ctx, y) {
     const { board, palette: p, margin, inner, space } = ctx;
     const { matrix } = board;
-    const gridX = margin + (matrix.showAxes ? 28 : 0);
+    const gridCols = matrix.gridCols === 3 ? 3 : 2;
+    const scatter = matrix.mode === 'scatter' && Array.isArray(matrix.points) && matrix.points.length > 0;
+    const gridX = margin + (matrix.showAxes || scatter ? 28 : 0);
     const gridWidth = WIDTH - margin - gridX;
     const boardText = (key, width, style) => field(ctx, matrix[key], 'matrix.' + key, board.id, 'matrix', width, style);
     const axisStyle = { color: p.primary, weight: 750 };
     let markup = '';
-    if (matrix.showAxes) {
+    if (matrix.showAxes || scatter) {
       const axis = boardText('yAxis', gridWidth, axisStyle);
       markup += axis.draw(margin, y);
       y += axis.height + 10;
     }
     const gridTop = y;
-    const grid = drawGrid(matrix.quadrants, 2, gridX, gridTop, gridWidth, 16, (item, index, width) => {
-      const inset = ctx.cardInset(width);
-      const text = fieldGetter(ctx, item, 'matrix.quadrants.' + index, 'matrix', inset.width);
-      const check = (item.tone === 'check' || item.status === 'check') && ctx.checks;
-      const dark = item.tone === 'navy' && !check;
-      const highlight = item.status === 'highlight';
-      const ink = check ? p.checkInk : dark ? p.paper : p.primary;
-      const fill = dark ? p.primary : item.tone === 'mint' ? (board.palette === 'mono' ? p.tint : ctx.color('#e3f4ef')) :
-        item.tone === 'blue' || highlight ? p.tint : p.paper;
-      return card(ctx, width, compose([
-        text('code', { color: ink, weight: 750 }),
-        text('title', { ...headingStyle, color: ink }),
-        text('items', { color: check || dark ? ink : p.muted })
-      ], space(3)), item, { inset, fill, check: item.tone === 'check' || item.status === 'check', stroke: highlight ? p.primary : undefined });
-    });
-    markup += grid.markup;
-    y = grid.y;
+    let boxesCount = 0;
+    if (scatter) {
+      const plotH = Math.round(gridWidth / 1.42);
+      const halfW = gridWidth / 2;
+      const halfH = plotH / 2;
+      const quads = matrix.quadrants.slice(0, 4);
+      const positions = [[0, 0], [halfW, 0], [0, halfH], [halfW, halfH]];
+      quads.forEach((item, index) => {
+        const [ox, oy] = positions[index];
+        const qx = gridX + ox, qy = gridTop + oy;
+        const tc = toneColors(ctx, item.tone, item.status);
+        const fill = index === 1 ? p.tint : p.paper;
+        markup += surface(ctx, qx, qy, halfW, halfH, { fill, stroke: p.border, radius: 0 });
+        const qText = field(ctx, [item.code, item.title].filter(Boolean).join(' · '), 'matrix.quadrants.' + index + '.title', item.id, 'matrix', halfW - 16, {
+          color: p.muted, weight: 700
+        });
+        markup += qText.draw(qx + 8, qy + 6);
+        boxesCount++;
+      });
+      markup += line(gridX + halfW, gridTop, gridX + halfW, gridTop + plotH, p.border, ctx.stroke);
+      markup += line(gridX, gridTop + halfH, gridX + gridWidth, gridTop + halfH, p.border, ctx.stroke);
+      matrix.points.forEach((pt, idx) => {
+        const cx = gridX + bound(pt.x, 8, 92) / 100 * gridWidth;
+        const cy = gridTop + (100 - bound(pt.y, 10, 90)) / 100 * plotH;
+        const r = bound(pt.r, 10, 22);
+        const tc = toneColors(ctx, pt.tone, pt.status);
+        markup += tag('circle', {
+          cx: round(cx), cy: round(cy), r: round(r),
+          fill: tc.fill, stroke: tc.stroke, 'stroke-width': pt.status === 'highlight' ? Math.max(2.5, ctx.stroke) : Math.max(1.6, ctx.stroke)
+        });
+        const lblW = Math.min(130, Math.max(68, widthOf(pt.label, ctx.body) + 10));
+        const lbl = field(ctx, pt.label, 'matrix.points.' + idx + '.label', pt.id, 'matrix', lblW, {
+          align: 'center', weight: 700, color: p.ink
+        });
+        const lx = bound(cx - lblW / 2, gridX + 4, gridX + gridWidth - lblW - 4);
+        const ly = bound(cy + r + 3, gridTop + 4, gridTop + plotH - lbl.height - 2);
+        markup += lbl.draw(lx, ly);
+      });
+      y = gridTop + plotH;
+    } else {
+      const grid = drawGrid(matrix.quadrants, gridCols, gridX, gridTop, gridWidth, 16, (item, index, width) => {
+        const inset = ctx.cardInset(width);
+        const text = fieldGetter(ctx, item, 'matrix.quadrants.' + index, 'matrix', inset.width);
+        const tc = toneColors(ctx, item.tone, item.status);
+        return card(ctx, width, compose([
+          text('code', { color: tc.ink, weight: 750 }),
+          text('title', { ...headingStyle, color: tc.ink }),
+          text('items', { color: tc.bodyInk })
+        ], space(3)), item, { inset, fill: tc.fill, check: item.tone === 'check' || item.status === 'check', stroke: item.status === 'highlight' ? p.primary : undefined });
+      });
+      markup += grid.markup;
+      y = grid.y;
+      boxesCount = grid.boxes.length;
+    }
     const summaryInset = ctx.cardInset(inner);
     const summary = compose([
       boardText('summaryTitle', summaryInset.width, { ...headingStyle, color: p.primary, optional: true }),
@@ -549,10 +646,10 @@
     ], space(4));
     const synthesisX = gridX + gridWidth / 2;
     const synthesisStart = y;
-    if (matrix.showAxes) {
+    if (matrix.showAxes || scatter) {
       y = Math.max(y, gridTop + 32) + 16;
       const axisX = margin + 4;
-      const xStart = summary.height && grid.boxes.length ? synthesisX + 24 : axisX;
+      const xStart = summary.height && boxesCount ? synthesisX + 24 : axisX;
       const labelX = Math.max(xStart, gridX);
       const axis = boardText('xAxis', WIDTH - margin - labelX, { ...axisStyle, align: 'right' });
       markup += connector(ctx, [[axisX, y], [axisX, gridTop - 2]], p.primary);
@@ -561,8 +658,8 @@
       y += axis.height + 7;
     }
     if (summary.height) {
-      y += grid.boxes.length ? 28 : 12;
-      if (grid.boxes.length) markup += connector(ctx, [[synthesisX, synthesisStart], [synthesisX, y]], p.primary);
+      y += boxesCount ? 28 : 12;
+      if (boxesCount) markup += connector(ctx, [[synthesisX, synthesisStart], [synthesisX, y]], p.primary);
       const artwork = card(ctx, inner, summary, {}, { inset: summaryInset, fill: p.tint, stroke: p.primary });
       markup += artwork.draw(margin, y);
       y += artwork.height;
@@ -573,6 +670,53 @@
   function compareEngine(ctx, y) {
     const { board, palette: p, margin, inner, space } = ctx;
     const { compare } = board;
+    if (compare.layout === 'multi' && Array.isArray(compare.multiCols) && compare.multiCols.length) {
+      const cols = compare.multiCols;
+      const gap = space(12);
+      const colW = (inner - gap * (cols.length - 1)) / cols.length;
+      const headers = cols.map((col, idx) => {
+        const inset = ctx.cardInset(colW, 12);
+        const txt = field(ctx, col.header, 'compare.multiCols.' + idx + '.header', col.id, 'compare', inset.width, {
+          heading: true, align: 'center', color: col.highlight ? p.paper : p.primary
+        });
+        return { col, txt, inset, height: txt.height + inset.y * 2 };
+      });
+      const headH = Math.max(...headers.map(h => h.height));
+      let markup = '';
+      headers.forEach((h, idx) => {
+        const x = margin + idx * (colW + gap);
+        markup += surface(ctx, x, y, colW, headH, {
+          fill: h.col.highlight ? p.primary : p.tint,
+          stroke: h.col.highlight ? p.primary : p.border
+        }) + h.txt.draw(x + h.inset.x, y + (headH - h.txt.height) / 2);
+      });
+      y += headH + space(10);
+      const maxRows = Math.max(0, ...cols.map(c => c.items.length));
+      for (let r = 0; r < maxRows; r++) {
+        const rowCards = cols.map((col, cIdx) => {
+          const item = col.items[r];
+          if (!item) return null;
+          const inset = ctx.cardInset(colW, 12);
+          const text = fieldGetter(ctx, item, 'compare.multiCols.' + cIdx + '.items.' + r, 'compare', inset.width);
+          return card(ctx, colW, compose([
+            text('category', { color: p.accent, weight: 700, optional: true }),
+            text('title', { heading: true, color: col.highlight ? p.primary : p.ink }),
+            text('desc', subStyle(ctx)),
+            text('badge', { weight: 700, color: p.primary, optional: true })
+          ], 3), item, {
+            inset,
+            fill: col.highlight ? p.tint : p.paper,
+            stroke: col.highlight ? p.primary : p.border
+          });
+        });
+        const rowH = Math.max(...rowCards.filter(Boolean).map(c => c.height), 0);
+        rowCards.forEach((c, cIdx) => {
+          if (c) markup += c.draw(margin + cIdx * (colW + gap), y, rowH);
+        });
+        y += rowH + space(10);
+      }
+      return { markup, y: maxRows ? y - space(10) : y };
+    }
     const columns = compare.layout === 'columns';
     const channel = columns ? 44 : 36;
     const width = (inner - channel) / 2;
@@ -610,7 +754,9 @@
       const flagged = isCheck(pair) && ctx.checks;
       const tone = flagged ? p.checkInk : p.primary;
       const category = text('category', { optional: true, color: tone, weight: 750 });
-      const badge = text('badge', { optional: true, align: 'right', color: tone, weight: 750 });
+      const badgeText = pair.diffBadge || pair.badge;
+      const badgeKey = pair.diffBadge ? 'diffBadge' : 'badge';
+      const badge = badgeText ? field(ctx, badgeText, path + '.' + badgeKey, pair.id, 'compare', inset.width, { optional: true, align: 'right', color: tone, weight: 750 }) : { height: 0, draw: () => '' };
       const metaHeight = Math.max(category.height, badge.height);
       if (metaHeight) {
         rows.push(category.draw(margin + offset + inset.x, y), badge.draw(rightX + offset + inset.x, y));
@@ -649,7 +795,7 @@
       text('code', { weight: 750, color, optional: true }),
       text('title', { ...headingStyle, color }),
       text('desc', subStyle(ctx))
-    ], space(3)), item, { inset });
+    ], space(3)), item, { inset, icon: item.icon });
   }
 
   function cycleCenter(ctx, width, dark) {
@@ -660,6 +806,90 @@
     const content = compose([text('centerTitle', headingStyle), text('centerSub', {})], space(3));
     return content.height || dark ? card(ctx, width, content, {},
       { inset, fill: dark ? p.primary : p.tint, stroke: p.primary }) : null;
+  }
+
+  function concentricEngine(ctx, y) {
+    const { board, palette: p, margin, inner, space } = ctx;
+    const { nodes } = board.cycle;
+    let markup = '';
+    const ordered = [...nodes].reverse();
+    const layers = ordered.map((item, idx) => {
+      const origIdx = nodes.length - 1 - idx;
+      const padX = idx * 14;
+      const w = Math.max(220, inner - padX * 2);
+      const inset = ctx.cardInset(w, 14);
+      const text = fieldGetter(ctx, item, 'cycle.nodes.' + origIdx, 'cycle', inset.width);
+      const head = compose([
+        text('code', { weight: 750, color: p.accent, optional: true }),
+        text('title', { ...headingStyle, color: p.primary }),
+        text('desc', subStyle(ctx))
+      ], 2);
+      return { item, origIdx, padX, w, inset, head };
+    });
+    const coreW = Math.max(180, inner - ordered.length * 28);
+    const core = cycleCenter(ctx, coreW, true);
+    let totalH = (core ? core.height + 24 : 40);
+    for (let i = layers.length - 1; i >= 0; i--) {
+      totalH += layers[i].head.height + layers[i].inset.y * 2 + 12;
+    }
+    let topY = y;
+    const bottomY = y + totalH;
+    layers.forEach((layer, idx) => {
+      const x = margin + layer.padX;
+      const h = bottomY - topY - idx * 10;
+      const fill = idx % 2 === 0 ? p.paper : p.tint;
+      markup += surface(ctx, x, topY, layer.w, Math.max(h, layer.head.height + 24), {
+        fill, stroke: idx === layers.length - 1 ? p.primary : p.border, radius: 14
+      });
+      markup += layer.head.draw(x + layer.inset.x, topY + layer.inset.y);
+      topY += layer.head.height + layer.inset.y * 2 + 4;
+    });
+    if (core) {
+      const coreX = (WIDTH - coreW) / 2;
+      markup += core.draw(coreX, topY);
+      topY += core.height + 16;
+    }
+    return { markup, y: Math.max(bottomY, topY) };
+  }
+
+  function vennEngine(ctx, y) {
+    const { board, palette: p, margin, inner, space } = ctx;
+    const { nodes } = board.cycle;
+    const count = Math.min(3, Math.max(2, nodes.length));
+    const r = count === 2 ? 96 : 84;
+    const cx = WIDTH / 2;
+    const diagramH = count === 2 ? r * 2 + 16 : r * 2.55;
+    const centers = count === 2
+      ? [[cx - r * .55, y + r + 8], [cx + r * .55, y + r + 8]]
+      : [[cx, y + r + 4], [cx - r * .58, y + r * 1.65], [cx + r * .58, y + r * 1.65]];
+    const strokes = [p.primary, p.accent, p.secondary];
+    let markup = '';
+    centers.forEach(([x, cy], idx) => {
+      markup += tag('circle', {
+        cx: round(x), cy: round(cy), r: round(r),
+        fill: strokes[idx % strokes.length], 'fill-opacity': '0.12',
+        stroke: strokes[idx % strokes.length], 'stroke-width': ctx.compact ? 2.4 : 2
+      });
+      const item = nodes[idx];
+      if (item) {
+        const lblW = r * 1.3;
+        const offY = count === 3 && idx === 0 ? -r * .42 : count === 3 ? r * .22 : 0;
+        const offX = count === 2 ? (idx === 0 ? -r * .25 : r * .25) : idx === 1 ? -r * .15 : idx === 2 ? r * .15 : 0;
+        const txt = field(ctx, [item.code, item.title].filter(Boolean).join(' '), 'cycle.nodes.' + idx + '.title', item.id, 'cycle', lblW, {
+          heading: true, align: 'center', color: p.primary
+        });
+        markup += txt.draw(x + offX - lblW / 2, cy + offY - txt.height / 2);
+      }
+    });
+    const centerBox = cycleCenter(ctx, 160, true);
+    if (centerBox) {
+      const midY = count === 2 ? y + r + 8 : y + r * 1.38;
+      markup += centerBox.draw(cx - 80, midY - centerBox.height / 2);
+    }
+    y += diagramH + space(18);
+    const cols = count === 3 && !ctx.compact ? 3 : 2;
+    const cards = drawGrid(nodes, cols, margin, y, inner, space(12), (item, index, width) => cycleNodeCard(ctx, item, index, width));
+    return { markup: markup + cards.markup, y: cards.y };
   }
 
   function hubEngine(ctx, y) {
@@ -695,6 +925,8 @@
     const { board, palette: p, margin, inner } = ctx;
     const { mode, nodes } = board.cycle;
     if (mode === 'hub') return hubEngine(ctx, y);
+    if (mode === 'concentric') return concentricEngine(ctx, y);
+    if (mode === 'venn') return vennEngine(ctx, y);
     const gap = 32;
     const side = 18;
     const width = (inner - side * 2 - gap) / 2;
@@ -765,9 +997,12 @@
     for (const current of rows) {
       const cards = current.map(({ item, index, width }) => {
         const path = 'bento.groups.' + index;
-        const dark = !editorial && item.tone === 'navy';
-        const fill = dark ? p.primary : item.tone === 'mint' ? (ctx.board.palette === 'mono' ? p.tint : ctx.color('#e3f4ef')) :
-          item.tone === 'blue' ? p.tint : p.paper;
+        const override = ctx.board.styleOverrides?.nodes?.[item.id];
+        const dark = !editorial && item.tone === 'navy' && !override?.fill;
+        const fill = override?.fill ? ctx.color(override.fill) : dark ? p.primary
+          : item.tone === 'mint' ? (ctx.board.palette === 'mono' ? p.tint : ctx.color('#e3f4ef'))
+          : item.tone === 'blue' ? p.tint : p.paper;
+        const border = override?.border ? ctx.color(override.border) : undefined;
         const inset = ctx.cardInset(width);
         const itemGap = space(5);
         const headGap = space(8);
@@ -782,24 +1017,34 @@
           { align: 'center', weight: 750, color: p.paper }) : null;
         const badgeHeight = mono ? mono.height + 2 * monoInset.y : 0;
         const headHeight = Math.max(title.height, badgeHeight, 22);
+        const hasRatio = Number.isFinite(item.ratio);
+        const ratioH = hasRatio ? 10 : 0;
         const itemInset = ctx.cardInset(inset.width);
         const items = item.items.map((entry, number) => {
-          const text = fieldGetter(ctx, entry, path + '.items.' + number, 'bento', itemInset.width);
-          const content = compose([
-            text('text', { heading: true, color: isCheck(entry) && ctx.checks ? p.checkInk : p.ink }),
-            text('sub', subStyle(ctx, { color: isCheck(entry) && ctx.checks ? p.checkInk : p.muted }))
-          ], 2);
+          const prefix = entry.checked === true ? '✓ ' : entry.checked === false ? '□ ' : '';
+          const textVal = prefix + entry.text;
+          const textField = field(ctx, textVal, path + '.items.' + number + '.text', entry.id, 'bento', itemInset.width,
+            { heading: true, color: isCheck(entry) && ctx.checks ? p.checkInk : p.ink });
+          const subField = field(ctx, entry.sub, path + '.items.' + number + '.sub', entry.id, 'bento', itemInset.width,
+            subStyle(ctx, { color: isCheck(entry) && ctx.checks ? p.checkInk : p.muted }));
+          const deltaField = entry.delta
+            ? field(ctx, entry.delta, path + '.items.' + number + '.delta', entry.id, 'bento', itemInset.width, { weight: 750, color: p.accent })
+            : { height: 0, draw: () => '' };
+          const content = compose([textField, subField, deltaField], 2);
           return card(ctx, inset.width, content, entry, {
-            inset: itemInset, radius: editorial ? 0 : 5, stroke: editorial || ctx.compact ? p.border : fill
+            inset: itemInset, radius: editorial ? 0 : 5, stroke: editorial || ctx.compact ? p.border : fill, icon: entry.icon
           });
         });
-        const height = 2 * inset.y + headHeight + (items.length ? headGap : 0) +
+        const height = 2 * inset.y + headHeight + (hasRatio ? ratioH + 6 : 0) + (items.length ? headGap : 0) +
           items.reduce((sum, entry) => sum + entry.height, 0) + Math.max(0, items.length - 1) * itemGap;
         return {
           height,
           draw(x, y, h) {
             let content = editorial ? line(x, y, x + width, y, p.primary, 2.2) :
-              surface(ctx, x, y, width, h, { fill, check: isCheck(item) });
+              surface(ctx, x, y, width, h, {
+                fill, stroke: border, check: isCheck(item),
+                strokeWidth: override?.borderWidth, strokeDash: wireDash(ctx, override?.borderDash)
+              });
             if (editorial && isCheck(item) && (ctx.checks || !ctx.forExport)) {
               content += tag('g', { class: 'check-overlay', display: ctx.checks ? undefined : 'none' },
                 strokePath('M' + round(x) + ',' + round(y) + 'h' + round(width), p.checkBorder, '6 4', 2.2));
@@ -811,7 +1056,17 @@
               content += mono.draw(left + monoInset.x, headTop + monoInset.y);
             }
             content += title.draw(left + indent, headTop + (headHeight - title.height) / 2);
-            let top = headTop + headHeight + headGap;
+            if (item.icon) content += drawInlineIcon(ctx, item.icon, x + width - inset.x - 18, headTop + 2, 18, contrast);
+            let top = headTop + headHeight;
+            if (hasRatio) {
+              top += 6;
+              const barW = inset.width;
+              const fillW = Math.max(4, barW * bound(item.ratio, 0, 100) / 100);
+              content += rect(left, top, barW, 8, { rx: 4, fill: dark ? p.secondary : p.paper, stroke: p.border, 'stroke-width': ctx.stroke });
+              content += rect(left, top, fillW, 8, { rx: 4, fill: dark ? p.paper : p.accent });
+              top += ratioH;
+            }
+            top += headGap;
             for (const entry of items) {
               content += entry.draw(left, top);
               top += entry.height + itemGap;
@@ -838,7 +1093,7 @@
     const grid = drawGrid(hybrid.diagramNodes, columns, x, title.y, width, 22, (item, index, cell) => {
       const inset = ctx.cardInset(cell);
       const text = fieldGetter(ctx, item, 'hybrid.diagramNodes.' + index, 'hybrid', inset.width);
-      return card(ctx, cell, compose([text('title', headingStyle), text('sub', subStyle(ctx))], space(4)), item, { inset });
+      return card(ctx, cell, compose([text('title', headingStyle), text('sub', subStyle(ctx))], space(4)), item, { inset, icon: item.icon });
     });
     let markup = title.markup + grid.markup;
     grid.boxes.slice(1).forEach((b, index) => {
@@ -873,13 +1128,40 @@
     const columns = Array.from({ length: count }, (_, index) => ({
       index, ...(hybrid.columns[index] || { label: '', key: '', widthWeight: 1, align: 'left' })
     }));
-    for (const band of rowsOf(columns, Math.max(1, Math.floor(width / 82)))) {
+    const bands = rowsOf(columns, Math.max(1, Math.floor(width / 82)));
+    for (const band of bands) {
       const minimum = 68;
       const maxWeight = Math.max(...band.map(column => column.widthWeight));
       const sum = band.reduce((total, column) => total + column.widthWeight / maxWeight, 0);
       const widths = band.map(column => minimum + (width - minimum * band.length) * (column.widthWeight / maxWeight) / sum);
       const insets = widths.map(width => ctx.cardInset(width, 14));
       const rowPad = Math.max(...insets.map(inset => inset.y));
+
+      if (bands.length === 1 && Array.isArray(hybrid.columnGroups) && hybrid.columnGroups.length) {
+        let cursor = 0;
+        const gCells = [];
+        hybrid.columnGroups.forEach((grp, gIdx) => {
+          const span = Math.min(grp.span, widths.length - cursor);
+          if (span <= 0) return;
+          const gw = widths.slice(cursor, cursor + span).reduce((a, b) => a + b, 0);
+          const gx = x + widths.slice(0, cursor).reduce((a, b) => a + b, 0);
+          const gText = field(ctx, grp.label, 'hybrid.columnGroups.' + gIdx + '.label', grp.id, 'hybrid', gw - 16, {
+            heading: true, align: 'center', color: p.paper, reserve: true
+          });
+          gCells.push({ gx, gw, gText });
+          cursor += span;
+        });
+        if (gCells.length) {
+          const gh = Math.max(...gCells.map(c => c.gText.height)) + rowPad * 2;
+          markup += surface(ctx, x, y, width, gh, { fill: p.secondary, stroke: p.primary, radius: 0 });
+          gCells.forEach((c, idx) => {
+            markup += c.gText.draw(c.gx + 8, y + rowPad);
+            if (idx) markup += line(c.gx, y, c.gx, y + gh, p.border, ctx.stroke);
+          });
+          y += gh;
+        }
+      }
+
       const head = band.map((column, index) => field(ctx, column.label,
         column.key ? 'hybrid.columns.' + column.index + '.label' : null, column.key, 'hybrid', insets[index].width,
         { heading: true, color: p.paper, align: column.align, reserve: true }));
@@ -908,9 +1190,18 @@
           y += height;
         }
         const check = isCheck(row) && ctx.checks;
-        const cells = band.map((column, cell) => field(ctx, row.cells[column.index],
-          column.index < row.cells.length ? path + '.cells.' + column.index : null, row.id, 'hybrid', insets[cell].width,
-          { align: column.align, color: check ? p.checkInk : p.ink, reserve: true }));
+        const cells = band.map((column, cell) => {
+          let cellVal = row.cells[column.index] ?? '';
+          if (column.index === 0 && row.checked !== undefined) {
+            cellVal = (row.checked ? '✓ ' : '□ ') + cellVal;
+          }
+          if (column.index === band.at(-1).index && row.badge) {
+            cellVal = cellVal ? cellVal + ' [' + row.badge + ']' : '[' + row.badge + ']';
+          }
+          return field(ctx, cellVal,
+            column.index < row.cells.length ? path + '.cells.' + column.index : null, row.id, 'hybrid', insets[cell].width,
+            { align: column.align, color: check ? p.checkInk : p.ink, reserve: true });
+        });
         const fill = check ? p.checkBg : row.status === 'highlight' ? p.tint : p.paper;
         tableRow(cells, fill, check ? p.checkBorder : p.border, isCheck(row));
       }
@@ -941,7 +1232,7 @@
     const standard = (item, path, width) => {
       const inset = ctx.cardInset(width);
       const text = fieldGetter(ctx, item, path, 'kpi', inset.width);
-      return card(ctx, width, compose([text('title', { heading: true }), text('sub', subStyle(ctx))], textGap), item, { inset });
+      return card(ctx, width, compose([text('title', { heading: true }), text('sub', subStyle(ctx))], textGap), item, { inset, icon: item.icon });
     };
     const pillarsTitle = section(ctx, kpi.pillarsTitle, 'kpi.pillarsTitle', margin, y, inner);
     const pillars = drawGrid(kpi.pillars, 3, margin, pillarsTitle.y, inner, space(12), (item, index, width) =>
@@ -981,14 +1272,30 @@
     }
     const afterPanels = Math.max(notes.y, rightGrid.y);
     const stripTitle = section(ctx, kpi.kpiTitle, 'kpi.kpiTitle', margin, afterPanels + (afterPanels === y ? 0 : space(23)), inner);
-    const strip = drawGrid(kpi.kpis, 4, margin, stripTitle.y, inner, gap, (item, index, width) => {
+    const kpiCols = ctx.compact && kpi.kpis.length >= 4 ? 2 : 4;
+    const strip = drawGrid(kpi.kpis, kpiCols, margin, stripTitle.y, inner, gap, (item, index, width) => {
       const inset = ctx.cardInset(width);
       const text = fieldGetter(ctx, item, 'kpi.kpis.' + index, 'kpi', inset.width);
       const dark = item.status === 'highlight';
+      const deltaField = item.delta
+        ? field(ctx, item.delta, 'kpi.kpis.' + index + '.delta', item.id, 'kpi', inset.width, {
+            weight: 750, color: dark ? p.paper : p.accent
+          })
+        : { height: 0, draw: () => '' };
+      const progressBar = Number.isFinite(item.progress) ? {
+        height: 8,
+        draw(px, py) {
+          const fillW = Math.max(4, inset.width * bound(item.progress, 0, 100) / 100);
+          return rect(px, py + 1, inset.width, 6, { rx: 3, fill: dark ? p.secondary : p.paper, stroke: dark ? p.paper : p.border, 'stroke-width': ctx.stroke }) +
+            rect(px, py + 1, fillW, 6, { rx: 3, fill: dark ? p.paper : p.accent });
+        }
+      } : { height: 0, draw: () => '' };
       return card(ctx, width, compose([
         text('label', { color: dark ? p.paper : p.muted }),
-        text('value', { ...headingStyle, size: 18, color: dark ? p.paper : isCheck(item) && ctx.checks ? p.checkInk : p.primary })
-      ], textGap), item, { inset, fill: dark ? p.primary : p.tint });
+        text('value', { ...headingStyle, size: 18, color: dark ? p.paper : isCheck(item) && ctx.checks ? p.checkInk : p.primary }),
+        deltaField,
+        progressBar
+      ], textGap), item, { inset, fill: dark ? p.primary : p.tint, icon: item.icon, iconColor: dark ? p.paper : p.accent });
     });
     return { markup: markup + stripTitle.markup + strip.markup, y: strip.y };
   }
@@ -1020,17 +1327,31 @@
     const { node, index, level } = entry;
     const p = ctx.palette;
     const path = 'hierarchy.nodes.' + index;
+    const override = ctx.board.styleOverrides?.nodes?.[node.id];
     const inset = ctx.cardInset(width);
     const text = fieldGetter(ctx, node, path, 'hierarchy', inset.width);
     const check = isCheck(node) && ctx.checks;
-    const fill = dark ? p.primary : node.tone === 'mint' ? (ctx.board.palette === 'mono' ? p.tint : ctx.color('#e3f4ef')) :
-      node.tone === 'blue' || (node.tone === 'auto' && level === 1) ? p.tint : p.paper;
-    const ink = dark ? p.paper : check ? p.checkInk : p.primary;
+    const customFill = override?.fill ? ctx.color(override.fill) : null;
+    const fill = customFill || (dark ? p.primary : node.tone === 'mint' ? (ctx.board.palette === 'mono' ? p.tint : ctx.color('#e3f4ef')) :
+      node.tone === 'blue' || (node.tone === 'auto' && level === 1) ? p.tint : p.paper);
+    const ink = dark && !customFill ? p.paper : check ? p.checkInk : p.primary;
     const font = bound(node.font, ctx.compact ? headingStyle.size : BODY, 34);
+    const metricField = node.metric
+      ? field(ctx, node.metric, path + '.metric', node.id, 'hierarchy', inset.width, { weight: 750, color: dark && !customFill ? p.paper : p.accent })
+      : { height: 0, draw: () => '' };
     return card(ctx, width, compose([
       text('label', { heading: true, size: font, color: ink }),
-      text('desc', subStyle(ctx, { color: dark ? p.paper : check ? p.checkInk : p.muted }))
-    ], ctx.space(4)), node, { inset, fill, radius: 5 });
+      text('desc', subStyle(ctx, { color: dark && !customFill ? p.paper : check ? p.checkInk : p.muted })),
+      metricField
+    ], ctx.space(4)), node, {
+      inset, fill, radius: 5,
+      stroke: override?.border ? ctx.color(override.border) : undefined,
+      strokeWidth: override?.borderWidth,
+      strokeDash: wireDash(ctx, override?.borderDash),
+      minHeight: override?.minH ? Math.min(300, override.minH) : 0,
+      icon: node.icon,
+      iconColor: dark && !customFill ? p.paper : p.accent
+    });
   }
 
   function hierarchyBoxes(ctx, top) {
@@ -1039,7 +1360,7 @@
     const levels = hierarchyLevels(nodes);
     const boxes = [];
     const place = (entry, x, y, width, artwork, height = artwork.height) => {
-      const [dx, dy] = direction === 'pyramid' ? [0, 0] : entry.node.offset[direction];
+      const [dx, dy] = direction === 'pyramid' || direction === 'funnel' ? [0, 0] : entry.node.offset[direction];
       boxes.push({ ...entry, ...geometry(bound(x + dx, margin, WIDTH - margin - width), y + dy, width, height), artwork });
     };
     let y = top;
@@ -1072,17 +1393,20 @@
       }
     } else {
       const pyramid = direction === 'pyramid';
+      const funnel = direction === 'funnel';
       const minShare = levels.length >= 4 ? .44 : .54;
       for (const [level, entries] of levels.entries()) {
         const gap = 18;
-        const share = levels.length <= 1 ? 1 : minShare + (1 - minShare) * level / (levels.length - 1);
-        const rowWidth = pyramid ? inner * share : inner;
-        // Keep room for the largest labels and both insets at narrow pyramid levels.
+        const progress = levels.length <= 1 ? 1 : level / (levels.length - 1);
+        const share = pyramid ? minShare + (1 - minShare) * progress
+          : funnel ? 1 - (1 - minShare) * progress
+          : 1;
+        const rowWidth = (pyramid || funnel) ? inner * share : inner;
         const columns = Math.min(4, Math.floor((rowWidth + gap) / (102 + gap)));
         for (const row of rowsOf(entries, columns)) {
           const maxWidth = (rowWidth - (row.length - 1) * gap) / row.length;
           const blocks = row.map(entry => {
-            const width = direction === 'pyramid' && row.length === 1 ? maxWidth : bound(entry.node.w, Math.min(102, maxWidth), maxWidth);
+            const width = (pyramid || funnel) && row.length === 1 ? maxWidth : bound(entry.node.w, Math.min(102, maxWidth), maxWidth);
             const artwork = hierarchyCard(ctx, entry, width, entry.node.tone === 'navy' || (entry.node.tone === 'auto' && entry.level === 0));
             return { width, artwork, entry };
           });
@@ -1093,7 +1417,7 @@
             place(entry, x, y, width, artwork, height);
             x += width + gap;
           }
-          y += height + (pyramid ? 28 : 52);
+          y += height + (pyramid || funnel ? 28 : 52);
         }
       }
     }
@@ -1206,19 +1530,471 @@
       const to = indexed.get(edge.to);
       if (!from || !to) continue;
       const points = elbowPath(from, to, edge.fromPort, edge.toPort, boxes, ctx.margin);
-      wires += connector(ctx, points, p.accent, edge.dash, edge.arrow);
+      const eOverride = ctx.board.styleOverrides?.edges?.[edge.id];
+      wires += connector(ctx, points, p.accent, edge.dash, edge.arrow, eOverride?.width ?? ctx.wireStroke);
       const label = wireLabel(ctx, edge, index, points, top, occupied);
       labels += label.markup;
       bottom = Math.max(bottom, label.y, ...points.map(point => point[1]));
     }
     const nodes = boxes.map(box => {
-      const draggable = ctx.editing && direction !== 'pyramid';
+      const draggable = ctx.editing && direction !== 'pyramid' && direction !== 'funnel';
       return tag('g', {
         'data-draggable': draggable ? '1' : undefined,
         'data-node-id': draggable ? box.node.id : undefined
       }, box.artwork.draw(box.x, box.y, box.height));
     }).join('');
     return { markup: wires + nodes + labels, y: bottom };
+  }
+
+  function timelineEngine(ctx, y) {
+    const { timeline } = ctx.board;
+    const { palette: p, margin, inner, space } = ctx;
+    let markup = '';
+    if (timeline.periodLabel) {
+      const sec = section(ctx, timeline.periodLabel, 'timeline.periodLabel', margin, y, inner);
+      markup += sec.markup;
+      y = sec.y;
+    }
+    const events = timeline.events || [];
+    if (timeline.mode === 'gantt') {
+      const axes = timeline.axisLabels.length ? timeline.axisLabels : ['1단계', '2단계', '3단계', '4단계'];
+      const labelW = ctx.compact ? 116 : 126;
+      const chartX = margin + labelW + 10;
+      const chartW = WIDTH - margin - chartX;
+      const colW = chartW / axes.length;
+      const headH = Math.ceil(ctx.body * 1.9);
+      markup += surface(ctx, chartX, y, chartW, headH, { fill: p.primary, stroke: p.primary, radius: 4 });
+      axes.forEach((lbl, idx) => {
+        const ax = chartX + idx * colW;
+        if (idx) markup += line(ax, y, ax, y + headH, p.secondary, ctx.stroke);
+        const f = field(ctx, lbl, 'timeline.axisLabels.' + idx, ctx.board.id, 'timeline', colW - 8, {
+          heading: true, align: 'center', color: p.paper
+        });
+        markup += f.draw(ax + 4, y + (headH - f.height) / 2);
+      });
+      y += headH + 8;
+      const rows = timeline.tracks.length
+        ? timeline.tracks.map((tr, tIdx) => ({ track: tr, tIdx, items: events.map((ev, eIdx) => ({ ev, eIdx })).filter(x => x.ev.trackId === tr.id) }))
+        : events.map((ev, eIdx) => ({ track: { id: ev.id, name: ev.period || ev.code, tone: 'blue' }, tIdx: -1, items: [{ ev, eIdx }] }));
+      const rowTop = y;
+      rows.forEach(({ track, tIdx, items: rowItems }) => {
+        const inset = ctx.cardInset(labelW, 10);
+        const trLabel = field(ctx, track.name, tIdx >= 0 ? 'timeline.tracks.' + tIdx + '.name' : null, track.id, 'timeline', inset.width, {
+          heading: true, color: p.primary
+        });
+        const barCards = rowItems.map(({ ev, eIdx }) => {
+          const barW = Math.max(88, chartW * bound(ev.span, 15, 100) / 100);
+          const barX = chartX + Math.min(chartW - barW, chartW * bound(ev.start, 0, 95) / 100);
+          const bInset = ctx.cardInset(barW, 10);
+          const text = fieldGetter(ctx, ev, 'timeline.events.' + eIdx, 'timeline', bInset.width);
+          const dark = ev.status === 'highlight';
+          const c = card(ctx, barW, compose([
+            text('title', { heading: true, color: dark ? p.paper : p.primary }),
+            text('desc', subStyle(ctx, { color: dark ? p.paper : p.muted }))
+          ], 2), ev, { inset: bInset, fill: dark ? p.primary : p.tint, stroke: p.primary });
+          return { barX, barW, c, ev };
+        });
+        const rowH = Math.max(trLabel.height + inset.y * 2, ...barCards.map(b => b.c.height + 8), 46);
+        markup += surface(ctx, margin, y, labelW, rowH, { fill: p.tint, stroke: p.border, radius: 5 });
+        markup += trLabel.draw(margin + inset.x, y + (rowH - trLabel.height) / 2);
+        markup += surface(ctx, chartX, y, chartW, rowH, { fill: p.paper, stroke: p.border, radius: 5 });
+        axes.slice(1).forEach((_, idx) => {
+          const gx = chartX + (idx + 1) * colW;
+          markup += strokePath('M' + round(gx) + ',' + round(y) + 'V' + round(y + rowH), p.border, '4 4', ctx.stroke);
+        });
+        barCards.forEach(({ barX, barW, c, ev }) => {
+          markup += c.draw(barX, y + (rowH - c.height) / 2);
+          if (ev.milestone) {
+            const mx = Math.min(chartX + chartW - 8, barX + barW - 2);
+            const my = y + rowH / 2;
+            markup += tag('path', {
+              d: 'M' + round(mx) + ',' + round(my - 6) + ' L' + round(mx + 6) + ',' + round(my) +
+                ' L' + round(mx) + ',' + round(my + 6) + ' L' + round(mx - 6) + ',' + round(my) + ' Z',
+              fill: p.accent, stroke: p.paper, 'stroke-width': ctx.stroke
+            });
+          }
+        });
+        y += rowH + 8;
+      });
+      return { markup, y: rows.length ? y - 8 : rowTop };
+    }
+
+    if (timeline.mode === 'staircase') {
+      const count = Math.max(1, events.length);
+      const stepShift = count > 1 ? Math.min(36, Math.floor((inner * .24) / (count - 1))) : 0;
+      const boxes = [];
+      events.forEach((ev, idx) => {
+        const x = margin + idx * stepShift;
+        const w = inner - idx * stepShift;
+        const inset = ctx.cardInset(w);
+        const text = fieldGetter(ctx, ev, 'timeline.events.' + idx, 'timeline', inset.width);
+        const dark = idx === count - 1 || ev.status === 'highlight';
+        const c = card(ctx, w, compose([
+          field(ctx, [ev.code, ev.period].filter(Boolean).join(' · '), 'timeline.events.' + idx + '.period', ev.id, 'timeline', inset.width, {
+            weight: 750, color: dark ? p.paper : p.accent
+          }),
+          text('title', { ...headingStyle, color: dark ? p.paper : p.primary }),
+          text('desc', subStyle(ctx, { color: dark ? p.paper : p.muted }))
+        ], 3), ev, { inset, fill: dark ? p.primary : idx % 2 ? p.tint : p.paper, stroke: p.primary });
+        boxes.push(geometry(x, y, w, c.height));
+        markup += c.draw(x, y);
+        y += c.height + 22;
+      });
+      for (let i = 1; i < boxes.length; i++) {
+        const a = boxes[i - 1], b = boxes[i];
+        const midX = b.x + 26;
+        markup += connector(ctx, [[midX, a.y + a.height + 1], [midX, b.y - 2]], p.accent);
+      }
+      return { markup, y: boxes.length ? y - 22 : y };
+    }
+
+    if (timeline.mode === 'tracks' && timeline.tracks.length) {
+      const stages = timeline.axisLabels.length ? timeline.axisLabels : ['1단계', '2단계', '3단계'];
+      const labelW = ctx.compact ? 94 : 104;
+      const bodyX = margin + labelW + 10;
+      const bodyW = WIDTH - margin - bodyX;
+      const colGap = 14;
+      const colW = (bodyW - colGap * (stages.length - 1)) / stages.length;
+      const headH = Math.ceil(ctx.body * 1.9);
+      stages.forEach((st, idx) => {
+        const sx = bodyX + idx * (colW + colGap);
+        markup += surface(ctx, sx, y, colW, headH, { fill: p.primary, stroke: p.primary, radius: 5 });
+        const f = field(ctx, st, 'timeline.axisLabels.' + idx, ctx.board.id, 'timeline', colW - 10, {
+          heading: true, align: 'center', color: p.paper
+        });
+        markup += f.draw(sx + 5, y + (headH - f.height) / 2);
+      });
+      y += headH + 10;
+      timeline.tracks.forEach((tr, tIdx) => {
+        const tc = toneColors(ctx, tr.tone, 'normal');
+        const trEvents = events.map((ev, eIdx) => ({ ev, eIdx })).filter(x => x.ev.trackId === tr.id);
+        const cells = stages.map((_, sIdx) => {
+          const matched = trEvents[sIdx];
+          if (!matched) return null;
+          const { ev, eIdx } = matched;
+          const inset = ctx.cardInset(colW, 10);
+          const text = fieldGetter(ctx, ev, 'timeline.events.' + eIdx, 'timeline', inset.width);
+          return card(ctx, colW, compose([
+            text('code', { weight: 750, color: p.accent, optional: true }),
+            text('title', { heading: true, color: p.primary }),
+            text('desc', subStyle(ctx))
+          ], 2), ev, { inset });
+        });
+        const lInset = ctx.cardInset(labelW, 10);
+        const lText = field(ctx, tr.name, 'timeline.tracks.' + tIdx + '.name', tr.id, 'timeline', lInset.width, {
+          heading: true, align: 'center', color: tc.ink
+        });
+        const rowH = Math.max(lText.height + lInset.y * 2, ...cells.filter(Boolean).map(c => c.height), 48);
+        markup += surface(ctx, margin, y, labelW, rowH, { fill: tc.fill, stroke: tc.stroke, radius: 6 });
+        markup += lText.draw(margin + lInset.x, y + (rowH - lText.height) / 2);
+        const cellBoxes = [];
+        cells.forEach((c, cIdx) => {
+          const cx = bodyX + cIdx * (colW + colGap);
+          if (c) {
+            markup += c.draw(cx, y, rowH);
+            cellBoxes.push(geometry(cx, y, colW, rowH));
+          }
+        });
+        for (let i = 1; i < cellBoxes.length; i++) {
+          const a = cellBoxes[i - 1], b = cellBoxes[i];
+          const mid = y + rowH / 2;
+          markup += connector(ctx, [[a.x + a.width + 1, mid], [b.x - 2, mid]], p.primary);
+        }
+        y += rowH + 12;
+      });
+      return { markup, y: y - 12 };
+    }
+
+    // Default: milestone timeline
+    const cols = ctx.compact ? 2 : Math.min(4, Math.max(2, events.length));
+    const colGap = ctx.compact ? 22 : 20;
+    const spineY = y + 12;
+    markup += connector(ctx, [[margin, spineY], [WIDTH - margin, spineY]], p.primary);
+    const cardTop = spineY + 22;
+    const grid = drawGrid(events, cols, margin, cardTop, inner, colGap, (ev, idx, width) => {
+      const inset = ctx.cardInset(width, 12);
+      const text = fieldGetter(ctx, ev, 'timeline.events.' + idx, 'timeline', inset.width);
+      return card(ctx, width, compose([
+        text('period', { weight: 750, color: p.accent }),
+        text('title', { ...headingStyle, color: p.primary }),
+        text('desc', subStyle(ctx))
+      ], 3), ev, { inset, icon: ev.icon });
+    }, 28);
+    grid.boxes.forEach((box, idx) => {
+      if (idx < cols) {
+        const cx = box.x + box.width / 2;
+        markup += line(cx, spineY, cx, box.y, p.primary, ctx.stroke);
+        markup += tag('circle', { cx: round(cx), cy: round(spineY), r: 6, fill: events[idx].status === 'highlight' ? p.accent : p.primary, stroke: p.paper, 'stroke-width': Math.max(2, ctx.stroke) });
+      }
+    });
+    return { markup: markup + grid.markup, y: grid.y };
+  }
+
+  function swimlaneEngine(ctx, y) {
+    const { swimlane } = ctx.board;
+    const { palette: p, margin, inner, space } = ctx;
+    const lanes = swimlane.lanes || [];
+    const stages = swimlane.stages.length ? swimlane.stages : ['1단계', '2단계', '3단계'];
+    const steps = swimlane.steps || [];
+    const handoffs = swimlane.handoffs || [];
+    let markup = '';
+
+    if (swimlane.orientation === 'raci') {
+      const labelW = ctx.compact ? 120 : 138;
+      const gridX = margin + labelW;
+      const gridW = inner - labelW;
+      const colW = gridW / stages.length;
+      const headH = Math.ceil(ctx.body * 1.9);
+      markup += surface(ctx, margin, y, labelW, headH, { fill: p.secondary, stroke: p.primary, radius: 0 });
+      const corner = field(ctx, '업무 \\ 주체', null, ctx.board.id, 'swimlane', labelW - 12, { heading: true, align: 'center', color: p.paper });
+      markup += corner.draw(margin + 6, y + (headH - corner.height) / 2);
+      stages.forEach((st, idx) => {
+        const sx = gridX + idx * colW;
+        markup += surface(ctx, sx, y, colW, headH, { fill: p.primary, stroke: p.secondary, radius: 0 });
+        const f = field(ctx, st, 'swimlane.stages.' + idx, ctx.board.id, 'swimlane', colW - 8, { heading: true, align: 'center', color: p.paper });
+        markup += f.draw(sx + 4, y + (headH - f.height) / 2);
+      });
+      y += headH;
+      lanes.forEach((lane, lIdx) => {
+        const lInset = ctx.cardInset(labelW, 10);
+        const lTxt = field(ctx, lane.title, 'swimlane.lanes.' + lIdx + '.title', lane.id, 'swimlane', lInset.width, { heading: true, color: p.primary });
+        const rowH = Math.max(lTxt.height + lInset.y * 2, Math.ceil(ctx.body * 2.3));
+        markup += surface(ctx, margin, y, labelW, rowH, { fill: p.tint, stroke: p.border, radius: 0 });
+        markup += lTxt.draw(margin + lInset.x, y + (rowH - lTxt.height) / 2);
+        stages.forEach((_, sIdx) => {
+          const sx = gridX + sIdx * colW;
+          const stIdx = steps.findIndex(st => st.laneId === lane.id && st.stage === sIdx);
+          const st = stIdx >= 0 ? steps[stIdx] : null;
+          const code = (st?.raci || '').toUpperCase();
+          const fill = code === 'R' ? p.primary : code === 'A' ? p.tint : code === 'C' ? (ctx.board.palette === 'mono' ? p.tint : ctx.color('#e3f4ef')) : p.paper;
+          const ink = code === 'R' ? p.paper : code === 'A' ? p.primary : code === 'C' ? p.accent : p.muted;
+          const dash = code === 'I' ? '4 3' : undefined;
+          markup += surface(ctx, sx, y, colW, rowH, { fill, stroke: code === 'A' ? p.primary : p.border, strokeDash: dash, radius: 0 });
+          if (st) {
+            const cellTxt = field(ctx, code ? code + (st.title ? ' · ' + st.title : '') : st.title, 'swimlane.steps.' + stIdx + '.title', st.id, 'swimlane', colW - 8, {
+              heading: code === 'R' || code === 'A', align: 'center', color: ink
+            });
+            markup += cellTxt.draw(sx + 4, y + (rowH - cellTxt.height) / 2);
+          }
+        });
+        y += rowH;
+      });
+      return { markup, y };
+    }
+
+    const stepBoxes = new Map();
+    if (swimlane.orientation === 'vertical') {
+      const colGap = 18;
+      const laneW = (inner - colGap * Math.max(0, lanes.length - 1)) / Math.max(1, lanes.length);
+      const headH = Math.ceil(ctx.body * 2.4);
+      lanes.forEach((lane, lIdx) => {
+        const lx = margin + lIdx * (laneW + colGap);
+        const tc = toneColors(ctx, lane.tone, 'normal');
+        const inset = ctx.cardInset(laneW, 10);
+        const text = fieldGetter(ctx, lane, 'swimlane.lanes.' + lIdx, 'swimlane', inset.width);
+        const content = compose([text('title', { heading: true, align: 'center', color: tc.ink }), text('role', { align: 'center', color: tc.bodyInk, optional: true })], 2);
+        const h = Math.max(headH, content.height + inset.y * 2);
+        markup += surface(ctx, lx, y, laneW, h, { fill: tc.fill, stroke: tc.stroke, radius: 6 });
+        markup += content.draw(lx + inset.x, y + (h - content.height) / 2);
+      });
+      y += headH + 14;
+      const maxStages = Math.max(stages.length, ...steps.map(s => s.stage + 1), 1);
+      for (let s = 0; s < maxStages; s++) {
+        const rowCards = lanes.map((lane, lIdx) => {
+          const stIdx = steps.findIndex(st => st.laneId === lane.id && st.stage === s);
+          if (stIdx < 0) return null;
+          const st = steps[stIdx];
+          const inset = ctx.cardInset(laneW, 10);
+          const text = fieldGetter(ctx, st, 'swimlane.steps.' + stIdx, 'swimlane', inset.width);
+          return {
+            lIdx, st,
+            c: card(ctx, laneW, compose([
+              text('code', { weight: 750, color: p.accent, optional: true }),
+              text('title', { heading: true, color: p.primary }),
+              text('desc', subStyle(ctx))
+            ], 2), st, { inset, icon: st.icon })
+          };
+        });
+        const rowH = Math.max(...rowCards.filter(Boolean).map(r => r.c.height), 48);
+        rowCards.forEach(entry => {
+          if (!entry) return;
+          const lx = margin + entry.lIdx * (laneW + colGap);
+          markup += entry.c.draw(lx, y, rowH);
+          stepBoxes.set(entry.st.id, geometry(lx, y, laneW, rowH));
+        });
+        y += rowH + 24;
+      }
+      y -= 24;
+    } else {
+      const labelW = ctx.compact ? 88 : 98;
+      const gridX = margin + labelW + 10;
+      const gridW = WIDTH - margin - gridX;
+      const colGap = 14;
+      const colW = (gridW - colGap * Math.max(0, stages.length - 1)) / Math.max(1, stages.length);
+      const headH = Math.ceil(ctx.body * 1.9);
+      stages.forEach((st, idx) => {
+        const sx = gridX + idx * (colW + colGap);
+        markup += surface(ctx, sx, y, colW, headH, { fill: p.primary, stroke: p.primary, radius: 5 });
+        const f = field(ctx, st, 'swimlane.stages.' + idx, ctx.board.id, 'swimlane', colW - 8, { heading: true, align: 'center', color: p.paper });
+        markup += f.draw(sx + 4, y + (headH - f.height) / 2);
+      });
+      y += headH + 10;
+      lanes.forEach((lane, lIdx) => {
+        const tc = toneColors(ctx, lane.tone, 'normal');
+        const laneSteps = steps.map((st, stIdx) => ({ st, stIdx })).filter(x => x.st.laneId === lane.id);
+        const cards = laneSteps.map(({ st, stIdx }) => {
+          const sIdx = bound(st.stage, 0, Math.max(0, stages.length - 1));
+          const inset = ctx.cardInset(colW, 10);
+          const text = fieldGetter(ctx, st, 'swimlane.steps.' + stIdx, 'swimlane', inset.width);
+          return {
+            st, sIdx,
+            c: card(ctx, colW, compose([
+              text('code', { weight: 750, color: p.accent, optional: true }),
+              text('title', { heading: true, color: p.primary }),
+              text('desc', subStyle(ctx)),
+              text('badge', { weight: 700, color: p.accent, optional: true })
+            ], 2), st, { inset, icon: st.icon })
+          };
+        });
+        const lInset = ctx.cardInset(labelW, 8);
+        const lText = fieldGetter(ctx, lane, 'swimlane.lanes.' + lIdx, 'swimlane', lInset.width);
+        const lComp = compose([lText('title', { heading: true, align: 'center', color: tc.ink }), lText('role', { align: 'center', color: tc.bodyInk, optional: true })], 2);
+        const rowH = Math.max(lComp.height + lInset.y * 2, ...cards.map(c => c.c.height + 16), 54);
+        markup += surface(ctx, margin, y, inner, rowH, { fill: lIdx % 2 ? p.paper : p.tint, stroke: p.border, radius: 6 });
+        markup += surface(ctx, margin, y, labelW, rowH, { fill: tc.fill, stroke: tc.stroke, radius: 6 });
+        markup += lComp.draw(margin + lInset.x, y + (rowH - lComp.height) / 2);
+        cards.forEach(({ st, sIdx, c }) => {
+          const cx = gridX + sIdx * (colW + colGap);
+          const cy = y + (rowH - c.height) / 2;
+          markup += c.draw(cx, cy);
+          stepBoxes.set(st.id, geometry(cx, cy, colW, c.height));
+        });
+        y += rowH + 14;
+      });
+      if (lanes.length) y -= 14;
+    }
+
+    for (const h of handoffs) {
+      const from = stepBoxes.get(h.from);
+      const to = stepBoxes.get(h.to);
+      if (!from || !to) continue;
+      const sameRow = Math.abs(from.y - to.y) < 10;
+      const start = sameRow ? port(from, 'e') : port(from, from.y < to.y ? 's' : 'n');
+      const end = sameRow ? port(to, 'w') : port(to, from.y < to.y ? 'n' : 's');
+      const midY = (start[1] + end[1]) / 2;
+      const pts = sameRow ? [start, end] : [start, [start[0], midY], [end[0], midY], end];
+      markup += connector(ctx, pts, h.dash === 'dash' ? p.accent : p.primary, h.dash);
+    }
+    return { markup, y };
+  }
+
+  function layersEngine(ctx, y) {
+    const { layers } = ctx.board;
+    const { palette: p, margin, inner, space } = ctx;
+    const hasSide = Boolean(layers.sideLabel?.trim());
+    const sideW = hasSide ? 44 : 0;
+    const mainW = inner - (hasSide ? sideW + 10 : 0);
+    const startY = y;
+    let markup = '';
+
+    if (layers.roof?.label || layers.roof?.sub) {
+      const rInset = ctx.cardInset(mainW);
+      const rTitle = field(ctx, layers.roof.label, 'layers.roof.label', ctx.board.id, 'layers', rInset.width, {
+        ...headingStyle, align: 'center', color: p.paper
+      });
+      const rSub = field(ctx, layers.roof.sub, 'layers.roof.sub', ctx.board.id, 'layers', rInset.width, {
+        align: 'center', color: p.paper, optional: true
+      });
+      const rContent = compose([rTitle, rSub], 3);
+      const roofH = rContent.height + rInset.y * 2 + (layers.mode === 'house' ? 14 : 0);
+      if (layers.mode === 'house') {
+        const apex = 18;
+        const d = 'M' + round(margin) + ',' + round(y + apex) +
+          ' L' + round(margin + mainW / 2) + ',' + round(y) +
+          ' L' + round(margin + mainW) + ',' + round(y + apex) +
+          ' V' + round(y + roofH) + ' H' + round(margin) + ' Z';
+        markup += tag('path', { d, fill: p.primary, stroke: p.primary, 'stroke-width': ctx.stroke });
+        markup += rContent.draw(margin + rInset.x, y + apex + (roofH - apex - rContent.height) / 2);
+      } else {
+        markup += surface(ctx, margin, y, mainW, roofH, { fill: p.primary, stroke: p.primary, radius: 7 });
+        markup += rContent.draw(margin + rInset.x, y + (roofH - rContent.height) / 2);
+      }
+      y += roofH + (layers.mode === 'governance' ? 24 : space(12));
+    }
+
+    if (layers.mode === 'house' && layers.pillars.length) {
+      const cols = ctx.compact && layers.pillars.length > 2 ? 2 : Math.min(4, layers.pillars.length);
+      const grid = drawGrid(layers.pillars, cols, margin, y, mainW, space(12), (item, idx, w) => {
+        const inset = ctx.cardInset(w, 12);
+        const tc = toneColors(ctx, item.tone, item.status);
+        const text = fieldGetter(ctx, item, 'layers.pillars.' + idx, 'layers', inset.width);
+        return card(ctx, w, compose([
+          text('code', { weight: 750, color: tc.ink, optional: true }),
+          text('title', { heading: true, color: tc.ink }),
+          text('items', { color: tc.bodyInk })
+        ], 3), item, { inset, fill: tc.fill, stroke: tc.stroke, icon: item.icon });
+      });
+      markup += grid.markup;
+      y = grid.y + (layers.tiers.length ? space(12) : 0);
+    }
+
+    const tierBoxes = [];
+    layers.tiers.forEach((tier, idx) => {
+      const tc = toneColors(ctx, tier.tone, tier.status);
+      const codeW = tier.code ? 68 : 0;
+      const bodyX = margin + codeW + (codeW ? 10 : 0);
+      const bodyW = mainW - codeW - (codeW ? 10 : 0);
+      const inset = ctx.cardInset(bodyW, 12);
+      const text = fieldGetter(ctx, tier, 'layers.tiers.' + idx, 'layers', inset.width);
+      const head = compose([
+        text('title', { heading: true, color: tc.ink }),
+        text('sub', { color: tc.bodyInk, optional: true })
+      ], 2);
+      const chips = tier.items.length
+        ? text('items', { color: tc.bodyInk, optional: true })
+        : { height: 0, draw: () => '' };
+      const content = compose([head, chips], 4);
+      const rowH = Math.max(content.height + inset.y * 2, 46);
+      markup += surface(ctx, margin, y, mainW, rowH, { fill: tc.fill, stroke: tc.stroke, radius: 7 });
+      if (codeW) {
+        const cInset = ctx.cardInset(codeW, 8);
+        const cText = field(ctx, tier.code, 'layers.tiers.' + idx + '.code', tier.id, 'layers', cInset.width, {
+          heading: true, align: 'center', color: tc.dark ? p.primary : p.paper
+        });
+        markup += surface(ctx, margin + 6, y + 6, codeW - 6, rowH - 12, {
+          fill: tc.dark ? p.paper : p.primary, stroke: 'none', radius: 5
+        });
+        markup += cText.draw(margin + 6 + cInset.x, y + (rowH - cText.height) / 2);
+      }
+      markup += content.draw(bodyX + inset.x, y + (rowH - content.height) / 2);
+      tierBoxes.push(geometry(margin, y, mainW, rowH));
+      y += rowH + (layers.mode === 'governance' ? 24 : space(10));
+    });
+    if (layers.tiers.length) y -= (layers.mode === 'governance' ? 24 : space(10));
+
+    if (layers.mode === 'governance' && tierBoxes.length) {
+      const midX = margin + mainW / 2;
+      if (layers.roof?.label || layers.roof?.sub) {
+        markup += connector(ctx, [[midX, tierBoxes[0].y - 22], [midX, tierBoxes[0].y - 2]], p.primary, 'solid', 'both');
+      }
+      for (let i = 1; i < tierBoxes.length; i++) {
+        const a = tierBoxes[i - 1], b = tierBoxes[i];
+        markup += connector(ctx, [[midX, a.y + a.height + 2], [midX, b.y - 2]], p.primary, 'solid', 'both');
+      }
+    }
+
+    if (hasSide) {
+      const sideX = margin + mainW + 10;
+      const sideH = Math.max(80, y - startY);
+      markup += surface(ctx, sideX, startY, sideW, sideH, { fill: p.tint, stroke: p.accent, strokeDash: '5 3', radius: 6 });
+      const chars = layers.sideLabel.trim().split('').join('\n');
+      const sField = field(ctx, chars, 'layers.sideLabel', ctx.board.id, 'layers', sideW - 8, {
+        weight: 700, align: 'center', color: p.accent
+      });
+      markup += sField.draw(sideX + 4, startY + Math.max(8, (sideH - sField.height) / 2));
+    }
+
+    return { markup, y };
   }
 
   const sceneShapes = {
@@ -1257,9 +2033,10 @@
   };
 
   function graphicFont(ctx, weight) {
-    if (ctx.board.face !== 'freesentation') return ctx.face.titleStack;
-    ctx.editorialWeights.add(weight);
-    return Core.editorialFontFamily?.(weight) || '"' + freesentationNames[weight] + '", ' + ctx.face.titleStack;
+    if (ctx.board.face !== 'freesentation' && ctx.board.face !== 'reportPair') return ctx.face.titleStack;
+    const snapped = Core.snapEditorialWeight ? Core.snapEditorialWeight(weight) : weight;
+    ctx.editorialWeights.add(snapped);
+    return Core.editorialFontFamily?.(snapped) || '"' + (freesentationNames[snapped] || freesentationNames[400]) + '", ' + ctx.face.titleStack;
   }
 
   function wrapGraphicText(text, width, measure) {
@@ -1306,8 +2083,8 @@
       const fragments = ctx.checks ? value.split(MARK) : [value];
       const mark = tag('tspan', { class: 'check-overlay' }, escape(MARK));
       return tag('text', {
-        x: x + offset, y: y + pitch, 'text-anchor': anchor,
-        'font-size': size, 'font-family': family, 'font-weight': weight,
+        x: round(x + offset), y: round(y + pitch), 'text-anchor': anchor,
+        'font-size': round(size), 'font-family': family, 'font-weight': weight,
         ...paint, 'paint-order': 'stroke', 'xml:space': 'preserve', style: 'white-space: pre',
         'pointer-events': ctx.editing ? 'all' : undefined
       }, fragments.map(escape).join(mark));
@@ -1330,7 +2107,7 @@
     const start = fromNormalized(graphic.start);
     const end = fromNormalized(graphic.end);
     const [x1, y1] = start;
-    const geometry = ([x2, y2]) => ({ x1, y1, x2, y2 });
+    const geometry = ([x2, y2]) => ({ x1: round(x1), y1: round(y1), x2: round(x2), y2: round(y2) });
     const { stroke, 'stroke-width': width } = paint;
     const head = Math.min(graphic.head, Math.hypot(end[0] - start[0], end[1] - start[1]));
     const shaft = tag('line', { ...geometry(triangleShaftEnd(end, start, head)), stroke, 'stroke-width': width });
@@ -1347,14 +2124,29 @@
     const { x, y, w, h } = node;
     const shapeName = graphic.kind === 'rect' ? 'rect' : 'ellipse';
     const attributes = shapeName === 'rect'
-      ? { x, y, width: w, height: h, rx: Math.min(graphic.radius, w / 2, h / 2) }
-      : { cx: x + w / 2, cy: y + h / 2, rx: w / 2, ry: h / 2 };
+      ? { x: round(x), y: round(y), width: round(w), height: round(h), rx: round(Math.min(graphic.radius, w / 2, h / 2)) }
+      : { cx: round(x + w / 2), cy: round(y + h / 2), rx: round(w / 2), ry: round(h / 2) };
     const shape = tag(shapeName, { ...attributes, ...paint });
     if (!ctx.editing || paint.fill !== 'none') return shape;
     const hit = tag(shapeName, {
       ...attributes, fill: 'none', stroke: 'transparent', 'stroke-width': 8, 'pointer-events': 'stroke'
     });
     return shape + hit;
+  }
+
+  function graphicRawSvg(ctx, node, graphic) {
+    const { x, y, w, h } = node;
+    const origW = graphic.origW > 0 ? graphic.origW : w;
+    const origH = graphic.origH > 0 ? graphic.origH : h;
+    const sx = round(w / origW);
+    const sy = round(h / origH);
+    const safe = typeof Core.sanitizeSvgFragment === 'function' ? Core.sanitizeSvgFragment(graphic.markup || '') : '';
+    const transform = Math.abs(sx - 1) < .001 && Math.abs(sy - 1) < .001
+      ? 'translate(' + round(x) + ',' + round(y) + ')'
+      : 'translate(' + round(x) + ',' + round(y) + ') scale(' + sx + ',' + sy + ')';
+    const body = safe ? '<g transform="' + transform + '">' + safe + '</g>' : '';
+    const hit = ctx.editing ? rect(x, y, w, h, { fill: 'transparent', 'pointer-events': 'all' }) : '';
+    return body + hit;
   }
 
   function sceneGraphic(ctx, node, index, graphic) {
@@ -1365,7 +2157,9 @@
       'stroke-width': stroke === 'none' ? undefined : graphic.strokeWidth
     };
     const { markup, ...textLayout } = graphic.kind === 'text' ? graphicText(ctx, node, graphic, path, paint) : {
-      markup: graphic.kind === 'line' ? graphicLine(ctx, node, graphic, paint) : graphicShape(ctx, node, graphic, paint)
+      markup: graphic.kind === 'line' ? graphicLine(ctx, node, graphic, paint)
+        : graphic.kind === 'rawSvg' ? graphicRawSvg(ctx, node, graphic)
+        : graphicShape(ctx, node, graphic, paint)
     };
     const layout = {
       id: node.id, path, availableWidth: round(node.w), availableHeight: round(node.h),
@@ -1384,7 +2178,6 @@
   }
 
   function sceneField(ctx, value, path, id, width, style) {
-    // Tight scenes preserve the V3 single-line box and use the shared baseline pitch.
     const endLeading = ctx.board.cardLeading === 'regular' ? undefined : 1.28;
     return field(ctx, value, path, id, 'scene', width, { ...style, endLeading, optional: true });
   }
@@ -1618,7 +2411,6 @@
     };
   }
 
-
   function measureSceneLayout(board) {
     if (!board.scene || board.scene.enabled === false) return null;
     const result = renderScene(context(board, { forExport: true }), board.scene);
@@ -1634,7 +2426,8 @@
 
   const engines = {
     process: processEngine, matrix: matrixEngine, compare: compareEngine, cycle: cycleEngine,
-    hierarchy: hierarchyEngine, hybrid: hybridEngine, kpi: kpiEngine, bento: bentoEngine
+    hierarchy: hierarchyEngine, hybrid: hybridEngine, kpi: kpiEngine, bento: bentoEngine,
+    timeline: timelineEngine, swimlane: swimlaneEngine, layers: layersEngine
   };
 
   function renderBoardSVG(board, options = {}) {
@@ -1646,19 +2439,35 @@
     const height = scene ? scene.height : Math.ceil(body.y + ctx.margin);
     const notices = options.forExport && options.includeNotices !== false ? iconAttribution(ctx) : '';
     const fontCSS = options.forExport && options.includeFonts !== false && ctx.editorialWeights.size ? Core.editorialFontCSS?.([...ctx.editorialWeights]) : '';
-    const fontDefs = fontCSS ? tag('defs', {}, tag('style', {}, escape(fontCSS))) : '';
+    const grayFilter = ctx.grayscale ? tag('filter', { id: 'dp-grayscale' }, tag('feColorMatrix', { type: 'saturate', values: '0' })) : '';
+    const defsInner = (fontCSS ? tag('style', {}, escape(fontCSS)) : '') + grayFilter;
+    const defs = defsInner ? tag('defs', {}, defsInner) : '';
     const backdrop = rect(0, 0, WIDTH, height, { fill: '#ffffff' });
     const title = ctx.checks ? board.title : board.title.replaceAll(MARK, '').trim() || '도식';
     const kicker = ctx.checks ? board.kicker : board.kicker.replaceAll(MARK, '').trim();
+    const content = head.markup + body.markup;
+    const wrappedContent = ctx.grayscale ? tag('g', { filter: 'url(#dp-grayscale)' }, content) : content;
     const view = tag('svg', {
       xmlns: NS, version: '1.1', viewBox: '0,0,' + WIDTH + ',' + height, preserveAspectRatio: 'xMidYMin meet',
       role: 'img', 'aria-label': kicker ? kicker + ' · ' + title : title,
       'data-show-checks': options.forExport ? undefined : String(Boolean(ctx.checks)),
-      'data-grayscale': options.forExport ? undefined : String(Boolean(options.grayscale)),
+      'data-grayscale': ctx.grayscale ? 'true' : (options.forExport ? undefined : 'false'),
       'data-scene-overflow': body.overflow?.length ? String(body.overflow.length) : undefined
-    }, backdrop + tag('title', {}, escape(title)) + notices + fontDefs + head.markup + body.markup);
+    }, backdrop + tag('title', {}, escape(title)) + notices + defs + wrappedContent);
     if (options.asString || !root.DOMParser) return view;
     return new root.DOMParser().parseFromString(view, 'image/svg+xml').documentElement;
+  }
+
+  function bakeBoardToScene(board) {
+    if (!board) return null;
+    const structBoard = Core.normalizeBoard(board);
+    if (structBoard.scene) structBoard.scene.enabled = false;
+    const svg = renderBoardSVG(structBoard, { asString: true, editing: false, forExport: false, showChecks: structBoard.showChecks });
+    const parsed = Core.parseSvgToScene ? Core.parseSvgToScene(svg, { groupTextByParent: true }) : null;
+    if (!parsed) throw new Error('템플릿을 자유 배치로 변환할 수 없습니다.');
+    const baked = Core.normalizeBoard(board);
+    baked.scene = parsed.scene;
+    return baked;
   }
 
   function attribute(element, name) {
@@ -1678,8 +2487,9 @@
     if (typeof svg !== 'string') {
       return Array.from(svg.querySelectorAll(names.join(','))).filter(node => !node.closest('[display="none"], [visibility="hidden"], defs'));
     }
+    const stripped = svg.replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/gi, '');
     const expression = new RegExp('<(?:' + names.join('|') + ')(?=\\s|>)[^>]*>', 'g');
-    return [...svg.matchAll(expression)].map(match => match[0]);
+    return [...stripped.matchAll(expression)].map(match => match[0]);
   }
 
   function minimumPx(elements, key) {
@@ -1716,15 +2526,16 @@
     return { widthMm, heightMm, pxW, pxH, minFontPt, minStrokePt, tier, warnings };
   }
 
-  function exportArtwork(board, svgEl) {
+  function exportArtwork(board, svgEl, options = {}) {
     if (!Core.screenProject({ boards: [board] }).ok) {
       throw new Error('도식에 개인정보 형식 후보가 있습니다. 내용을 확인하세요.');
     }
     const showChecks = attribute(svgEl, 'data-show-checks');
+    const isGray = options.grayscale ?? (attribute(svgEl, 'data-grayscale') === 'true');
     const artwork = renderBoardSVG(board, {
       asString: true, forExport: true,
       showChecks: showChecks === undefined || showChecks === null ? board.showChecks : showChecks === 'true',
-      grayscale: attribute(svgEl, 'data-grayscale') === 'true'
+      grayscale: Boolean(isGray)
     });
     const overflow = Number(attribute(artwork, 'data-scene-overflow')) || 0;
     if (overflow) throw new Error('카드 안전여백이 부족한 곳이 ' + overflow + '개 있습니다. 카드 크기 또는 문구를 조정해 주세요.');
@@ -1736,8 +2547,8 @@
       artwork.replace('<svg ', '<svg width="' + width + '" height="' + height + '" ');
   }
 
-  function serializeSVGForExport(board, svgEl) {
-    const artwork = exportArtwork(board, svgEl);
+  function serializeSVGForExport(board, svgEl, options = {}) {
+    const artwork = exportArtwork(board, svgEl, options);
     const { vw, vh } = dimensions(artwork);
     return sizedXML(artwork, board.mm + 'mm', (board.mm * vh / vw).toFixed(3) + 'mm');
   }
@@ -1780,8 +2591,8 @@
     return new Blob(parts, { type: 'image/png' });
   }
 
-  async function exportBoardPNG(board, svgEl) {
-    const artwork = exportArtwork(board, svgEl);
+  async function exportBoardPNG(board, svgEl, options = {}) {
+    const artwork = exportArtwork(board, svgEl, options);
     const { vw, vh } = dimensions(artwork);
     const widthPx = Math.max(1, Math.round(board.mm * board.dpi / 25.4));
     const heightPx = Math.max(1, Math.round(widthPx * vh / vw));
@@ -1813,5 +2624,8 @@
     }
   }
 
-  Object.assign(Core, { measureSceneLayout, renderBoardSVG, analyzePrintMetrics, serializeSVGForExport, exportBoardPNG });
+  Object.assign(Core, {
+    measureSceneLayout, renderBoardSVG, bakeBoardToScene,
+    analyzePrintMetrics, serializeSVGForExport, exportBoardPNG
+  });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

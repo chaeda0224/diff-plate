@@ -26,9 +26,17 @@
     mono: { label: '흑백 대비', primary: '#222222', secondary: '#353535', accent: '#444444', tint: '#eeeeee', paper: '#ffffff', ink: '#191919', muted: '#444444', border: '#666666', checkBg: '#f4f4f4', checkBorder: '#555555', checkInk: '#252525' }
   };
   const BOARD_KINDS = {
-    process: '절차도(1줄/2줄)', matrix: '2×2 매트릭스·SWOT', compare: '전후 비교·매핑',
-    cycle: '순환·허브 방사', hierarchy: '위계·피라미드', hybrid: '도식+표 결합',
-    kpi: '고도화·성과판', bento: '벤토 그리드'
+    process: '절차도(1줄/2줄)',
+    matrix: '2×2 매트릭스·SWOT',
+    compare: '전후 비교·매핑',
+    cycle: '순환·허브 방사',
+    hierarchy: '위계·피라미드',
+    hybrid: '도식+표 결합',
+    kpi: '고도화·성과판',
+    bento: '벤토 그리드',
+    timeline: '타임라인·로드맵',
+    swimlane: '스윔레인·RACI',
+    layers: '레이어·하우스 체계'
   };
 
   const statuses = ['normal', 'highlight', 'check'];
@@ -56,7 +64,8 @@
   const status = oneOf(statuses);
   const id = value => named(value) && !reservedKeys.has(value);
   const byId = (items, key = 'id') => new Map(items.map(item => [item[key], item]));
-  const items = (check, key = 'id') => value => listOf(value, item => fields(item, { [key]: id, ...check })) &&
+  const items = (check, key = 'id', optional = null) => value =>
+    listOf(value, item => fields(item, { [key]: id, ...check }) && (!optional || optionalFields(item, optional))) &&
     byId(value, key).size === value.length;
   const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
@@ -65,8 +74,10 @@
   const sequence = index => String(index + 1).padStart(2, '0');
   const checkMark = '[확인필요]';
   const textStatus = (...texts) => texts.some(value => value.includes(checkMark)) ? 'check' : 'normal';
-  const sceneMeasurement = /^(?:mailBase\.)?scene\.(?:width|height|nodes\.\d+\.(?:x|y|w|h|titleSize|bodySize)|edges\.\d+\.(?:via\.\d+|labelAt)\.[01])$/;
-  const sceneStyledMeasurement = /^(?:mailBase\.)?scene\.(?:nodes\.\d+\.graphic\.(?:(strokeWidth|radius|fontWeight|lineHeight|baseline|head)|((?:start|end)\.[01]))|edges\.\d+\.(weight|head|gap))$/;
+  const isoTimestamp = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z?)?$/;
+  const sceneMeasurement = /^(?:(?:mailBase|revisions\.\d+\.snapshot)\.)?scene\.(?:width|height|nodes\.\d+\.(?:x|y|w|h|titleSize|bodySize)|edges\.\d+\.(?:via\.\d+|labelAt)\.[01])$/;
+  const sceneStyledMeasurement = /^(?:(?:mailBase|revisions\.\d+\.snapshot)\.)?scene\.(?:nodes\.\d+\.graphic\.(?:(strokeWidth|radius|fontWeight|lineHeight|baseline|head|origW|origH|opacity)|((?:start|end)\.[01]))|edges\.\d+\.(weight|head|gap))$/;
+  const metaTimestampField = /^(?:(?:mailBase|revisions\.\d+\.snapshot)\.)?(?:sourceMeta\.importedAt|revisions\.\d+\.createdAt)$/;
 
   function isSceneMeasurement(field, value) {
     if (sceneMeasurement.test(field)) return true;
@@ -78,47 +89,192 @@
     return edgeNumbers[edgeKey](value);
   }
 
-  function hasPrivate(text) {
-    if (!string(text)) return false;
+  const emailPattern = /\x40/g;
+  const keywordIdPattern = /(?:주민등록번호|외국인등록번호|여권번호|계좌번호|보험번호|면허번호|카드번호|전화번호|연락처)\s*[:：]?\s*[A-Z\d][\w\s-]{2,}/gi;
+  const alphaNumIdPattern = /[A-Z]\s*[\d][A-Z\d][\d\s-]{6,}/gi;
+  const phonePattern = /(?:01[016789]|02|0[3-6][1-5]|070)[\s.-]*\d{3,4}[\s.-]*\d{4}/g;
+  const longNumberPattern = /(?:\d[\s().\/+·_-]*){7,}/g;
+  const reportUnitSuffix = /^\s*(?:원|만원|천원|억원|조원|달러|%p|%|건|명|개|회|시간|일|개월|년|mm|cm|m|km|px|pt|dpi|ppi|톤|kg)(?![A-Za-z가-힣])/i;
+  const dateLikeToken = /^\d{4}[./-]\d{1,2}(?:[./-]\d{1,2})?(?:\s*[~～〜–—-]\s*\d{2,4}(?:[./-]\d{1,2}){0,2})?$/;
+  const yearRangeToken = /^\d{4}\s*[~～〜–—-]\s*\d{4}$/;
+
+  function classifyPrivate(text, mode = 'strict') {
+    if (!string(text) || !text) return [];
     const normalized = text.normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g, '');
-    return /\x40|[A-Z]\s*[\d][A-Z\d][\d\s-]{6,}|(?:\d[\s().\/+·_-]*){7,}|(?:주민등록번호|외국인등록번호|여권번호|계좌번호|보험번호|면허번호|카드번호|전화번호|연락처)\s*[:：]?\s*[A-Z\d]/i.test(normalized);
+    const results = [];
+    const addMatch = (kind, raw, index, severity) => {
+      const start = Math.max(0, index - 8);
+      const end = Math.min(normalized.length, index + raw.length + 8);
+      results.push({ kind, match: raw, index, severity, snippet: normalized.slice(start, end) });
+    };
+    for (const m of normalized.matchAll(emailPattern)) addMatch('email', m[0], m.index, 'error');
+    for (const m of normalized.matchAll(keywordIdPattern)) addMatch('keyword-id', m[0], m.index, 'error');
+    for (const m of normalized.matchAll(alphaNumIdPattern)) addMatch('alphanum-id', m[0], m.index, 'error');
+    for (const m of normalized.matchAll(longNumberPattern)) {
+      const raw = m[0].trim();
+      const tail = normalized.slice(m.index + m[0].length, m.index + m[0].length + 12);
+      const isPhone = new RegExp('^' + phonePattern.source + '$').test(raw);
+      if (isPhone) {
+        addMatch('phone', raw, m.index, 'error');
+      } else if (mode === 'working' && (dateLikeToken.test(raw) || yearRangeToken.test(raw) || reportUnitSuffix.test(tail))) {
+        addMatch('report-number', raw, m.index, 'warning');
+      } else {
+        addMatch('long-number', raw, m.index, 'error');
+      }
+    }
+    return results;
   }
 
-  function screenProject(project) {
+  function hasPrivate(text, options = {}) {
+    if (!string(text)) return false;
+    const mode = options.mode === 'working' ? 'working' : 'strict';
+    if (mode === 'strict') {
+      const normalized = text.normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g, '');
+      return /\x40|[A-Z]\s*[\d][A-Z\d][\d\s-]{6,}|(?:\d[\s().\/+·_-]*){7,}|(?:주민등록번호|외국인등록번호|여권번호|계좌번호|보험번호|면허번호|카드번호|전화번호|연락처)\s*[:：]?\s*[A-Z\d]/i.test(normalized);
+    }
+    return classifyPrivate(text, mode).some(entry => entry.severity === 'error');
+  }
+
+  function screenProject(project, options = {}) {
+    const mode = options.mode === 'working' ? 'working' : 'strict';
     const hits = [];
-    function scan(value, boardId, field, ancestors, plainPath = true) {
-      // Coordinate and typography numbers are measurements. Strings still go through screening.
+    const findings = [];
+    function record(boardId, boardTitle, field, rawText) {
+      const matches = classifyPrivate(rawText, mode);
+      if (!matches.length) return;
+      const hasError = matches.some(m => m.severity === 'error');
+      if (hasError) hits.push({ boardId, field });
+      for (const m of matches) {
+        findings.push({
+          boardId, boardTitle, field, kind: m.kind,
+          snippet: m.snippet, severity: m.severity
+        });
+      }
+    }
+    function scan(value, boardId, boardTitle, field, ancestors, plainPath = true) {
       if (typeof value === 'number' && plainPath && isSceneMeasurement(field, value)) return;
+      if (string(value) && plainPath && metaTimestampField.test(field) && (value === '' || isoTimestamp.test(value))) return;
       if (string(value) || typeof value === 'number') {
-        if (hasPrivate(String(value))) hits.push({ boardId, field });
+        record(boardId, boardTitle, field, String(value));
         return;
       }
       if (!value || typeof value !== 'object' || ancestors.has(value)) return;
       ancestors.add(value);
       for (const [key, child] of Object.entries(value)) {
-        const safeKey = hasPrivate(key) ? '[필드명]' : key;
+        const keyPrivate = hasPrivate(key);
+        const safeKey = keyPrivate ? '[필드명]' : key;
         const path = field ? field + '.' + safeKey : safeKey;
-        if (safeKey !== key) hits.push({ boardId, field: path });
-        scan(child, boardId, path, ancestors, plainPath && key !== '' && !key.includes('.'));
+        if (keyPrivate) record(boardId, boardTitle, path, key);
+        scan(child, boardId, boardTitle, path, ancestors, plainPath && key !== '' && !key.includes('.'));
       }
       ancestors.delete(value);
     }
-    scan(project?.name, '', 'name', new Set());
-    scan(project?.version, '', 'version', new Set());
-    scan(project?.activeBoardId, '', 'activeBoardId', new Set());
-    scan(project?.printStyle, '', 'printStyle', new Set());
+    scan(project?.name, '', '', 'name', new Set());
+    scan(project?.version, '', '', 'version', new Set());
+    scan(project?.activeBoardId, '', '', 'activeBoardId', new Set());
+    scan(project?.printStyle, '', '', 'printStyle', new Set());
     if (Array.isArray(project?.boards)) project.boards.forEach((board, index) => {
       const boardId = string(board?.id) && !hasPrivate(board.id) ? board.id : 'boards.' + index;
-      scan(board, boardId, '', new Set());
+      const boardTitle = string(board?.title) && !hasPrivate(board.title) ? board.title : '보드 ' + (index + 1);
+      scan(board, boardId, boardTitle, '', new Set());
     });
-    return { ok: hits.length === 0, hits };
+    const errors = findings.filter(f => f.severity === 'error');
+    const warnings = findings.filter(f => f.severity === 'warning');
+    return { ok: hits.length === 0, hits, findings, errors, warnings, mode };
+  }
+
+  function maskStringPrivate(text, options = {}) {
+    if (!string(text)) return { value: text, count: 0 };
+    const mode = options.mode === 'working' ? 'working' : 'strict';
+    const maskText = options.maskText || '[비공개]';
+    const includeWarnings = Boolean(options.includeWarnings);
+    let count = 0;
+    let out = text.normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g, '');
+    out = out.replace(/[^\s,;'"]*\x40[^\s,;'"]*/g, () => { count++; return maskText; });
+    out = out.replace(keywordIdPattern, () => { count++; return maskText; });
+    out = out.replace(alphaNumIdPattern, () => { count++; return maskText; });
+    out = out.replace(longNumberPattern, (match, offset, full) => {
+      const raw = match.trim();
+      const tail = full.slice(offset + match.length, offset + match.length + 12);
+      const isPhone = new RegExp('^' + phonePattern.source + '$').test(raw);
+      if (!isPhone && mode === 'working' && !includeWarnings &&
+          (dateLikeToken.test(raw) || yearRangeToken.test(raw) || reportUnitSuffix.test(tail))) {
+        return match;
+      }
+      count++;
+      return maskText;
+    });
+    return { value: out, count };
+  }
+
+  function maskFinding(project, finding, options = {}) {
+    const next = clone(project);
+    if (!finding || !finding.field) return { project: next, masked: false };
+    const target = finding.boardId
+      ? next.boards?.find(b => b.id === finding.boardId)
+      : next;
+    if (!target) return { project: next, masked: false };
+    const current = getValueAtPath(target, finding.field);
+    if (!string(current)) return { project: next, masked: false };
+    const { value, count } = maskStringPrivate(current, {
+      mode: options.mode || 'strict',
+      maskText: options.maskText || '[비공개]',
+      includeWarnings: options.includeWarnings ?? (finding.severity === 'warning')
+    });
+    if (!count) return { project: next, masked: false };
+    setValueAtPath(target, finding.field, value);
+    return { project: next, masked: true };
+  }
+
+  function maskProjectFindings(project, options = {}) {
+    const mode = options.mode === 'working' ? 'working' : 'strict';
+    const includeWarnings = Boolean(options.includeWarnings);
+    const report = screenProject(project, { mode });
+    const targets = includeWarnings ? report.findings : report.errors;
+    const seen = new Set();
+    let current = clone(project);
+    let maskedCount = 0;
+    for (const finding of targets) {
+      const key = (finding.boardId || '') + '::' + finding.field;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const result = maskFinding(current, finding, { mode, maskText: options.maskText, includeWarnings });
+      current = result.project;
+      if (result.masked) maskedCount++;
+    }
+    return { project: current, maskedCount };
+  }
+
+  function buildExportFilename(board, ext = 'png', options = {}) {
+    const seq = Number.isInteger(options.index) && options.index >= 0
+      ? String(options.index + 1).padStart(2, '0') + '_'
+      : '';
+    const rawTitle = string(board?.title) ? board.title.replaceAll(checkMark, '') : '도식';
+    const cleaned = rawTitle
+      .replace(/[<>:"/\\|?*\x00-\x1f]/g, ' ')
+      .replace(/\s+/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_|_$/g, '')
+      .slice(0, 40) || '도식';
+    const safeTitle = hasPrivate(cleaned) ? '도식' : cleaned;
+    const rev = 'v' + (Number.isInteger(board?.revision) && board.revision > 0 ? board.revision : 1);
+    const mm = (Number.isInteger(board?.mm) && board.mm > 0 ? board.mm : 160) + 'mm';
+    const bw = options.grayscale ? '_bw' : '';
+    const suffix = string(options.suffix) && options.suffix.trim()
+      ? '_' + options.suffix.trim().replace(/[^A-Za-z0-9가-힣_-]/g, '')
+      : '';
+    const cleanExt = String(ext || 'png').replace(/^\.+/, '').toLowerCase() || 'png';
+    return seq + safeTitle + '_' + rev + '_' + mm + bw + suffix + '.' + cleanExt;
   }
 
   function newEngineDefaults() {
     return {
       matrix: { showAxes: true, xAxis: '실행 용이성', yAxis: '전략적 중요도', quadrants: [], summaryTitle: '', summary: '' },
       compare: { layout: 'rows', leftHeader: '기존 방식', rightHeader: '개선 방향', arrowLabel: '개선 전환', pairs: [] },
-      cycle: { mode: 'cycle', centerTitle: '', centerSub: '', arrowDir: 'both', nodes: [] }
+      cycle: { mode: 'cycle', centerTitle: '', centerSub: '', arrowDir: 'both', nodes: [] },
+      timeline: { mode: 'milestone', periodLabel: '', axisLabels: [], tracks: [], events: [] },
+      swimlane: { orientation: 'horizontal', stages: [], lanes: [], steps: [], handoffs: [] },
+      layers: { mode: 'house', roof: { label: '', sub: '' }, pillars: [], tiers: [], sideLabel: '' }
     };
   }
 
@@ -154,42 +310,111 @@
   const nonnegative = value => Number.isSafeInteger(value) && value >= 0;
   const positive = value => Number.isFinite(value) && value > 0;
   const boolean = value => typeof value === 'boolean';
+  const iconKey = value => string(value) && /^[a-z][a-z0-9-]{0,31}:[a-z0-9-]{1,100}$/.test(value);
+  const optionalIcon = { icon: value => value === '' || iconKey(value) };
   const caption = { title: string, sub: string, status };
   const hierarchyNode = { parent: value => value === null || id(value), label: string, desc: string, w: positive, font: positive, tone: oneOf(tones), offset: offsets };
+  const hierarchyNodeOpt = { metric: string, ...optionalIcon };
   const hierarchyEdge = { from: id, to: id, label: string, fromPort: oneOf(ports), toPort: oneOf(ports), dash: oneOf(patterns), arrow: oneOf(['end', 'both', 'none']) };
   const processFields = {
-    cols: oneOf([2, 3, 4, 6]), steps: items({ code: string, title: string, items: strings, badge: string, status }),
+    cols: oneOf([2, 3, 4, 6]),
+    steps: items({ code: string, title: string, items: strings, badge: string, status }, 'id', { duration: string, owner: string, ...optionalIcon }),
     feedback: value => fields(value, { enabled: boolean, fromIndex: nonnegative, toIndex: nonnegative, label: string }),
-    pillarsTitle: string, pillars: items({ title: string, metric: string, desc: string, status })
+    pillarsTitle: string,
+    pillars: items({ title: string, metric: string, desc: string, status }, 'id', optionalIcon)
+  };
+  const processOptFields = {
+    branch: value => fields(value, { enabled: boolean, afterIndex: nonnegative, condition: string, label: string, detail: string })
   };
   const newEngineFields = {
     matrix: {
-      showAxes: boolean, xAxis: string, yAxis: string, summaryTitle: string, summary: string,
-      quadrants: items({ code: string, title: string, items: strings, tone: oneOf(tones.slice(1)), status })
+      required: {
+        showAxes: boolean, xAxis: string, yAxis: string, summaryTitle: string, summary: string,
+        quadrants: items({ code: string, title: string, items: strings, tone: oneOf(tones.slice(1)), status })
+      },
+      optional: {
+        gridCols: oneOf([2, 3]),
+        mode: oneOf(['grid', 'scatter']),
+        points: items({ label: string, x: range(0, 100), y: range(0, 100), r: range(6, 28), tone: oneOf(tones.slice(1)), status })
+      }
     },
     compare: {
-      layout: oneOf(['rows', 'columns']), leftHeader: string, rightHeader: string, arrowLabel: string,
-      pairs: items({ category: string, leftTitle: string, leftDesc: string, rightTitle: string, rightDesc: string, badge: string, status })
+      required: {
+        layout: oneOf(['rows', 'columns', 'multi']), leftHeader: string, rightHeader: string, arrowLabel: string,
+        pairs: items({ category: string, leftTitle: string, leftDesc: string, rightTitle: string, rightDesc: string, badge: string, status }, 'id', { diffBadge: string })
+      },
+      optional: {
+        multiCols: items({
+          header: string, highlight: boolean,
+          items: items({ category: string, title: string, desc: string, badge: string, status })
+        })
+      }
     },
     cycle: {
-      mode: oneOf(['cycle', 'hub']), centerTitle: string, centerSub: string, arrowDir: oneOf(['out', 'both', 'in']),
-      nodes: items({ code: string, title: string, desc: string, status })
+      required: {
+        mode: oneOf(['cycle', 'hub', 'concentric', 'venn']), centerTitle: string, centerSub: string, arrowDir: oneOf(['out', 'both', 'in']),
+        nodes: items({ code: string, title: string, desc: string, status }, 'id', optionalIcon)
+      },
+      optional: {}
+    },
+    timeline: {
+      required: {
+        mode: oneOf(['milestone', 'gantt', 'staircase', 'tracks']),
+        periodLabel: string,
+        axisLabels: strings,
+        tracks: items({ name: string, tone: oneOf(tones.slice(1)) }),
+        events: items({
+          code: string, period: string, title: string, desc: string, trackId: string,
+          start: range(0, 100), span: range(1, 100), milestone: boolean, status
+        }, 'id', { badge: string, ...optionalIcon })
+      },
+      optional: {}
+    },
+    swimlane: {
+      required: {
+        orientation: oneOf(['horizontal', 'vertical', 'raci']),
+        stages: strings,
+        lanes: items({ title: string, role: string, tone: oneOf(tones.slice(1)) }),
+        steps: items({
+          laneId: id, stage: nonnegative, code: string, title: string, desc: string,
+          badge: string, raci: string, status
+        }, 'id', optionalIcon),
+        handoffs: items({ from: id, to: id, label: string, dash: oneOf(patterns) })
+      },
+      optional: {}
+    },
+    layers: {
+      required: {
+        mode: oneOf(['house', 'stack', 'governance']),
+        roof: value => fields(value, { label: string, sub: string }),
+        pillars: items({ code: string, title: string, items: strings, tone: oneOf(tones.slice(1)), status }, 'id', optionalIcon),
+        tiers: items({ code: string, title: string, sub: string, items: strings, tone: oneOf(tones.slice(1)), status }, 'id', optionalIcon),
+        sideLabel: string
+      },
+      optional: {}
     }
   };
   const bentoFields = {
     skin: oneOf(['cards', 'editorial']), cols: oneOf([2, 3]),
-    groups: items({ title: string, mono: string, span: oneOf([1, 2]), tone: oneOf(tones.slice(1)), items: items({ text: string, sub: string, status }) })
+    groups: items({
+      title: string, mono: string, span: oneOf([1, 2]), tone: oneOf(tones.slice(1)),
+      items: items({ text: string, sub: string, status }, 'id', { checked: boolean, delta: string, ...optionalIcon })
+    }, 'id', { ratio: range(0, 100), ...optionalIcon })
   };
   const hybridFields = {
-    arrangement: oneOf(['stack', 'side']), diagramTitle: string, diagramNodes: items(caption), tableTitle: string,
+    arrangement: oneOf(['stack', 'side']), diagramTitle: string,
+    diagramNodes: items(caption, 'id', optionalIcon), tableTitle: string,
     columns: items({ label: string, align: oneOf(['left', 'center', 'right']), widthWeight: positive }, 'key'),
-    rows: items({ group: string, cells: strings, status })
+    rows: items({ group: string, cells: strings, status }, 'id', { badge: string, checked: boolean })
+  };
+  const hybridOptFields = {
+    columnGroups: items({ label: string, span: value => integer(value, 1, 12) })
   };
   const kpiFields = {
-    pillarsTitle: string, pillars: items(caption), leftTitle: string, leftSteps: items(caption),
+    pillarsTitle: string, pillars: items(caption, 'id', optionalIcon), leftTitle: string, leftSteps: items(caption, 'id', optionalIcon),
     leftNotes: items({ text: string, status: oneOf(['check']) }), rightTitle: string,
     rightBlocks: items({ title: string, lines: strings, status }), kpiTitle: string,
-    kpis: items({ label: string, value: string, status })
+    kpis: items({ label: string, value: string, status }, 'id', { delta: string, progress: range(0, 100), ...optionalIcon })
   };
 
   function validParents(nodes) {
@@ -213,7 +438,6 @@
     return edges.every(edge => indexed.has(edge.from) && indexed.has(edge.to) && edge.from !== edge.to);
   }
 
-  const iconKey = value => string(value) && /^[a-z][a-z0-9-]{0,31}:[a-z0-9-]{1,100}$/.test(value);
   const sceneStyles = ['card', 'plain', 'band', 'outline', 'metric', 'frame'];
   const sceneTones = ['blue', 'teal', 'navy', 'light', 'amber', 'ink'];
   const scenePorts = ['auto', ...ports];
@@ -228,17 +452,21 @@
   const normalizedPair = value => offsetPair(value) && value.every(normalizedCoordinate);
   const graphicNumbers = {
     strokeWidth: range(0, 20), radius: range(0, 80), fontWeight: oneOf([400, 500, 600, 700, 800]),
-    lineHeight: range(10, 100), baseline: range(0, 100), head: range(0, 40)
+    lineHeight: range(8, 120), baseline: range(0, 120), head: range(0, 40),
+    origW: positive, origH: positive, opacity: range(0, 1)
   };
   const edgeNumbers = { weight: range(.25, 16), head: graphicNumbers.head, gap: range(0, 40) };
   const graphicDefaults = {
     text: { fill: '#162F36', fontWeight: 400, lineHeight: 24, baseline: 20 },
     rect: { fill: '#176255', radius: 0 },
     ellipse: { fill: '#176255' },
-    line: { fill: 'none', stroke: '#176255', start: [0, .5], end: [1, .5], head: 0 }
+    line: { fill: 'none', stroke: '#176255', start: [0, .5], end: [1, .5], head: 0 },
+    rawSvg: { fill: 'none', stroke: 'none', markup: '', origW: 100, origH: 100 }
   };
   const graphicFields = {
-    ...graphicNumbers, fill: graphicColor, stroke: graphicColor, start: normalizedPair, end: normalizedPair
+    ...graphicNumbers, fill: graphicColor, stroke: graphicColor, start: normalizedPair, end: normalizedPair,
+    markup: value => string(value) && value.length <= 200000,
+    viewBox: string
   };
   const isSceneFrame = node => !node.graphic && node.style === 'frame';
 
@@ -268,20 +496,20 @@
   function validateScene(scene) {
     const text = limit => value => string(value) && value.length <= limit;
     if (!fields(scene, {
-      width: value => value === 600, height: value => within(value, 80, 1800),
-      nodes: value => Array.isArray(value) && value.length <= 180,
-      edges: value => Array.isArray(value) && value.length <= 350
+      width: value => value === 600, height: value => within(value, 80, 2400),
+      nodes: value => Array.isArray(value) && value.length <= 400,
+      edges: value => Array.isArray(value) && value.length <= 500
     }) || !optionalFields(scene, { enabled: boolean, icon: iconKey })) return false;
 
     const point = value => offsetPair(value) && within(value[0], 0, 600) && within(value[1], 0, scene.height);
     const sizes = {
-      x: value => within(value, 0, 599), y: value => within(value, 0, scene.height - 1),
-      w: value => within(value, 1, 600), h: value => within(value, 1, scene.height)
+      x: value => within(value, 0, 599.5), y: value => within(value, 0, scene.height - .5),
+      w: value => within(value, .5, 600), h: value => within(value, .5, scene.height)
     };
     const props = {
-      title: text(500), body: text(5000), number: text(12), icon: iconKey,
+      title: text(500), body: text(5000), number: text(16), icon: iconKey,
       style: oneOf(sceneStyles), tone: oneOf(sceneTones), mark: oneOf(['inline', 'watermark', 'both']),
-      titleSize: value => within(value, 15.9, 40), bodySize: value => within(value, 15.9, 40),
+      titleSize: value => within(value, 8, 96), bodySize: value => within(value, 8, 96),
       align: oneOf(['left', 'center', 'right']), graphic: validateGraphic
     };
     const links = {
@@ -291,7 +519,7 @@
       labelAt: value => value === null || point(value), ...edgeNumbers, color: hexColor, halo: boolean
     };
     return items(sizes)(scene.nodes) && items({ from: id, to: id })(scene.edges) &&
-      scene.nodes.every(node => node.x + node.w <= 600 && node.y + node.h <= scene.height && optionalFields(node, props)) &&
+      scene.nodes.every(node => node.x + node.w <= 600.5 && node.y + node.h <= scene.height + .5 && optionalFields(node, props)) &&
       scene.edges.every(edge => optionalFields(edge, links)) && validLinks(scene.nodes, scene.edges);
   }
 
@@ -304,23 +532,64 @@
     scene.edges = scene.edges.map(edge => ({ ...sceneEdgeSettings, via: [], labelAt: null, ...edge }));
   }
 
+  function validateSourceMeta(value) {
+    return fields(value, {
+      format: oneOf(['v4', 'v5', 'svg']),
+      originalName: string,
+      importedAt: string,
+      protectOriginal: boolean
+    });
+  }
+
+  function validateStyleOverrides(value) {
+    if (!object(value)) return false;
+    return optionalFields(value, {
+      nodes: map => object(map) && Object.values(map).every(entry => object(entry) && optionalFields(entry, {
+        fill: value => value === null || hexColor(value),
+        border: value => value === null || hexColor(value),
+        borderWidth: range(0, 10),
+        borderDash: oneOf(patterns),
+        minH: value => integer(value, 0, 3000),
+        face: value => string(value) && ['inherit', ...legacyFaces].includes(value)
+      })),
+      edges: map => object(map) && Object.values(map).every(entry => object(entry) && optionalFields(entry, {
+        width: range(.5, 10),
+        dash: oneOf(patterns),
+        route: oneOf(routes),
+        arrow: oneOf(arrows)
+      }))
+    });
+  }
+
+  function validateRevisions(list) {
+    return Array.isArray(list) && list.length <= 20 && list.every(rev => fields(rev, {
+      id, rev: value => integer(value, 0, 9999), label: string, createdAt: string, locked: boolean,
+      snapshot: snap => validBoard({ brief: '', ...snap }, true)
+    }));
+  }
+
   function validBoard(board, snapshot = false) {
     if (!fields(board, {
       id, kicker: string, title: named, revision: value => integer(value, 1, 9999),
       brief: value => (snapshot && value === undefined) || string(value),
       kind: value => string(value) && own(BOARD_KINDS, value), ...printFields, showChecks: boolean,
-      process: value => fields(value, processFields), bento: value => fields(value, bentoFields),
-      hybrid: value => fields(value, hybridFields), kpi: value => fields(value, kpiFields),
+      process: value => fields(value, processFields) && optionalFields(value, processOptFields),
+      bento: value => fields(value, bentoFields),
+      hybrid: value => fields(value, hybridFields) && optionalFields(value, hybridOptFields),
+      kpi: value => fields(value, kpiFields),
       hierarchy: value => fields(value, {
-        direction: oneOf(['right', 'down', 'pyramid']),
-        nodes: items(hierarchyNode), edges: items(hierarchyEdge)
+        direction: oneOf(['right', 'down', 'pyramid', 'funnel']),
+        nodes: items(hierarchyNode, 'id', hierarchyNodeOpt), edges: items(hierarchyEdge)
       })
     })) return false;
-    for (const [kind, checks] of Object.entries(newEngineFields)) {
-      if ((board.kind === kind || own(board, kind)) && !fields(board[kind], checks)) return false;
+    for (const [kind, spec] of Object.entries(newEngineFields)) {
+      if ((board.kind === kind || own(board, kind)) &&
+          (!fields(board[kind], spec.required) || !optionalFields(board[kind], spec.optional))) return false;
     }
     if (!optionalFields(board, {
-      ...cardFields, scaleMode: oneOf(['normal', 'compact']), scene: validateScene
+      ...cardFields, scaleMode: oneOf(['normal', 'compact']), scene: validateScene,
+      sourceMeta: validateSourceMeta, styleOverrides: validateStyleOverrides,
+      revisions: snapshot ? value => value === undefined : validateRevisions
     })) return false;
     if (!validParents(board.hierarchy.nodes) || !validLinks(board.hierarchy.nodes, board.hierarchy.edges)) return false;
     if (board.legacyV4 !== undefined && !readLegacy(board.legacyV4)) return false;
@@ -334,11 +603,14 @@
     const normalized = { ...newEngineDefaults(), ...cardDefaults, ...clone(board) };
     normalized.scaleMode ??= 'normal';
     if (normalized.scene) normalizeScene(normalized.scene);
+    if (Array.isArray(normalized.revisions)) {
+      normalized.revisions = normalized.revisions.map(rev => ({ ...rev, snapshot: withoutMail(rev.snapshot) }));
+    }
     return normalized;
   }
 
   function withoutMail(board) {
-    const { brief, mailBase, mailDraft, ...snapshot } = board;
+    const { brief, mailBase, mailDraft, revisions, ...snapshot } = board;
     if (snapshot.legacyV4) snapshot.legacyV4 = { ...snapshot.legacyV4, brief: '' };
     return normalizeBoard(snapshot);
   }
@@ -473,6 +745,32 @@
     return { ...base, dash: style.dash, arrow: style.arrow === 'start' ? 'end' : style.arrow };
   }
 
+  function extractV4StyleOverrides(source) {
+    const nodes = {};
+    for (const node of source.nodes) {
+      const entry = {};
+      if (node.fill) entry.fill = node.fill;
+      if (node.border) entry.border = node.border;
+      if (Number.isFinite(node.borderWidth) && node.borderWidth !== 1.5) entry.borderWidth = node.borderWidth;
+      if (node.borderDash && node.borderDash !== 'solid') entry.borderDash = node.borderDash;
+      if (node.minH > 0) entry.minH = node.minH;
+      if (node.face && node.face !== 'inherit') entry.face = node.face;
+      if (Object.keys(entry).length) nodes[node.id] = entry;
+    }
+    const edges = {};
+    for (const edge of source.edges) {
+      if (edge.style) {
+        const entry = {};
+        if (edge.style.width !== 2) entry.width = edge.style.width;
+        if (edge.style.route !== 'elbow') entry.route = edge.style.route;
+        if (edge.style.dash !== 'dash') entry.dash = edge.style.dash;
+        if (edge.style.arrow !== 'end') entry.arrow = edge.style.arrow;
+        if (Object.keys(entry).length) edges[edge.id] = entry;
+      }
+    }
+    return Object.keys(nodes).length || Object.keys(edges).length ? { nodes, edges } : undefined;
+  }
+
   function groupNodes(nodes) {
     const groups = new Map();
     for (const node of nodes) {
@@ -496,14 +794,22 @@
     }));
   }
 
-  function boardFromLegacy(drawing) {
+  function boardFromLegacy(drawing, meta = {}) {
     const { mailBase, mailDraft, ...source } = drawing;
     const board = createEmptyBoard(source.layout === 'bento' ? 'bento' : 'hierarchy', source.title);
+    const overrides = extractV4StyleOverrides(source);
     Object.assign(board, {
       brief: source.brief, mm: Math.max(60, source.mm), dpi: source.dpi, revision: source.revision,
       face: own(FACES, source.face) ? source.face : 'reportPair',
-      legacyV4: source, mailDraft: mailDraft || null
+      legacyV4: source, mailDraft: mailDraft || null,
+      sourceMeta: {
+        format: 'v4',
+        originalName: string(meta.originalName) ? meta.originalName : source.title + '.json',
+        importedAt: string(meta.importedAt) ? meta.importedAt : new Date().toISOString().slice(0, 19) + 'Z',
+        protectOriginal: true
+      }
     });
+    if (overrides) board.styleOverrides = overrides;
     board.hierarchy.direction = source.layout === 'down' ? 'down' : 'right';
     board.hierarchy.nodes = source.nodes.map(toHierarchyNode);
     board.hierarchy.edges = source.edges.map(toHierarchyEdge);
@@ -518,16 +824,16 @@
       });
     }
     if (mailBase) {
-      const prior = boardFromLegacy(mailBase);
+      const prior = boardFromLegacy(mailBase, meta);
       prior.id = board.id;
       board.mailBase = withoutMail(prior);
     }
     return board;
   }
 
-  function importV4Drawing(raw) {
+  function importV4Drawing(raw, meta = {}) {
     const drawing = readV4(raw);
-    return drawing ? boardFromLegacy(drawing) : null;
+    return drawing ? boardFromLegacy(drawing, meta) : null;
   }
 
   function legacyNode(id, parent, label, style = {}) {
@@ -552,9 +858,10 @@
     const nodes = board.hierarchy.nodes.map(n => {
       const old = previous.get(n.id);
       const initial = old && toHierarchyNode(old);
+      const override = board.styleOverrides?.nodes?.[n.id];
       const label = joinText(n.label, n.desc, old?.label);
       return legacyNode(n.id, n.parent, label, {
-        ...(old || {}), id: n.id, parent: n.parent,
+        ...(old || {}), ...(override || {}), id: n.id, parent: n.parent,
         label: named(label) ? label : checkMark,
         w: clamp(Math.round(n.w), 100, 1200), font: evenFont(n.font),
         tone: initial?.tone === n.tone ? old.tone : exportTone(n.tone),
@@ -564,7 +871,8 @@
     const edges = board.hierarchy.edges.map(edge => {
       const { dash, arrow, ...base } = edge;
       const old = oldEdges.get(edge.id);
-      const style = old?.style || lineDefaults(true);
+      const override = board.styleOverrides?.edges?.[edge.id];
+      const style = { ...(old?.style || lineDefaults(true)), ...(override || {}) };
       return { ...base, style: { ...style, dash, arrow: old && toHierarchyEdge(old).arrow === arrow ? style.arrow : arrow } };
     });
     return { nodes, edges };
@@ -652,13 +960,19 @@
       }
       if (summaryTitle || summary) add(rootId, lines(summaryTitle, summary));
     } else if (board.kind === 'compare') {
-      const { leftHeader, rightHeader, arrowLabel, pairs } = board.compare;
-      const left = section(leftHeader || '기존', pairs.map(pair => lines(pair.category, pair.leftTitle, pair.leftDesc)));
-      const right = section(rightHeader || '개선', pairs.map(pair => lines(pair.category, pair.rightTitle, pair.rightDesc, pair.badge)));
-      left.forEach((from, index) => edges.push({
-        from, to: right[index], label: arrowLabel, fromPort: 'e', toPort: 'w',
-        style: { ...lineDefaults(true), dash: 'solid' }
-      }));
+      const { leftHeader, rightHeader, arrowLabel, pairs, multiCols } = board.compare;
+      if (board.compare.layout === 'multi' && Array.isArray(multiCols) && multiCols.length) {
+        for (const col of multiCols) {
+          section(col.header, col.items.map(item => lines(item.category, item.title, item.desc, item.badge)));
+        }
+      } else {
+        const left = section(leftHeader || '기존', pairs.map(pair => lines(pair.category, pair.leftTitle, pair.leftDesc)));
+        const right = section(rightHeader || '개선', pairs.map(pair => lines(pair.category, pair.rightTitle, pair.rightDesc, pair.badge)));
+        left.forEach((from, index) => edges.push({
+          from, to: right[index], label: arrowLabel, fromPort: 'e', toPort: 'w',
+          style: { ...lineDefaults(true), dash: 'solid' }
+        }));
+      }
     } else if (board.kind === 'cycle') {
       const { mode, centerTitle, centerSub, arrowDir, nodes: entries } = board.cycle;
       const center = centerTitle || centerSub || mode === 'hub' ? add(rootId, lines(centerTitle || '중심', centerSub)) : rootId;
@@ -681,6 +995,33 @@
       section(hybrid.tableTitle, hybrid.rows.map(row => lines(row.group, row.cells.map((cell, index) =>
         [hybrid.columns[index]?.label, cell].filter(Boolean).join(' · ')))));
       if (!hybrid.rows.length && hybrid.columns.length) section('표 머리글', hybrid.columns.map(column => column.label));
+    } else if (board.kind === 'timeline') {
+      const tl = board.timeline;
+      const stepIds = tl.events.map(ev => add(rootId, lines([ev.code, ev.period].filter(Boolean).join(' '), ev.title, ev.desc)));
+      connectSteps(stepIds);
+    } else if (board.kind === 'swimlane') {
+      const sl = board.swimlane;
+      const stepMap = new Map();
+      for (const lane of sl.lanes) {
+        const laneNode = add(rootId, lines(lane.title, lane.role), { tone: exportTone(lane.tone) });
+        sl.steps.filter(s => s.laneId === lane.id).forEach(s => {
+          stepMap.set(s.id, add(laneNode, lines([s.code, s.title].filter(Boolean).join(' '), s.desc, s.raci || s.badge)));
+        });
+      }
+      for (const h of sl.handoffs) {
+        if (stepMap.has(h.from) && stepMap.has(h.to)) {
+          edges.push({ from: stepMap.get(h.from), to: stepMap.get(h.to), label: h.label, fromPort: 'e', toPort: 'w', style: { ...lineDefaults(true), dash: h.dash } });
+        }
+      }
+    } else if (board.kind === 'layers') {
+      const ly = board.layers;
+      if (ly.roof.label || ly.roof.sub) add(rootId, lines(ly.roof.label, ly.roof.sub), { tone: 'navy' });
+      for (const p of ly.pillars) {
+        section([p.code, p.title].filter(Boolean).join(' '), p.items);
+      }
+      for (const t of ly.tiers) {
+        section([t.code, t.title].filter(Boolean).join(' '), [t.sub, ...t.items].filter(Boolean));
+      }
     } else {
       const kpi = board.kpi;
       section(kpi.pillarsTitle, kpi.pillars.map(item => lines(item.title, item.sub)));
@@ -892,6 +1233,39 @@
         label: '', fromPort: board.hierarchy.direction === 'right' ? 's' : 'e',
         toPort: board.hierarchy.direction === 'right' ? 'n' : 'w', dash: 'solid', arrow: 'end'
       }));
+    } else if (kind === 'timeline') {
+      const count = Math.max(1, top.length);
+      board.timeline.axisLabels = top.map((entry, index) => entry.code || (index + 1) + '단계');
+      board.timeline.events = top.map((entry, index) => ({
+        id: label(entry, 't'), code: entry.code || sequence(index), period: (index + 1) + '단계',
+        title: entry.text, desc: summary(entry).join('\n'), trackId: '',
+        start: Math.round(index * (100 / count)), span: Math.max(10, Math.round(100 / count)),
+        milestone: true, status: statusesFor(entry)
+      }));
+    } else if (kind === 'swimlane') {
+      board.swimlane.lanes = top.map((entry, index) => ({
+        id: 'l' + (index + 1), title: entry.text, role: '', tone: ['navy', 'blue', 'mint', 'white'][index % 4]
+      }));
+      const steps = [];
+      let maxStage = 1;
+      top.forEach((entry, laneIdx) => {
+        const laneId = 'l' + (laneIdx + 1);
+        entry.children.forEach((child, stageIdx) => {
+          maxStage = Math.max(maxStage, stageIdx + 1);
+          steps.push({
+            id: 'sl' + (steps.length + 1), laneId, stage: stageIdx, code: child.code || sequence(stageIdx),
+            title: child.text, desc: summary(child).join('\n'), badge: '', raci: '', status: statusesFor(child)
+          });
+        });
+      });
+      board.swimlane.stages = Array.from({ length: maxStage }, (_, i) => (i + 1) + '단계');
+      board.swimlane.steps = steps;
+    } else if (kind === 'layers') {
+      board.layers.roof = { label: board.title, sub: '' };
+      board.layers.tiers = top.map((entry, index) => ({
+        id: 'ly' + (index + 1), code: entry.code || sequence(index), title: entry.text, sub: '',
+        items: summary(entry), tone: ['navy', 'blue', 'mint', 'white'][index % 4], status: statusesFor(entry)
+      }));
     } else {
       board.kpi.pillars = top.map(entry => ({ id: label(entry, 'k'), title: entry.text, sub: summary(entry).join('\n'), status: statusesFor(entry) }));
     }
@@ -910,6 +1284,20 @@
     if (changed) changes.push(label + ' ' + changed + '개의 내용 또는 표시를 수정했습니다.');
     if (shared(before) !== shared(after)) changes.push(label + '의 순서를 조정했습니다.');
   }
+
+  const engineListings = {
+    process: { steps: '절차 단계', pillars: '업무 원칙' },
+    matrix: { quadrants: '매트릭스 구획' },
+    compare: { pairs: '비교 항목' },
+    cycle: { nodes: '순환 항목' },
+    bento: { groups: '카드 묶음' },
+    hybrid: { diagramNodes: '관계도 항목', columns: '표 열', rows: '표 행' },
+    hierarchy: { nodes: '위계 항목', edges: '연결선' },
+    kpi: { pillars: '추진 영역', leftSteps: '점검 단계', leftNotes: '확인 항목', rightBlocks: '점검 항목', kpis: '성과 지표' },
+    timeline: { tracks: '트랙', events: '일정 항목' },
+    swimlane: { lanes: '역할 레인', steps: '레인 단계', handoffs: '인계선' },
+    layers: { pillars: '전략 기둥', tiers: '계층 레이어' }
+  };
 
   function diffBoards(oldBoard, newBoard) {
     if (!oldBoard || !newBoard) return [];
@@ -932,35 +1320,142 @@
     if (oldBoard.showChecks !== newBoard.showChecks) changes.push('확인필요 표시 설정을 변경했습니다.');
     if (oldBoard.mm !== newBoard.mm) changes.push('삽입 폭을 ' + newBoard.mm + ' mm로 변경했습니다.');
     if (oldBoard.dpi !== newBoard.dpi) changes.push('PNG 해상도를 ' + newBoard.dpi + ' ppi로 변경했습니다.');
-    const listings = {
-      process: { steps: '절차 단계', pillars: '업무 원칙' },
-      matrix: { quadrants: '매트릭스 구획' },
-      compare: { pairs: '비교 항목' },
-      cycle: { nodes: '순환 항목' },
-      bento: { groups: '카드 묶음' },
-      hybrid: { diagramNodes: '관계도 항목', columns: '표 열', rows: '표 행' },
-      hierarchy: { nodes: '위계 항목', edges: '연결선' },
-      kpi: { pillars: '추진 영역', leftSteps: '점검 단계', leftNotes: '확인 항목', rightBlocks: '점검 항목', kpis: '성과 지표' }
-    };
     const defaults = newEngineDefaults();
-    for (const [kind, lists] of Object.entries(listings)) {
+    for (const [kind, lists] of Object.entries(engineListings)) {
       const before = oldBoard[kind] ?? defaults[kind];
       const after = newBoard[kind] ?? defaults[kind];
       for (const [key, description] of Object.entries(lists)) {
-        summarizeItems(before[key], after[key], description, changes, key === 'columns' ? 'key' : 'id');
+        summarizeItems(before[key] || [], after[key] || [], description, changes, key === 'columns' ? 'key' : 'id');
       }
       const settings = Object.keys(after).filter(key => !own(lists, key));
       if (settings.some(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))) {
         changes.push(BOARD_KINDS[kind] + '의 배치, 구획 제목 또는 연결 설정을 수정했습니다.');
       }
     }
+    if (oldBoard.scene || newBoard.scene) {
+      summarizeItems(oldBoard.scene?.nodes || [], newBoard.scene?.nodes || [], '자유 배치 요소', changes);
+      summarizeItems(oldBoard.scene?.edges || [], newBoard.scene?.edges || [], '자유 배치 연결선', changes);
+    }
     return changes;
+  }
+
+  function createRevisionSnapshot(board, options = {}) {
+    if (!board) return null;
+    if (!Array.isArray(board.revisions)) board.revisions = [];
+    const rev = Number.isInteger(options.rev) ? options.rev : (board.revision || 1);
+    const entry = {
+      id: nextId(),
+      rev,
+      label: named(options.label) ? options.label.trim() : 'v' + rev,
+      createdAt: string(options.createdAt) ? options.createdAt : new Date().toISOString().slice(0, 19) + 'Z',
+      locked: Boolean(options.locked),
+      snapshot: withoutMail(board)
+    };
+    board.revisions.push(entry);
+    while (board.revisions.length > 20) {
+      const removable = board.revisions.findIndex(item => !item.locked);
+      if (removable < 0) break;
+      board.revisions.splice(removable, 1);
+    }
+    return entry;
+  }
+
+  function restoreRevision(board, revisionId) {
+    if (!board || !Array.isArray(board.revisions)) return null;
+    const found = board.revisions.find(item => item.id === revisionId);
+    if (!found) return null;
+    const restored = normalizeBoard(found.snapshot);
+    restored.id = board.id;
+    restored.brief = board.brief;
+    restored.mailBase = board.mailBase;
+    restored.mailDraft = board.mailDraft;
+    restored.revisions = clone(board.revisions);
+    if (board.sourceMeta) restored.sourceMeta = clone(board.sourceMeta);
+    return restored;
+  }
+
+  function computeBoardDiff(baseBoard, currentBoard) {
+    const summary = diffBoards(baseBoard, currentBoard);
+    const metaChanges = [];
+    const itemChanges = [];
+    const sceneChanges = [];
+    if (!baseBoard || !currentBoard) {
+      return { summary, metaChanges, itemChanges, sceneChanges, stats: { added: 0, removed: 0, modified: 0, total: 0 } };
+    }
+    for (const key of ['title', 'kicker', 'kind', 'palette', 'face', 'mm', 'dpi', 'scaleMode', 'cardPadding', 'cardLeading', 'showChecks']) {
+      if (baseBoard[key] !== currentBoard[key]) metaChanges.push({ field: key, before: baseBoard[key], after: currentBoard[key] });
+    }
+    const defaults = newEngineDefaults();
+    for (const [engine, lists] of Object.entries(engineListings)) {
+      const beforeObj = baseBoard[engine] ?? defaults[engine];
+      const afterObj = currentBoard[engine] ?? defaults[engine];
+      for (const collection of Object.keys(lists)) {
+        const keyField = collection === 'columns' ? 'key' : 'id';
+        const beforeList = beforeObj[collection] || [];
+        const afterList = afterObj[collection] || [];
+        const beforeMap = byId(beforeList, keyField);
+        const afterMap = byId(afterList, keyField);
+        for (const item of afterList) {
+          const itemId = item[keyField];
+          if (!beforeMap.has(itemId)) {
+            itemChanges.push({ engine, collection, id: itemId, type: 'added', before: null, after: clone(item), changedFields: [] });
+          } else {
+            const prev = beforeMap.get(itemId);
+            if (JSON.stringify(prev) !== JSON.stringify(item)) {
+              const keys = new Set([...Object.keys(prev), ...Object.keys(item)]);
+              const changedFields = [...keys].filter(k => JSON.stringify(prev[k]) !== JSON.stringify(item[k]));
+              itemChanges.push({ engine, collection, id: itemId, type: 'modified', before: clone(prev), after: clone(item), changedFields });
+            }
+          }
+        }
+        for (const item of beforeList) {
+          const itemId = item[keyField];
+          if (!afterMap.has(itemId)) {
+            itemChanges.push({ engine, collection, id: itemId, type: 'removed', before: clone(item), after: null, changedFields: [] });
+          }
+        }
+      }
+    }
+    for (const collection of ['nodes', 'edges']) {
+      const beforeList = baseBoard.scene?.[collection] || [];
+      const afterList = currentBoard.scene?.[collection] || [];
+      const beforeMap = byId(beforeList);
+      const afterMap = byId(afterList);
+      for (const item of afterList) {
+        if (!beforeMap.has(item.id)) {
+          sceneChanges.push({ collection, id: item.id, type: 'added', moved: false, resized: false, recolored: false, textChanged: false, before: null, after: clone(item) });
+        } else {
+          const prev = beforeMap.get(item.id);
+          if (JSON.stringify(prev) !== JSON.stringify(item)) {
+            const moved = collection === 'nodes' && (prev.x !== item.x || prev.y !== item.y);
+            const resized = collection === 'nodes' && (prev.w !== item.w || prev.h !== item.h);
+            const recolored = collection === 'nodes'
+              ? (prev.tone !== item.tone || prev.graphic?.fill !== item.graphic?.fill || prev.graphic?.stroke !== item.graphic?.stroke)
+              : (prev.tone !== item.tone || prev.color !== item.color);
+            const textChanged = collection === 'nodes'
+              ? (prev.title !== item.title || prev.body !== item.body || prev.number !== item.number)
+              : (prev.label !== item.label);
+            sceneChanges.push({ collection, id: item.id, type: 'modified', moved, resized, recolored, textChanged, before: clone(prev), after: clone(item) });
+          }
+        }
+      }
+      for (const item of beforeList) {
+        if (!afterMap.has(item.id)) {
+          sceneChanges.push({ collection, id: item.id, type: 'removed', moved: false, resized: false, recolored: false, textChanged: false, before: clone(item), after: null });
+        }
+      }
+    }
+    const all = [...itemChanges, ...sceneChanges];
+    const added = all.filter(c => c.type === 'added').length;
+    const removed = all.filter(c => c.type === 'removed').length;
+    const modified = all.filter(c => c.type === 'modified').length + metaChanges.length;
+    return { summary, metaChanges, itemChanges, sceneChanges, stats: { added, removed, modified, total: added + removed + modified } };
   }
 
   function buildRevisionMail(board) {
     const changes = diffBoards(board.mailBase, board);
     if (board.mailDraft && (board.mailDraft.subject || board.mailDraft.body) &&
-        ![board.mailDraft.subject, board.mailDraft.body].some(hasPrivate)) {
+        ![board.mailDraft.subject, board.mailDraft.body].some(v => hasPrivate(v))) {
       return { subject: board.mailDraft.subject, body: board.mailDraft.body, changes };
     }
     const title = hasPrivate(board.title) ? '[그림 제목 확인 필요]' : board.title.replace(/\s+/g, ' ').trim();
@@ -974,16 +1469,23 @@
   function getVariantComparison(board) {
     const boardA = clone({ ...newEngineDefaults(), ...cardDefaults, ...board });
     const boardB = clone(boardA);
-    const original = board[board.kind];
+    const original = boardA[board.kind];
     const variants = {
       process: ['cols', 6, 3, '1줄 6칸', '2줄 3칸 인쇄 권장'],
       matrix: ['showAxes', true, false, '축 표시', '구획 강조'],
       compare: ['layout', 'rows', 'columns', '항목별 비교', '열별 비교'],
-      cycle: ['mode', 'cycle', 'hub', '단계 순환', '중심 허브'],
+      cycle: ['mode', original.mode === 'concentric' || original.mode === 'venn' ? original.mode : 'cycle', 'hub',
+        original.mode === 'concentric' ? '동심원 계층' : original.mode === 'venn' ? '벤 교집합' : '단계 순환', '중심 허브'],
       bento: ['skin', 'cards', 'editorial', '카드형', '에디토리얼 라인'],
       hybrid: ['arrangement', 'stack', 'side', '상하 병치', '좌우 병치'],
-      hierarchy: ['direction', original.direction === 'pyramid' ? 'pyramid' : 'right', 'down',
-        original.direction === 'pyramid' ? '피라미드' : '가로 위계', '세로 위계']
+      hierarchy: ['direction', original.direction === 'pyramid' || original.direction === 'funnel' ? original.direction : 'right', 'down',
+        original.direction === 'pyramid' ? '피라미드' : original.direction === 'funnel' ? '깔때기' : '가로 위계', '세로 위계'],
+      timeline: ['mode', original.mode === 'gantt' ? 'gantt' : 'milestone', original.mode === 'staircase' ? 'tracks' : 'staircase',
+        original.mode === 'gantt' ? '간트 로드맵' : '마일스톤', original.mode === 'staircase' ? '병행 트랙' : '성숙도 계단'],
+      swimlane: ['orientation', original.orientation === 'raci' ? 'raci' : 'horizontal', 'vertical',
+        original.orientation === 'raci' ? 'RACI 역할표' : '가로 레인', '세로 레인'],
+      layers: ['mode', original.mode === 'governance' ? 'governance' : 'house', 'stack',
+        original.mode === 'governance' ? '다층 거버넌스' : '하우스 모델', '아키텍처 스택']
     };
     if (board.kind === 'kpi') {
       boardA.palette = 'navy';
@@ -1041,29 +1543,44 @@
     id: 'p' + (index + 1), title, metric, desc: '', status: 'normal'
   }));
 
-  const performance = sampleBoard('b6', 'kpi', '핵심 성과 지표판');
+  const quadrants = entries => entries.map(([code, title, items], index) => ({
+    id: 'q' + (index + 1), code, title, items, tone: ['navy', 'blue', 'mint', 'white'][index % 4], status: 'normal'
+  }));
+  const strategy = sampleBoard('b2', 'matrix', 'SWOT 전략 분석');
+  Object.assign(strategy.matrix, {
+    showAxes: false,
+    quadrants: quadrants([
+      ['S', '강점', ['운영 경험', '협력 기반']],
+      ['W', '약점', ['인력 부족', '절차 분산']],
+      ['O', '기회', ['수요 증가', '연계 확대']],
+      ['T', '위협', ['일정 변동', '비용 증가']]
+    ]),
+    summaryTitle: '전략 방향', summary: '협력 확대 · 절차 표준화'
+  });
+
+  const comparisons = entries => entries.map(([category, leftTitle, leftDesc, rightTitle, rightDesc, badge = ''], index) => ({
+    id: 'p' + (index + 1), category, leftTitle, leftDesc, rightTitle, rightDesc, badge,
+    status: index === 0 ? 'highlight' : 'normal'
+  }));
+  const improvement = sampleBoard('b3', 'compare', '업무 방식 개선');
+  improvement.compare.pairs = comparisons([
+    ['접수', '개별 접수', '채널 분산', '통합 접수', '단일 창구'],
+    ['관리', '수기 기록', '건별 정리', '공동 기록', '진척 공유'],
+    ['보고', '수시 보고', '형식 혼재', '정기 보고', '양식 통일']
+  ]);
+
+  const cycleNodes = entries => entries.map(([code, title, desc], index) => ({
+    id: 'n' + (index + 1), code, title, desc, status: 'normal'
+  }));
+  const pdca = sampleBoard('b4', 'cycle', 'PDCA 개선 순환');
+  Object.assign(pdca.cycle, {
+    centerTitle: '지속 개선', centerSub: '결과를 계획에 반영',
+    nodes: cycleNodes([['P', '계획', '목표 설정'], ['D', '실행', '과제 수행'], ['C', '점검', '성과 확인'], ['A', '개선', '후속 반영']])
+  });
+
   const captions = (prefix, entries) => entries.map(([title, sub], index) => ({
     id: prefix + (index + 1), title, sub, status: 'normal'
   }));
-  Object.assign(performance.kpi, {
-    pillarsTitle: '추진 영역',
-    pillars: captions('p', [['운영', '일정 관리'], ['지원', '요청 처리'], ['개선', '의견 반영']]),
-    leftTitle: '전주기 점검',
-    leftSteps: captions('l', [['계획', '목표 설정'], ['실행', '진척 확인'], ['검토', '실적 집계'], ['반영', '과제 정리']]),
-    rightTitle: '점검 기준',
-    rightBlocks: [
-      { id: 'r1', title: '집계 주기', lines: ['월별 기록', '분기별 확인'], status: 'normal' },
-      { id: 'r2', title: '개선 관리', lines: ['의견 접수', '후속 공유'], status: 'normal' }
-    ],
-    kpiTitle: '대표 지표',
-    kpis: [
-      { id: 'm1', label: '완료율', value: '92%', status: 'highlight' },
-      { id: 'm2', label: '처리 건수', value: '48건', status: 'normal' },
-      { id: 'm3', label: '평균 기간', value: '3일', status: 'normal' },
-      { id: 'm4', label: '만족도', value: '4.5점', status: 'normal' }
-    ]
-  });
-
   const results = sampleBoard('b5', 'hybrid', '도식·실적표 결합 예시');
   results.palette = 'navy';
   Object.assign(results.hybrid, {
@@ -1082,144 +1599,18 @@
     ]
   });
 
-  const structure = sampleBoard('b7', 'hierarchy', '부서·업무 위계 체계');
-  structure.palette = 'forest';
-  structure.hierarchy.direction = 'down';
-  structure.hierarchy.nodes = [
-    [null, '사업 총괄', '방향·조정', 'navy'],
-    ['n1', '기획팀', '계획 수립', 'blue'],
-    ['n1', '운영팀', '현장 운영', 'blue'],
-    ['n1', '지원팀', '자원 배정', 'mint'],
-    ['n3', '실적 정리', '월별 집계', 'white']
-  ].map(([parent, label, desc, tone], index) => ({
-    id: 'n' + (index + 1), parent, label, desc, tone,
-    w: 184, font: 18, offset: { right: [0, 0], down: [0, 0] }
-  }));
-  structure.hierarchy.edges = [
-    { id: 'e1', from: 'n5', to: 'n2', label: '결과 환류', fromPort: 'w', toPort: 's', dash: 'dash', arrow: 'end' }
-  ];
-
-  const shortPlan = sampleBoard('b8', 'process', '업무 처리 절차');
-  shortPlan.process.cols = 4;
-  shortPlan.process.steps = [
-    ['접수', '요건 확인'], ['검토', '기준 적용'], ['처리', '결과 작성'], ['완료', '결과 공유']
-  ].map(([title, detail], index) => ({
-    id: 's' + (index + 1), code: sequence(index), title, items: [detail], badge: '', status: 'normal'
-  }));
-
-  const quadrants = entries => entries.map(([code, title, items], index) => ({
-    id: 'q' + (index + 1), code, title, items, tone: ['navy', 'blue', 'mint', 'white'][index], status: 'normal'
-  }));
-  const strategy = sampleBoard('b2', 'matrix', 'SWOT 전략 분석');
-  Object.assign(strategy.matrix, {
-    showAxes: false,
-    quadrants: quadrants([
-      ['S', '강점', ['운영 경험', '협력 기반']],
-      ['W', '약점', ['인력 부족', '절차 분산']],
-      ['O', '기회', ['수요 증가', '연계 확대']],
-      ['T', '위협', ['일정 변동', '비용 증가']]
-    ]),
-    summaryTitle: '전략 방향', summary: '협력 확대 · 절차 표준화'
-  });
-  const priority = sampleBoard('b9', 'matrix', '과제 우선순위');
-  Object.assign(priority.matrix, {
-    quadrants: quadrants([
-      ['02', '계획 수립', ['자원 배정']],
-      ['01', '즉시 실행', ['담당 지정']],
-      ['04', '보류', ['여건 점검']],
-      ['03', '단계 추진', ['일정 조정']]
-    ]),
-    summaryTitle: '실행 순서', summary: '즉시 과제부터 착수'
-  });
-
-  const comparisons = entries => entries.map(([category, leftTitle, leftDesc, rightTitle, rightDesc, badge = ''], index) => ({
-    id: 'p' + (index + 1), category, leftTitle, leftDesc, rightTitle, rightDesc, badge,
-    status: index === 0 ? 'highlight' : 'normal'
-  }));
-  const improvement = sampleBoard('b3', 'compare', '업무 방식 개선');
-  improvement.compare.pairs = comparisons([
-    ['접수', '개별 접수', '채널 분산', '통합 접수', '단일 창구'],
-    ['관리', '수기 기록', '건별 정리', '공동 기록', '진척 공유'],
-    ['보고', '수시 보고', '형식 혼재', '정기 보고', '양식 통일']
-  ]);
-  const mapping = sampleBoard('ba', 'compare', '과제별 담당 부서');
-  Object.assign(mapping.compare, {
-    leftHeader: '추진 과제', rightHeader: '담당 부서', arrowLabel: '업무 배정',
-    pairs: comparisons([
-      ['준비', '목표 수립', '범위 검토', '기획팀', '일정 확정', '주관'],
-      ['운영', '실적 집계', '자료 취합', '운영팀', '진척 점검'],
-      ['지원', '자원 조정', '요청 확인', '지원팀', '배정 관리']
-    ])
-  });
-
-  const cycleNodes = entries => entries.map(([code, title, desc], index) => ({
-    id: 'n' + (index + 1), code, title, desc, status: 'normal'
-  }));
-  const pdca = sampleBoard('b4', 'cycle', 'PDCA 개선 순환');
-  Object.assign(pdca.cycle, {
-    centerTitle: '지속 개선', centerSub: '결과를 계획에 반영',
-    nodes: cycleNodes([['P', '계획', '목표 설정'], ['D', '실행', '과제 수행'], ['C', '점검', '성과 확인'], ['A', '개선', '후속 반영']])
-  });
-  const network = sampleBoard('bb', 'cycle', '협력 네트워크');
-  Object.assign(network.cycle, {
-    mode: 'hub', centerTitle: '사업 조정', centerSub: '계획 공유 · 자원 배분',
-    nodes: cycleNodes([
-      ['01', '기획', '일정 조율'], ['02', '운영', '현장 관리'], ['03', '지원', '자원 배정'],
-      ['04', '점검', '성과 확인'], ['05', '자문', '기준 검토'], ['06', '협력', '의견 공유']
-    ])
-  });
-
-  const pyramid = sampleBoard('bc', 'hierarchy', '비전과 실행 체계');
-  pyramid.hierarchy.direction = 'pyramid';
-  pyramid.hierarchy.nodes = [
-    ['비전', '공동의 방향', 'navy'],
-    ['목표', '성과 기준', 'blue'],
-    ['전략', '우선 과제', 'mint'],
-    ['실행', '세부 일정', 'white'],
-    ['점검', '결과 환류', 'white']
-  ].map(([label, desc, tone], index) => ({
-    id: 'n' + (index + 1), parent: index ? 'n' + index : null, label, desc, tone,
-    w: 184, font: 18, offset: { right: [0, 0], down: [0, 0] }
-  }));
-
-  const sideResults = clone(results);
-  sideResults.hybrid.arrangement = 'side';
-
-  const editorial = sampleBoard('bd', 'bento', '사업 계획 요약');
-  editorial.bento.skin = 'editorial';
-  editorial.bento.groups = [
-    ['목표', '사업 범위', '대상 확정'],
-    ['일정', '추진 단계', '분기별 점검'],
-    ['자원', '담당 배정', '역할 공유'],
-    ['성과', '결과 정리', '개선 반영']
-  ].map(([title, text, sub], index) => ({
-    id: 'g' + (index + 1), title, mono: sequence(index), span: 1, tone: 'blue',
-    items: [{ id: 'i1', text, sub, status: 'normal' }]
-  }));
-
-  const DIAGRAM_TEMPLATES = [
-    ['tpl-process-6', '6단계 추진 절차', '절차도', '두 줄에 단계와 결과 환류 배치', workPlan],
-    ['tpl-process-4', '4단계 업무 처리', '절차도', '업무 흐름을 한 줄로 요약', shortPlan],
-    ['tpl-matrix-swot', 'SWOT 전략 분석', '매트릭스', '네 가지 요인에서 전략 방향 도출', strategy],
-    ['tpl-matrix-priority', '과제 우선순위', '매트릭스', '중요도와 실행 용이성 기준', priority],
-    ['tpl-compare-as-is', '업무 방식 개선', '비교', '기존 방식과 개선안 비교', improvement],
-    ['tpl-compare-mapping', '과제별 담당 부서', '비교', '추진 과제와 담당 부서 연결', mapping],
-    ['tpl-cycle-pdca', 'PDCA 개선 순환', '순환·허브', '계획부터 개선까지 네 단계', pdca],
-    ['tpl-cycle-hub', '협력 네트워크', '순환·허브', '중앙 조정과 협력 역할 연결', network],
-    ['tpl-hierarchy-pyramid', '비전과 실행 체계', '위계', '비전부터 점검까지 다섯 층', pyramid],
-    ['tpl-hierarchy-tree', '부서·업무 위계', '위계', '업무 분담과 결과 환류 표시', structure],
-    ['tpl-hybrid-side', '흐름도와 실적표', '도식·표', '업무 흐름과 실적표 좌우 배치', sideResults],
-    ['tpl-kpi-board', '핵심 성과 지표판', '성과판', '추진 영역과 대표 지표 요약', performance],
-    ['tpl-bento-editorial', '사업 계획 요약', '벤토', '주제별 핵심 내용을 카드로 구성', editorial]
-  ].map(([id, name, category, desc, board]) => ({ id, name, category, desc, board: clone(board) }));
-
-  const INITIAL_PROJECT = { version: 5, name: 'diff.plate 도식 예시', activeBoardId: workPlan.id,
-    boards: [workPlan, strategy, improvement, pdca, results] };
+  const INITIAL_PROJECT = {
+    version: 5, name: 'diff.plate 도식 예시', activeBoardId: workPlan.id,
+    boards: [workPlan, strategy, improvement, pdca, results]
+  };
 
   Object.assign(Core, {
-    FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES, hasPrivate, screenProject, clone, createEmptyBoard, withoutMail,
+    FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES: [],
+    hasPrivate, classifyPrivate, screenProject, maskFinding, maskProjectFindings,
+    buildExportFilename, clone, createEmptyBoard, withoutMail, validBoard, normalizeBoard,
     createScene, createSceneNode, createGraphic, isSceneFrame, validateScene,
     validateProject, isV4Drawing: raw => readV4(raw) !== null, importV4Drawing, exportBoardToV4,
-    parseOutlineToBoard, diffBoards, buildRevisionMail, getVariantComparison, getValueAtPath, setValueAtPath
+    parseOutlineToBoard, diffBoards, buildRevisionMail, getVariantComparison, getValueAtPath, setValueAtPath,
+    createRevisionSnapshot, restoreRevision, computeBoardDiff
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);
