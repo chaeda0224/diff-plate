@@ -287,10 +287,12 @@
   }
 
   function context(board, options) {
-    const compact = board.scaleMode === 'compact';
+    const reflowActive = Boolean(options.reflow?.active);
+    const compact = board.scaleMode === 'compact' || reflowActive;
     const margin = compact ? 16 : 22;
-    // Keep the smallest labels readable down to the 75 mm preset.
-    const body = compact ? Math.max(20, Math.ceil(SMALL_FONT_PT / printPoint(Math.max(75, board.mm), WIDTH))) : BODY;
+    // Keep the smallest labels readable down to the 75 mm preset (and enforce >= 8.0 pt when responsive reflow is active).
+    const minPtFloor = reflowActive ? (options.reflow?.targetMinFontPt || 8.0) : SMALL_FONT_PT;
+    const body = compact ? Math.max(20, Math.ceil(minPtFloor / printPoint(Math.max(60, board.mm), WIDTH))) : BODY;
     const selected = Core.PALETTES[board.palette] || Core.PALETTES.cobalt;
     const original = compact ? { ...selected, border: selected.muted } : selected;
     const isGray = Boolean(options.grayscale);
@@ -298,7 +300,7 @@
     const generous = board.cardPadding === 'generous';
     return {
       board, palette, face: Core.FACES[board.face] || Core.FACES.reportPair,
-      compact, body, margin, inner: WIDTH - margin * 2, stroke: compact ? 2.2 : STROKE,
+      compact, reflowActive, body, margin, inner: WIDTH - margin * 2, stroke: compact ? 2.2 : STROKE,
       wireStroke: compact ? 3.2 : 2.6, arrowSize: compact ? 12 : 10.5,
       space: value => compact ? Math.round(value * .75) : value,
       leading: board.cardLeading === 'regular' ? REGULAR_LEADING : 1.18,
@@ -3088,20 +3090,30 @@
   };
 
   function renderBoardSVG(board, options = {}) {
-    const ctx = context(board, options);
-    ctx.usedPacks = new Set();
     const scene = board.scene && board.scene.enabled !== false ? board.scene : null;
+    const reflow = !scene && typeof Core.resolveReflowBoard === 'function'
+      ? Core.resolveReflowBoard(board)
+      : { board, active: false, profile: null, layoutNote: '', targetMinFontPt: SMALL_FONT_PT };
+    const activeBoard = reflow.board;
+    const ctx = context(activeBoard, { ...options, reflow });
+    ctx.usedPacks = new Set();
     const head = scene ? { y: 0, markup: '' } : header(ctx);
-    const body = scene ? renderScene(ctx, scene) : engines[board.kind](ctx, head.y);
+    const body = scene ? renderScene(ctx, scene) : engines[activeBoard.kind](ctx, head.y);
     const height = scene ? scene.height : Math.ceil(body.y + ctx.margin);
     const notices = options.forExport && options.includeNotices !== false ? iconAttribution(ctx) : '';
-    const fontCSS = options.forExport && options.includeFonts !== false && ctx.editorialWeights.size ? Core.editorialFontCSS?.([...ctx.editorialWeights]) : '';
+    const usesEditorial = ctx.editorialWeights.size > 0 || activeBoard.face === 'freesentation' || activeBoard.face === 'reportPair';
+    const fontWeightsToEmbed = Array.isArray(options.embedFontWeights) && options.embedFontWeights.length && usesEditorial
+      ? options.embedFontWeights
+      : [...ctx.editorialWeights];
+    const fontCSS = options.forExport && options.includeFonts !== false && fontWeightsToEmbed.length
+      ? Core.editorialFontCSS?.(fontWeightsToEmbed)
+      : '';
     const grayFilter = ctx.grayscale ? tag('filter', { id: 'dp-grayscale' }, tag('feColorMatrix', { type: 'saturate', values: '0' })) : '';
     const defsInner = (fontCSS ? tag('style', {}, escape(fontCSS)) : '') + grayFilter;
     const defs = defsInner ? tag('defs', {}, defsInner) : '';
     const backdrop = rect(0, 0, WIDTH, height, { fill: '#ffffff' });
-    const title = ctx.checks ? board.title : board.title.replaceAll(MARK, '').trim() || '도식';
-    const kicker = ctx.checks ? board.kicker : board.kicker.replaceAll(MARK, '').trim();
+    const title = ctx.checks ? activeBoard.title : activeBoard.title.replaceAll(MARK, '').trim() || '도식';
+    const kicker = ctx.checks ? activeBoard.kicker : activeBoard.kicker.replaceAll(MARK, '').trim();
     const content = head.markup + body.markup;
     const wrappedContent = ctx.grayscale ? tag('g', { filter: 'url(#dp-grayscale)' }, content) : content;
     const view = tag('svg', {
@@ -3109,6 +3121,7 @@
       role: 'img', 'aria-label': kicker ? kicker + ' · ' + title : title,
       'data-show-checks': options.forExport ? undefined : String(Boolean(ctx.checks)),
       'data-grayscale': ctx.grayscale ? 'true' : (options.forExport ? undefined : 'false'),
+      'data-reflow-active': !options.forExport && reflow.active ? 'true' : undefined,
       'data-scene-overflow': body.overflow?.length ? String(body.overflow.length) : undefined
     }, backdrop + tag('title', {}, escape(title)) + notices + defs + wrappedContent);
     if (options.asString || !root.DOMParser) return view;
@@ -3200,7 +3213,19 @@
       warnings.push('초소형 축소 시 가독성 위험 — 축소 고가독성 모드를 켜거나 항목을 줄여 주세요');
     }
     if (minStrokePt < .5) warnings.push('최소 선이 0.5 pt 미만입니다');
-    return { widthMm, heightMm, pxW, pxH, minFontPt, minStrokePt, tier, warnings };
+    const reflow = typeof Core.resolveReflowBoard === 'function'
+      ? Core.resolveReflowBoard(board)
+      : { active: false, profile: null, layoutNote: '' };
+    const bwContrast = typeof Core.auditBwContrast === 'function'
+      ? Core.auditBwContrast(board)
+      : { ok: true, issueCount: 0, warnings: [], minRatio: 21 };
+    return {
+      widthMm, heightMm, pxW, pxH, minFontPt, minStrokePt, tier, warnings,
+      profile: reflow.profile,
+      reflowActive: Boolean(reflow.active),
+      reflowNote: reflow.layoutNote || '',
+      bwContrast
+    };
   }
 
   function exportArtwork(board, svgEl, options = {}) {
@@ -3209,10 +3234,17 @@
     }
     const showChecks = attribute(svgEl, 'data-show-checks');
     const isGray = options.grayscale ?? (attribute(svgEl, 'data-grayscale') === 'true');
+    const profile = options.svgProfile || 'used-weights';
+    const includeFonts = options.includeFonts ?? (profile !== 'hwpx-lite');
+    const embedFontWeights = profile === 'full-embed'
+      ? (Core.ALL_EDITORIAL_WEIGHTS || [400, 500, 600, 700, 800])
+      : undefined;
     const artwork = renderBoardSVG(board, {
       asString: true, forExport: true,
       showChecks: showChecks === undefined || showChecks === null ? board.showChecks : showChecks === 'true',
-      grayscale: Boolean(isGray)
+      grayscale: Boolean(isGray),
+      includeFonts,
+      embedFontWeights
     });
     const overflow = Number(attribute(artwork, 'data-scene-overflow')) || 0;
     if (overflow) throw new Error('카드 안전여백이 부족한 곳이 ' + overflow + '개 있습니다. 카드 크기 또는 문구를 조정해 주세요.');
@@ -3225,9 +3257,13 @@
   }
 
   function serializeSVGForExport(board, svgEl, options = {}) {
-    const artwork = exportArtwork(board, svgEl, options);
+    const profile = options.svgProfile || 'used-weights';
+    const artwork = exportArtwork(board, svgEl, { ...options, svgProfile: profile });
     const { vw, vh } = dimensions(artwork);
-    const xml = sizedXML(artwork, board.mm + 'mm', (board.mm * vh / vw).toFixed(3) + 'mm');
+    let xml = sizedXML(artwork, board.mm + 'mm', (board.mm * vh / vw).toFixed(3) + 'mm');
+    if (typeof Core.optimizeSvgMarkup === 'function') {
+      xml = Core.optimizeSvgMarkup(xml, { profile });
+    }
     if (options.embedIR !== false && typeof Core.embedIRInSVG === 'function') {
       const embedded = Core.embedIRInSVG(xml, board, {
         embedIR: true,

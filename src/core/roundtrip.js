@@ -171,6 +171,7 @@
       cardLeading: normalized.cardLeading || 'tight',
       data: Core.clone(normalized[engine])
     };
+    if (normalized.responsiveReflow === false) boardPayload.responsiveReflow = false;
     if (normalized.brief) boardPayload.brief = normalized.brief;
     if (normalized.scene && normalized.scene.enabled !== false) {
       boardPayload.scene = Core.clone(normalized.scene);
@@ -249,6 +250,7 @@
     if (typeof src.palette === 'string' && Object.hasOwn(Core.PALETTES, src.palette)) board.palette = src.palette;
     if (src.scaleMode === 'normal' || src.scaleMode === 'compact') board.scaleMode = src.scaleMode;
     if (src.ragMode === 'off' || src.ragMode === 'natural' || src.ragMode === 'near-perfect') board.ragMode = src.ragMode;
+    if (typeof src.responsiveReflow === 'boolean') board.responsiveReflow = src.responsiveReflow;
     if (typeof src.showChecks === 'boolean') board.showChecks = src.showChecks;
     if (src.cardPadding === 'balanced' || src.cardPadding === 'generous') board.cardPadding = src.cardPadding;
     if (src.cardLeading === 'tight' || src.cardLeading === 'regular') board.cardLeading = src.cardLeading;

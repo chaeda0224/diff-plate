@@ -1529,6 +1529,291 @@ p { margin: 5px 0; line-height: 1.45; }
   .ttp-proposals-grid { grid-template-columns: 1fr; }
 }
 
+/* Phase 2: Stage Context View Segmented Control, Print Reflow & 300dpi Toner Sim */
+.stage-view-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--plate-line);
+  border-radius: var(--radius-sm);
+  background: var(--plate-bg);
+  gap: 2px;
+}
+.stage-view-seg button {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--plate-muted);
+  padding: 2px 7px;
+  font-size: 11.5px;
+  font-weight: 550;
+}
+.stage-view-seg button[aria-pressed="true"] {
+  background: var(--plate-accent);
+  color: #ffffff;
+  font-weight: 650;
+}
+
+.print-sim-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  background: var(--plate-surface);
+  border-bottom: 1px solid var(--plate-line);
+  font-size: 11.5px;
+}
+.psim-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.psim-pill.ok {
+  background: var(--plate-ok-bg);
+  color: var(--plate-ok);
+  border: 1px solid var(--plate-ok);
+}
+.psim-pill.warn {
+  background: var(--plate-warn-bg);
+  color: var(--plate-warn);
+  border: 1px solid var(--plate-warn);
+}
+
+/* Realistic 300dpi Monochrome Laser Toner Simulation (preview only, never exported) */
+.paper-wrap.toner-sim {
+  filter: grayscale(1) contrast(1.38) brightness(1.06);
+}
+.toner-sheet .a4-sim-h1,
+.toner-sheet .a4-sim-p,
+.toner-sheet .sim-hwpx-table {
+  filter: grayscale(1) contrast(1.15);
+}
+
+/* Real-Scale A4 Report Body Context Sheet (210mm width, 20mm margins = 170mm body) */
+.a4-sheet.a4-context-sheet {
+  display: inline-block;
+  aspect-ratio: auto;
+  min-height: 820px;
+  padding: 44px 9.52%;
+  text-align: left;
+  background-color: #ffffff !important;
+  color: #161f2c !important;
+  color-scheme: light !important;
+}
+.a4-sheet.a4-context-sheet:before { left: 9.52%; }
+.a4-sheet.a4-context-sheet:after { right: 9.52%; }
+.a4-body-column {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.a4-doc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #d4dde8;
+  font-size: 11px;
+  font-weight: 650;
+  color: #52627a !important;
+}
+.a4-doc-header .num {
+  white-space: nowrap;
+  flex: none;
+}
+.a4-sim-h1 {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 750;
+  color: #121c2d !important;
+  letter-spacing: -0.02em;
+}
+.a4-sim-p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: #2b384c !important;
+  word-break: keep-all;
+}
+.a4-fig-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+}
+.a4-fig-caption {
+  font-size: 11px;
+  font-weight: 650;
+  color: #43556a !important;
+  text-align: center;
+}
+
+/* HWPX Table Cell Context Sheet (75mm / 120mm cell width + 2mm inner padding guide) */
+.table-cell-sheet {
+  display: inline-block;
+  text-align: left;
+  padding: 26px 32px;
+  background-color: #ffffff !important;
+  color: #121c2d !important;
+  color-scheme: light !important;
+  box-shadow: 0 6px 24px rgba(18, 28, 45, 0.16);
+  border-radius: 2px;
+}
+.sim-hwpx-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11.5px;
+  color: #121c2d !important;
+}
+.sim-hwpx-table th,
+.sim-hwpx-table td {
+  border: 1.5px solid #4c5d75;
+  padding: 8px 10px;
+  vertical-align: top;
+}
+.sim-hwpx-table th {
+  background: #edf2f8 !important;
+  color: #121c2d !important;
+  font-weight: 700;
+  text-align: center;
+}
+.sim-hwpx-label {
+  background: #f8fafc !important;
+  text-align: center;
+  word-break: keep-all;
+}
+.sim-hwpx-sub {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #52627a !important;
+  line-height: 1.4;
+}
+.sim-hwpx-fig-cell {
+  background: #ffffff !important;
+  padding: 6px !important;
+}
+.sim-cell-guide {
+  border: 1px dashed #2452b3;
+  padding: 7px;
+  background: #fbfdff !important;
+  position: relative;
+}
+.sim-cell-pad-tag {
+  font-size: 10px;
+  font-weight: 650;
+  color: #2452b3 !important;
+  margin-bottom: 5px;
+  text-align: right;
+}
+.sim-cell-slot .paper-wrap {
+  box-shadow: none;
+  border: 1px solid #e2e8f0;
+  display: block;
+}
+.sim-hwpx-note {
+  font-size: 11px;
+  line-height: 1.55;
+  color: #2c3e58 !important;
+  word-break: keep-all;
+}
+.sim-hwpx-note ul {
+  margin: 5px 0 0;
+  padding-left: 16px;
+}
+
+/* Phase 2: SVG Diet 3-Profile Selector in Export Popover & Export Preview Modal */
+.export-prof-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+}
+.export-prof-row select {
+  width: 132px;
+  padding: 3px 6px;
+  font-size: 11.5px;
+}
+.svg-diet-box {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--plate-line);
+  border-radius: var(--radius-md);
+  background: var(--plate-elevated);
+}
+.svg-diet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+}
+.svg-diet-metric {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--plate-ok-bg);
+  color: var(--plate-ok);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.svg-prof-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.svg-prof-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 8px 10px;
+  text-align: left;
+  border: 1px solid var(--plate-line);
+  border-radius: var(--radius-sm);
+  background: var(--plate-surface);
+  white-space: normal;
+}
+.svg-prof-card[aria-pressed="true"] {
+  border-color: var(--plate-accent);
+  background: var(--plate-pale);
+  box-shadow: 0 0 0 1px var(--plate-accent);
+}
+.svg-prof-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+.svg-prof-save {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--plate-ok);
+}
+.svg-prof-size {
+  font-size: 11.5px;
+  color: var(--plate-muted);
+}
+.svg-diet-note {
+  margin: 7px 0 0 !important;
+  font-size: 11.5px !important;
+  color: var(--plate-muted) !important;
+}
+@media (max-width: 720px) {
+  .svg-prof-grid { grid-template-columns: 1fr; }
+}
+
 /* Responsive Breakpoints (1024px tablet & 390px mobile zero horizontal overflow) */
 @media (max-width: 1120px) {
   .wb-body { grid-template-columns: 44px 236px minmax(0, 1fr) 236px; }
@@ -2245,7 +2530,7 @@ p { margin: 5px 0; line-height: 1.45; }
           (!fields(board[kind], spec.required) || !optionalFields(board[kind], spec.optional))) return false;
     }
     if (!optionalFields(board, {
-      ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), scene: validateScene,
+      ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), responsiveReflow: boolean, scene: validateScene,
       sourceMeta: validateSourceMeta, styleOverrides: validateStyleOverrides, meta: validateBoardMeta,
       revisions: snapshot ? value => value === undefined : validateRevisions
     })) return false;
@@ -2969,6 +3254,9 @@ p { margin: 5px 0; line-height: 1.45; }
     if (oldBoard.palette !== newBoard.palette) changes.push('색상 구성을 변경했습니다.');
     if ((oldBoard.scaleMode ?? 'normal') !== (newBoard.scaleMode ?? 'normal')) {
       changes.push('가독성 모드를 ' + (newBoard.scaleMode === 'compact' ? '축소 고가독성' : '기본') + '으로 변경했습니다.');
+    }
+    if ((oldBoard.responsiveReflow !== false) !== (newBoard.responsiveReflow !== false)) {
+      changes.push('표 안 자동 재배치를 ' + (newBoard.responsiveReflow !== false ? '켬' : '끔') + '으로 변경했습니다.');
     }
     if ((oldBoard.ragMode ?? 'off') !== (newBoard.ragMode ?? 'off')) {
       const ragLabel = { off: '꺼짐', natural: '자연스럽게', 'near-perfect': '정돈' };
@@ -5588,6 +5876,7 @@ p { margin: 5px 0; line-height: 1.45; }
       cardLeading: normalized.cardLeading || 'tight',
       data: Core.clone(normalized[engine])
     };
+    if (normalized.responsiveReflow === false) boardPayload.responsiveReflow = false;
     if (normalized.brief) boardPayload.brief = normalized.brief;
     if (normalized.scene && normalized.scene.enabled !== false) {
       boardPayload.scene = Core.clone(normalized.scene);
@@ -5666,6 +5955,7 @@ p { margin: 5px 0; line-height: 1.45; }
     if (typeof src.palette === 'string' && Object.hasOwn(Core.PALETTES, src.palette)) board.palette = src.palette;
     if (src.scaleMode === 'normal' || src.scaleMode === 'compact') board.scaleMode = src.scaleMode;
     if (src.ragMode === 'off' || src.ragMode === 'natural' || src.ragMode === 'near-perfect') board.ragMode = src.ragMode;
+    if (typeof src.responsiveReflow === 'boolean') board.responsiveReflow = src.responsiveReflow;
     if (typeof src.showChecks === 'boolean') board.showChecks = src.showChecks;
     if (src.cardPadding === 'balanced' || src.cardPadding === 'generous') board.cardPadding = src.cardPadding;
     if (src.cardLeading === 'tight' || src.cardLeading === 'regular') board.cardLeading = src.cardLeading;
@@ -7276,6 +7566,398 @@ p { margin: 5px 0; line-height: 1.45; }
   'use strict';
   const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
 
+  const PRINT_PROFILES = {
+    full: { id: 'full', label: 'A4 전폭', minMm: 135, maxMm: 350, targetMinFontPt: 10.0 },
+    medium: { id: 'medium', label: '중폭·넓은 표', minMm: 95, maxMm: 134, targetMinFontPt: 8.0 },
+    compact: { id: 'compact', label: '표 안 반응형', minMm: 60, maxMm: 94, targetMinFontPt: 8.0 }
+  };
+
+  function getPrintProfile(widthMm) {
+    const mm = Number(widthMm) || 160;
+    if (mm >= 135) return PRINT_PROFILES.full;
+    if (mm >= 95) return PRINT_PROFILES.medium;
+    return PRINT_PROFILES.compact;
+  }
+
+  function resolveReflowBoard(board) {
+    if (!board || typeof board !== 'object') {
+      return { board, active: false, profile: PRINT_PROFILES.full, layoutNote: '', targetMinFontPt: 10.0 };
+    }
+    const profile = getPrintProfile(board.mm);
+    const hasScene = Boolean(board.scene && board.scene.enabled !== false);
+    const enabled = board.responsiveReflow !== false;
+    if (hasScene || !enabled || profile.id !== 'compact') {
+      return {
+        board,
+        active: false,
+        profile,
+        layoutNote: '',
+        targetMinFontPt: profile.targetMinFontPt
+      };
+    }
+
+    const next = Core.clone(board);
+    let layoutNote = '표 안 자동 재배치';
+
+    if (next.kind === 'process' && next.process) {
+      if ((next.process.cols || 3) > 2) {
+        next.process.cols = 2;
+        layoutNote = '2열 단계 자동 재배치';
+      } else {
+        layoutNote = '2열 컴팩트 배치';
+      }
+    } else if (next.kind === 'bento' && next.bento) {
+      if ((next.bento.cols || 2) > 2) {
+        next.bento.cols = 2;
+        layoutNote = '2열 카드 자동 재배치';
+      } else {
+        layoutNote = '2열 카드 컴팩트 배치';
+      }
+    } else if (next.kind === 'timeline' && next.timeline) {
+      if (next.timeline.mode === 'gantt' || next.timeline.mode === 'tracks') {
+        next.timeline.mode = 'staircase';
+        layoutNote = '세로 적층 로드맵 재배치';
+      } else {
+        layoutNote = '2열 마일스톤 재배치';
+      }
+    } else if (next.kind === 'compare' && next.compare) {
+      if (next.compare.layout === 'columns' && Array.isArray(next.compare.pairs) && next.compare.pairs.length) {
+        next.compare.layout = 'rows';
+        layoutNote = '행별 대조 자동 재배치';
+      } else {
+        layoutNote = '컴팩트 대조 배치';
+      }
+    } else if (next.kind === 'hybrid' && next.hybrid) {
+      if (next.hybrid.arrangement !== 'stack') {
+        next.hybrid.arrangement = 'stack';
+        layoutNote = '상하 적층 자동 재배치';
+      } else {
+        layoutNote = '상하 도식+표 컴팩트 배치';
+      }
+    } else if (next.kind === 'matrix' && next.matrix) {
+      if ((next.matrix.gridCols || 2) > 2) {
+        next.matrix.gridCols = 2;
+        layoutNote = '2열 매트릭스 자동 재배치';
+      } else {
+        layoutNote = '2×2 구획 컴팩트 배치';
+      }
+    } else if (next.kind === 'hierarchy' && next.hierarchy) {
+      if (next.hierarchy.direction === 'right') {
+        next.hierarchy.direction = 'down';
+        layoutNote = '세로 위계 자동 재배치';
+      } else {
+        layoutNote = '세로 계층 컴팩트 배치';
+      }
+    } else if (next.kind === 'swimlane' && next.swimlane) {
+      if (next.swimlane.orientation === 'vertical') {
+        next.swimlane.orientation = 'horizontal';
+        layoutNote = '가로 레인 자동 재배치';
+      } else {
+        layoutNote = '컴팩트 레인 배치';
+      }
+    } else if (next.kind === 'layers' && next.layers) {
+      layoutNote = '2열 기둥·계층 재배치';
+    } else if (next.kind === 'cycle' && next.cycle) {
+      layoutNote = '2열 순환·허브 재배치';
+    } else if (next.kind === 'kpi' && next.kpi) {
+      layoutNote = '컴팩트 성과판 재배치';
+    }
+
+    return {
+      board: next,
+      active: true,
+      profile,
+      layoutNote,
+      targetMinFontPt: 8.0
+    };
+  }
+
+  const isHex = color => typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
+
+  function toGrayscaleHex(hex) {
+    if (!isHex(hex)) return '#808080';
+    const [r, g, b] = [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
+    const v = Math.round(r * 0.213 + g * 0.715 + b * 0.072).toString(16).padStart(2, '0');
+    return '#' + v.repeat(3);
+  }
+
+  function hexLuminance(hex) {
+    if (!isHex(hex)) return 0.5;
+    const [r, g, b] = [1, 3, 5].map(offset => {
+      const c = parseInt(hex.slice(offset, offset + 2), 16) / 255;
+      const a = 0.055;
+      return c <= 0.04 ? c / 12.92 : Math.pow((c + a) / (1 + a), 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  function bwContrastRatio(fgHex, bgHex) {
+    const l1 = hexLuminance(toGrayscaleHex(fgHex));
+    const l2 = hexLuminance(toGrayscaleHex(bgHex));
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+
+  function auditBwContrast(board) {
+    if (!board || typeof board !== 'object') {
+      return { ok: true, issueCount: 0, warnings: [], minRatio: 21 };
+    }
+    const warnings = [];
+    let minRatio = 21;
+    const record = (id, kind, label, fg, bg, required = 3.0) => {
+      if (!isHex(fg) || !isHex(bg)) return;
+      const ratio = bwContrastRatio(fg, bg);
+      if (ratio < minRatio) minRatio = ratio;
+      if (ratio < required - 0.05) {
+        warnings.push({
+          id,
+          kind,
+          label,
+          fg: fg.toUpperCase(),
+          bg: bg.toUpperCase(),
+          ratio: Math.round(ratio * 100) / 100,
+          required,
+          message: label + ' 흑백 명도 대비 ' + ratio.toFixed(1) + ':1 (기준 ' + required.toFixed(1) + ':1 미만)'
+        });
+      }
+    };
+
+    const scene = board.scene && board.scene.enabled !== false ? board.scene : null;
+    if (scene) {
+      const layerMap = new Map((scene.layers || []).map(l => [l.id, l]));
+      const visible = scene.nodes.filter(n => !n.hidden && !(n.layerId && layerMap.get(n.layerId)?.visible === false));
+      const shapes = visible.filter(n => (n.graphic?.kind === 'rect' || n.graphic?.kind === 'ellipse') && isHex(n.graphic.fill));
+      visible.forEach((node, idx) => {
+        if (node.graphic?.kind === 'text' && (node.title || '').trim()) {
+          const fg = isHex(node.graphic.fill) ? node.graphic.fill : '#121C2D';
+          const cx = node.x + node.w / 2;
+          const cy = node.y + node.h / 2;
+          let bg = '#FFFFFF';
+          for (const sh of shapes) {
+            if (visible.indexOf(sh) >= idx) break;
+            if (cx >= sh.x && cx <= sh.x + sh.w && cy >= sh.y && cy <= sh.y + sh.h) bg = sh.graphic.fill;
+          }
+          const lbl = (node.title || '').trim().slice(0, 18) || node.id;
+          record('bw-text-' + node.id, 'text', '텍스트 "' + lbl + '"', fg, bg, 3.0);
+        }
+        if (node.graphic && isHex(node.graphic.stroke) && (node.graphic.strokeWidth || 0) > 0) {
+          const bg = isHex(node.graphic.fill) ? node.graphic.fill : '#FFFFFF';
+          record('bw-stroke-' + node.id, 'border', '테두리 "' + (node.title || node.id).slice(0, 16) + '"', node.graphic.stroke, bg, 3.0);
+        }
+      });
+    } else {
+      const reflow = resolveReflowBoard(board);
+      const compact = board.scaleMode === 'compact' || reflow.active;
+      const base = Core.PALETTES[board.palette] || Core.PALETTES.cobalt;
+      const pal = compact ? { ...base, border: base.muted } : base;
+      record('bw-primary-paper', 'text', '주제목·배경', pal.primary, pal.paper, 4.5);
+      record('bw-ink-tint', 'text', '본문·강조배경', pal.ink, pal.tint, 4.5);
+      record('bw-muted-tint', 'text', '보조문구·강조배경', pal.muted, pal.tint, 3.0);
+      record('bw-accent-paper', 'text', '강조색·흰배경', pal.accent, pal.paper, 3.0);
+      record('bw-border-paper', 'border', '카드 테두리·배경', pal.border, pal.paper, 3.0);
+
+      // Check custom styleOverrides nodes
+      const nodeOverrides = board.styleOverrides?.nodes || {};
+      for (const [nid, ov] of Object.entries(nodeOverrides)) {
+        if (isHex(ov?.fill)) {
+          record('bw-ov-fill-' + nid, 'text', '사용자 배경(' + nid + ')', pal.ink, ov.fill, 3.0);
+        }
+        if (isHex(ov?.border)) {
+          record('bw-ov-border-' + nid, 'border', '사용자 테두리(' + nid + ')', ov.border, ov.fill || pal.paper, 3.0);
+        }
+      }
+    }
+
+    return {
+      ok: warnings.length === 0,
+      issueCount: warnings.length,
+      warnings,
+      minRatio: Math.round(minRatio * 100) / 100
+    };
+  }
+
+  Object.assign(Core, {
+    PRINT_PROFILES,
+    getPrintProfile,
+    resolveReflowBoard,
+    bwContrastRatio,
+    auditBwContrast
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script><script>(function (root) {
+  'use strict';
+  const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
+
+  const SVG_PROFILES = {
+    'used-weights': {
+      id: 'used-weights',
+      label: '표준 최적화',
+      shortLabel: '표준 최적화',
+      badge: '권장',
+      desc: '실제 사용된 글꼴 굵기만 선별 임베딩하고 불필요한 정의와 소수점을 정리합니다.'
+    },
+    'hwpx-lite': {
+      id: 'hwpx-lite',
+      label: '초경량 HWPX (<40KB)',
+      shortLabel: '초경량 HWPX',
+      badge: '90%+ 절감',
+      desc: '서체(Freesentation)가 설치된 HWPX·PC 환경에 최적화된 초경량 벡터입니다. 재편집 원본(IR)은 그대로 내장됩니다.'
+    },
+    'full-embed': {
+      id: 'full-embed',
+      label: '전체 폰트',
+      shortLabel: '전체 폰트',
+      badge: '최대 호환',
+      desc: 'Freesentation 전체 굵기(400~800)를 모두 임베딩해 서체 미설치 PC에서도 동일하게 렌더링합니다.'
+    }
+  };
+
+  const HWPX_LITE_FONT_STACK = "'Freesentation', '프리젠테이션', 'Noto Sans KR', sans-serif";
+  const ALL_EDITORIAL_WEIGHTS = [400, 500, 600, 700, 800];
+
+  function measureUtf8Bytes(str) {
+    const s = String(str ?? '');
+    if (typeof TextEncoder === 'function') return new TextEncoder().encode(s).length;
+    return s.length;
+  }
+
+  function extractUsedFontWeights(svgMarkup) {
+    const weights = new Set();
+    const snap = typeof Core.snapEditorialWeight === 'function' ? Core.snapEditorialWeight : w => Number(w) || 400;
+    const stripped = String(svgMarkup ?? '').replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/gi, '');
+    for (const m of stripped.matchAll(/<text\b[^>]*>/gi)) {
+      const tag = m[0];
+      const fw = tag.match(/\bfont-weight="(\d+)"/i);
+      if (fw) weights.add(snap(Number(fw[1])));
+    }
+    return [...weights].sort((a, b) => a - b);
+  }
+
+  function trimNumber(raw) {
+    const num = Number(raw);
+    if (!Number.isFinite(num)) return raw;
+    const rounded = Math.round(num * 100) / 100;
+    return String(rounded);
+  }
+
+  function stripUnusedDefs(svg) {
+    return svg.replace(/<defs\b[^>]*>([\s\S]*?)<\/defs>/gi, (full, inner) => {
+      const rest = svg.replace(full, '');
+      const cleaned = inner.replace(/<(filter|linearGradient|radialGradient|clipPath|mask)\b[^>]*\bid="([^"]+)"[^>]*>[\s\S]*?<\/\1>/gi, (defTag, _, id) => {
+        if (rest.includes('url(#' + id + ')') || rest.includes('href="#' + id + '"')) return defTag;
+        return '';
+      });
+      return cleaned.trim() ? '<defs>' + cleaned + '</defs>' : '';
+    });
+  }
+
+  function optimizeSvgMarkup(svgMarkup, options = {}) {
+    if (typeof svgMarkup !== 'string' || !svgMarkup) return String(svgMarkup ?? '');
+    const profile = Object.hasOwn(SVG_PROFILES, options.profile) ? options.profile : 'used-weights';
+    if (profile === 'full-embed' && !options.minifyFull) return svgMarkup;
+
+    const preserved = [];
+    const stash = match => {
+      const token = '__DP_STASH_' + preserved.length + '__';
+      preserved.push(match);
+      return token;
+    };
+
+    // Protect metadata (IR + attribution) and style blocks verbatim
+    let out = svgMarkup
+      .replace(/<metadata\b[^>]*>[\s\S]*?<\/metadata>/gi, stash)
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, stash);
+
+    // Strip XML comments
+    out = out.replace(/<!--[\s\S]*?-->/g, '');
+
+    // Remove unreferenced <defs> entries
+    out = stripUnusedDefs(out);
+
+    // Normalize numeric precision on geometric attributes (preserve mm/px units on root width/height)
+    out = out.replace(/\b(x|y|x1|y1|x2|y2|cx|cy|r|rx|ry|stroke-width|font-size|opacity)="(-?\d+\.\d+)"/g, (_, k, val) => {
+      return k + '="' + trimNumber(val) + '"';
+    });
+
+    // In hwpx-lite profile, normalize font-family to clean multi-fallback HWPX stack
+    if (profile === 'hwpx-lite') {
+      out = out.replace(/\bfont-family="([^"]*diff\.plate Freesentation[^"]*)"/g, () => {
+        return 'font-family="' + HWPX_LITE_FONT_STACK + '"';
+      });
+      out = out.replace(/\bfont-family="([^"]*Freesentation[^"]*)"/g, () => {
+        return 'font-family="' + HWPX_LITE_FONT_STACK + '"';
+      });
+    }
+
+    // Remove empty attribute-less <g></g> wrappers
+    out = out.replace(/<g><\/g>/g, '');
+
+    // Collapse inter-tag whitespace safely outside <text> nodes and XML prolog
+    out = out.replace(/>\s+</g, (m, offset, full) => {
+      const before = full.slice(Math.max(0, offset - 12), offset);
+      const after = full.slice(offset + m.length, offset + m.length + 12);
+      if (before.endsWith('?') && /^svg\b/i.test(after)) return '>\n<';
+      if (/<\/?tspan\b/i.test(before) || /^\/?tspan\b/i.test(after)) return m;
+      return '><';
+    });
+
+    // Restore protected blocks verbatim
+    out = out.replace(/__DP_STASH_(\d+)__/g, (_, idx) => preserved[Number(idx)] || '');
+    return out;
+  }
+
+  function formatKb(bytes) {
+    const kb = (Number(bytes) || 0) / 1024;
+    return kb >= 100 ? Math.round(kb) + ' KB' : kb.toFixed(1) + ' KB';
+  }
+
+  function analyzeSvgProfiles(board, svgEl, options = {}) {
+    const baseOpts = {
+      grayscale: Boolean(options.grayscale),
+      embedIR: options.embedIR !== false,
+      screeningMode: options.screeningMode || 'strict'
+    };
+    const profiles = {};
+    for (const id of ['full-embed', 'used-weights', 'hwpx-lite']) {
+      const svg = Core.serializeSVGForExport(board, svgEl, { ...baseOpts, svgProfile: id });
+      const bytes = measureUtf8Bytes(svg);
+      profiles[id] = {
+        ...SVG_PROFILES[id],
+        bytes,
+        kbLabel: formatKb(bytes),
+        svg,
+        hasFontEmbed: svg.includes('font-face'),
+        hasIR: svg.includes('data-diff-plate-ir="v1"')
+      };
+    }
+    const baseline = Math.max(1, profiles['full-embed'].bytes);
+    const usedBase = Math.max(1, profiles['used-weights'].bytes);
+    for (const id of Object.keys(profiles)) {
+      const p = profiles[id];
+      p.savingsVsFullPct = Math.max(0, Math.round((1 - p.bytes / baseline) * 1000) / 10);
+      p.savingsVsUsedPct = Math.max(0, Math.round((1 - p.bytes / usedBase) * 1000) / 10);
+    }
+    return {
+      profiles,
+      fullBytes: profiles['full-embed'].bytes,
+      usedBytes: profiles['used-weights'].bytes,
+      liteBytes: profiles['hwpx-lite'].bytes
+    };
+  }
+
+  Object.assign(Core, {
+    SVG_PROFILES,
+    ALL_EDITORIAL_WEIGHTS,
+    HWPX_LITE_FONT_STACK,
+    measureUtf8Bytes,
+    extractUsedFontWeights,
+    optimizeSvgMarkup,
+    analyzeSvgProfiles
+  });
+})(typeof globalThis !== 'undefined' ? globalThis : window);
+</script><script>(function (root) {
+  'use strict';
+  const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
+
   function installIconCatalog(catalog, notices) {
     const packs = Object.freeze(catalog.packs.map(pack => Object.freeze(pack)));
     const icons = Object.freeze(Object.fromEntries(Object.entries(catalog.icons).map(([key, icon]) =>
@@ -8384,10 +9066,12 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
   }
 
   function context(board, options) {
-    const compact = board.scaleMode === 'compact';
+    const reflowActive = Boolean(options.reflow?.active);
+    const compact = board.scaleMode === 'compact' || reflowActive;
     const margin = compact ? 16 : 22;
-    // Keep the smallest labels readable down to the 75 mm preset.
-    const body = compact ? Math.max(20, Math.ceil(SMALL_FONT_PT / printPoint(Math.max(75, board.mm), WIDTH))) : BODY;
+    // Keep the smallest labels readable down to the 75 mm preset (and enforce >= 8.0 pt when responsive reflow is active).
+    const minPtFloor = reflowActive ? (options.reflow?.targetMinFontPt || 8.0) : SMALL_FONT_PT;
+    const body = compact ? Math.max(20, Math.ceil(minPtFloor / printPoint(Math.max(60, board.mm), WIDTH))) : BODY;
     const selected = Core.PALETTES[board.palette] || Core.PALETTES.cobalt;
     const original = compact ? { ...selected, border: selected.muted } : selected;
     const isGray = Boolean(options.grayscale);
@@ -8395,7 +9079,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     const generous = board.cardPadding === 'generous';
     return {
       board, palette, face: Core.FACES[board.face] || Core.FACES.reportPair,
-      compact, body, margin, inner: WIDTH - margin * 2, stroke: compact ? 2.2 : STROKE,
+      compact, reflowActive, body, margin, inner: WIDTH - margin * 2, stroke: compact ? 2.2 : STROKE,
       wireStroke: compact ? 3.2 : 2.6, arrowSize: compact ? 12 : 10.5,
       space: value => compact ? Math.round(value * .75) : value,
       leading: board.cardLeading === 'regular' ? REGULAR_LEADING : 1.18,
@@ -11185,20 +11869,30 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
   };
 
   function renderBoardSVG(board, options = {}) {
-    const ctx = context(board, options);
-    ctx.usedPacks = new Set();
     const scene = board.scene && board.scene.enabled !== false ? board.scene : null;
+    const reflow = !scene && typeof Core.resolveReflowBoard === 'function'
+      ? Core.resolveReflowBoard(board)
+      : { board, active: false, profile: null, layoutNote: '', targetMinFontPt: SMALL_FONT_PT };
+    const activeBoard = reflow.board;
+    const ctx = context(activeBoard, { ...options, reflow });
+    ctx.usedPacks = new Set();
     const head = scene ? { y: 0, markup: '' } : header(ctx);
-    const body = scene ? renderScene(ctx, scene) : engines[board.kind](ctx, head.y);
+    const body = scene ? renderScene(ctx, scene) : engines[activeBoard.kind](ctx, head.y);
     const height = scene ? scene.height : Math.ceil(body.y + ctx.margin);
     const notices = options.forExport && options.includeNotices !== false ? iconAttribution(ctx) : '';
-    const fontCSS = options.forExport && options.includeFonts !== false && ctx.editorialWeights.size ? Core.editorialFontCSS?.([...ctx.editorialWeights]) : '';
+    const usesEditorial = ctx.editorialWeights.size > 0 || activeBoard.face === 'freesentation' || activeBoard.face === 'reportPair';
+    const fontWeightsToEmbed = Array.isArray(options.embedFontWeights) && options.embedFontWeights.length && usesEditorial
+      ? options.embedFontWeights
+      : [...ctx.editorialWeights];
+    const fontCSS = options.forExport && options.includeFonts !== false && fontWeightsToEmbed.length
+      ? Core.editorialFontCSS?.(fontWeightsToEmbed)
+      : '';
     const grayFilter = ctx.grayscale ? tag('filter', { id: 'dp-grayscale' }, tag('feColorMatrix', { type: 'saturate', values: '0' })) : '';
     const defsInner = (fontCSS ? tag('style', {}, escape(fontCSS)) : '') + grayFilter;
     const defs = defsInner ? tag('defs', {}, defsInner) : '';
     const backdrop = rect(0, 0, WIDTH, height, { fill: '#ffffff' });
-    const title = ctx.checks ? board.title : board.title.replaceAll(MARK, '').trim() || '도식';
-    const kicker = ctx.checks ? board.kicker : board.kicker.replaceAll(MARK, '').trim();
+    const title = ctx.checks ? activeBoard.title : activeBoard.title.replaceAll(MARK, '').trim() || '도식';
+    const kicker = ctx.checks ? activeBoard.kicker : activeBoard.kicker.replaceAll(MARK, '').trim();
     const content = head.markup + body.markup;
     const wrappedContent = ctx.grayscale ? tag('g', { filter: 'url(#dp-grayscale)' }, content) : content;
     const view = tag('svg', {
@@ -11206,6 +11900,7 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       role: 'img', 'aria-label': kicker ? kicker + ' · ' + title : title,
       'data-show-checks': options.forExport ? undefined : String(Boolean(ctx.checks)),
       'data-grayscale': ctx.grayscale ? 'true' : (options.forExport ? undefined : 'false'),
+      'data-reflow-active': !options.forExport && reflow.active ? 'true' : undefined,
       'data-scene-overflow': body.overflow?.length ? String(body.overflow.length) : undefined
     }, backdrop + tag('title', {}, escape(title)) + notices + defs + wrappedContent);
     if (options.asString || !root.DOMParser) return view;
@@ -11297,7 +11992,19 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
       warnings.push('초소형 축소 시 가독성 위험 — 축소 고가독성 모드를 켜거나 항목을 줄여 주세요');
     }
     if (minStrokePt < .5) warnings.push('최소 선이 0.5 pt 미만입니다');
-    return { widthMm, heightMm, pxW, pxH, minFontPt, minStrokePt, tier, warnings };
+    const reflow = typeof Core.resolveReflowBoard === 'function'
+      ? Core.resolveReflowBoard(board)
+      : { active: false, profile: null, layoutNote: '' };
+    const bwContrast = typeof Core.auditBwContrast === 'function'
+      ? Core.auditBwContrast(board)
+      : { ok: true, issueCount: 0, warnings: [], minRatio: 21 };
+    return {
+      widthMm, heightMm, pxW, pxH, minFontPt, minStrokePt, tier, warnings,
+      profile: reflow.profile,
+      reflowActive: Boolean(reflow.active),
+      reflowNote: reflow.layoutNote || '',
+      bwContrast
+    };
   }
 
   function exportArtwork(board, svgEl, options = {}) {
@@ -11306,10 +12013,17 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
     }
     const showChecks = attribute(svgEl, 'data-show-checks');
     const isGray = options.grayscale ?? (attribute(svgEl, 'data-grayscale') === 'true');
+    const profile = options.svgProfile || 'used-weights';
+    const includeFonts = options.includeFonts ?? (profile !== 'hwpx-lite');
+    const embedFontWeights = profile === 'full-embed'
+      ? (Core.ALL_EDITORIAL_WEIGHTS || [400, 500, 600, 700, 800])
+      : undefined;
     const artwork = renderBoardSVG(board, {
       asString: true, forExport: true,
       showChecks: showChecks === undefined || showChecks === null ? board.showChecks : showChecks === 'true',
-      grayscale: Boolean(isGray)
+      grayscale: Boolean(isGray),
+      includeFonts,
+      embedFontWeights
     });
     const overflow = Number(attribute(artwork, 'data-scene-overflow')) || 0;
     if (overflow) throw new Error('카드 안전여백이 부족한 곳이 ' + overflow + '개 있습니다. 카드 크기 또는 문구를 조정해 주세요.');
@@ -11322,9 +12036,13 @@ DiffPlateCore.installEditorialFonts({"400":"d09GMgABAAAAA9mQAA4AAAAMz9AAA9kvAAEA
   }
 
   function serializeSVGForExport(board, svgEl, options = {}) {
-    const artwork = exportArtwork(board, svgEl, options);
+    const profile = options.svgProfile || 'used-weights';
+    const artwork = exportArtwork(board, svgEl, { ...options, svgProfile: profile });
     const { vw, vh } = dimensions(artwork);
-    const xml = sizedXML(artwork, board.mm + 'mm', (board.mm * vh / vw).toFixed(3) + 'mm');
+    let xml = sizedXML(artwork, board.mm + 'mm', (board.mm * vh / vw).toFixed(3) + 'mm');
+    if (typeof Core.optimizeSvgMarkup === 'function') {
+      xml = Core.optimizeSvgMarkup(xml, { profile });
+    }
     if (options.embedIR !== false && typeof Core.embedIRInSVG === 'function') {
       const embedded = Core.embedIRInSVG(xml, board, {
         embedIR: true,
@@ -11768,6 +12486,9 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
   let userCustomZoom = false;
   let activeModal = null; // null | 'bake-confirm' | 'restore-confirm' | 'export-preview' | 'text-to-plate'
   let embedIROnExport = true;
+  let svgProfile = 'used-weights'; // 'used-weights' | 'hwpx-lite' | 'full-embed'
+  let stageViewMode = 'diagram'; // 'diagram' | 'a4' | 'table-cell'
+  let tonerSim = false;
   let ttpInputText = (C.TEXT_TO_PLATE_EXAMPLES && C.TEXT_TO_PLATE_EXAMPLES[0]?.text) || '';
   let ttpDebounceTimer = 0;
   let ttpCachedResult = null;
@@ -12942,16 +13663,25 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       ${f.boardId ? `<button type="button" data-action="jump-finding" data-board-id="${esc(f.boardId)}" data-field="${esc(f.field)}" style="margin-top:3px;">위치 이동</button>` : ''}
     </div>`;
     }).join('');
+    const bwAudit = metrics.bwContrast || { ok: true, issueCount: 0, warnings: [], minRatio: 21 };
     return `<div class="wb-panel-head"><h2>프리플라이트 검수</h2><button type="button" data-action="close-drawer">닫기</button></div>
       <div class="section">
         <h3>현재 보드 인쇄 진단</h3>
         <p class="num">폭 ${metrics.widthMm}mm · 높이 ${metrics.heightMm.toFixed(1)}mm · 최소 글자 ${metrics.minFontPt.toFixed(1)}pt · 최소 선 ${metrics.minStrokePt.toFixed(2)}pt</p>
+        ${metrics.reflowActive ? `<p class="preflight-pass num">표 안 반응형(${metrics.widthMm}mm) 활성 · ${esc(metrics.reflowNote)}</p>` : ''}
         <p class="num">흑백 명도 대비: 본문 ${bwRatio.toFixed(1)}:1 · 강조배경 ${bwTintRatio.toFixed(1)}:1</p>
         ${metrics.warnings.length ? `<p class="preflight-issue">${metrics.warnings.map(esc).join(' · ')}</p>` : '<p class="preflight-pass">A4 축소 및 안전여백 기준 통과</p>'}
         <div class="row grow" style="margin-top:6px;">
           <button type="button" class="primary" data-action="auto-fit">원클릭 자동 맞춤</button>
           <button type="button" data-action="apply-common-style">전체 보드 규격 통일</button>
         </div>
+      </div>
+      <div class="section" id="preflight-bw-contrast">
+        <h3>흑백 토너 명도차 검수 (300dpi)</h3>
+        ${bwAudit.issueCount > 0
+          ? `<p class="preflight-issue num">흑백 명도차 경고 ${bwAudit.issueCount}건 (최소 ${bwAudit.minRatio.toFixed(1)}:1 &lt; 3.0:1)</p>
+             <div class="audit-list">${bwAudit.warnings.slice(0, 6).map(w => `<div class="audit-card"><div class="audit-card-msg">${esc(w.message)}</div></div>`).join('')}</div>`
+          : `<p class="preflight-pass num">흑백 명도 대비 통과 (최소 ${bwAudit.minRatio.toFixed(1)}:1 · 경고 0건)</p>`}
       </div>
       ${auditHtml}
       ${ragAuditHtml}
@@ -13133,6 +13863,9 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         ${inputField('mm', '삽입 폭 (mm)', 'number')}
         ${selectField('dpi', 'PNG 해상도', { 150: '150 ppi', 300: '300 ppi', 600: '600 ppi' })}
       </div>
+      <label class="check-line" title="94mm 이하 표 안 삽입 폭에서 가로 다열 도식을 2열·세로 적층으로 자동 재배치하고 최소 글자 7.5pt 이상을 보호합니다.">
+        <input type="checkbox" id="inspector-reflow-chk" ${b.responsiveReflow !== false ? 'checked' : ''}> 표 안 자동 재배치 (75mm 반응형)
+      </label>
       <label class="check-line"><input type="checkbox" data-path="showChecks" ${b.showChecks ? 'checked' : ''}> [확인필요] 강조 표시</label>
     </div>
     <div class="section">
@@ -13420,9 +14153,8 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       grid.className = 'canvas-grid' + (mode === 'copy' ? ' scene-copy-active' : '');
       const editing = !free || mode === 'layout' || mode === 'copy';
       const wrap = document.createElement('div');
-      wrap.className = 'paper-wrap' + (grayscale ? ' grayscale' : '') + (free ? ' scene-editable' : '');
+      wrap.className = 'paper-wrap' + (grayscale && !tonerSim ? ' grayscale' : '') + (tonerSim ? ' toner-sim' : '') + (free ? ' scene-editable' : '');
       wrap.dataset.direction = b.hierarchy.direction;
-      wrap.style.width = (a4Preview ? b.mm / 210 * 100 : zoom * 100) + '%';
       const svgEl = C.renderBoardSVG(b, { editing, selectedPath: free ? null : selected, showChecks: b.showChecks, grayscale: false });
       if (typeof svgEl === 'string') wrap.innerHTML = svgEl;
       else wrap.appendChild(svgEl);
@@ -13438,14 +14170,79 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
 
       const col = document.createElement('div');
       col.className = 'canvas-col';
-      if (a4Preview) {
+      if (stageViewMode === 'a4') {
         const sheet = document.createElement('div');
-        sheet.className = 'a4-sheet';
+        sheet.className = 'a4-sheet a4-context-sheet' + (tonerSim ? ' toner-sheet' : '');
         sheet.style.width = (zoom * 100) + '%';
         sheet.style.maxWidth = Math.round(794 * zoom) + 'px';
-        sheet.appendChild(wrap);
+        const bodyInner = document.createElement('div');
+        bodyInner.className = 'a4-body-column';
+        const figRatio = clamp((b.mm / 170) * 100, 28, 100);
+        wrap.style.width = figRatio.toFixed(1) + '%';
+        bodyInner.innerHTML = `<div class="a4-doc-header">
+            <span>보고서 본문 맥락 프리뷰 (A4 210mm · 좌우 여백 20mm · 본문 170mm)</span>
+            <span class="num">${esc(b.mm)}mm 삽입</span>
+          </div>
+          <h4 class="a4-sim-h1">2. 추진 체계 및 단계별 실행 방안</h4>
+          <p class="a4-sim-p">본 절에서는 핵심 업무의 단계별 절차를 표준화하고, 보고서 본문 폭(170mm) 기준 10pt 문단 사이에 도식을 삽입했을 때의 실제 시각 균형과 글자 가독성을 점검합니다. 아래 도식은 현재 설정된 삽입 폭(${esc(b.mm)}mm)의 실물 비율로 배치됩니다.</p>`;
+        const figWrap = document.createElement('div');
+        figWrap.className = 'a4-fig-slot';
+        figWrap.appendChild(wrap);
+        const cap = document.createElement('div');
+        cap.className = 'a4-fig-caption';
+        cap.textContent = '<그림 1> ' + (b.title || '도식') + ' (' + b.mm + 'mm · ' + (b.mm <= 94 ? '소폭/표 안' : b.mm <= 134 ? '중폭' : 'A4 전폭') + ')';
+        figWrap.appendChild(cap);
+        bodyInner.appendChild(figWrap);
+        const tailP = document.createElement('p');
+        tailP.className = 'a4-sim-p';
+        tailP.textContent = '도식 하단 본문 문단과의 여백 및 굵기 대비를 함께 확인한 뒤, 필요 시 흑백 토너 시뮬레이션을 켜서 레이저 인쇄 시 옅은 배경과 테두리가 선명하게 구분되는지 점검할 수 있습니다.';
+        bodyInner.appendChild(tailP);
+        sheet.appendChild(bodyInner);
+        col.appendChild(sheet);
+      } else if (stageViewMode === 'table-cell') {
+        const sheet = document.createElement('div');
+        sheet.className = 'table-cell-sheet' + (tonerSim ? ' toner-sheet' : '');
+        sheet.style.width = (zoom * 100) + '%';
+        sheet.style.maxWidth = Math.round(794 * zoom) + 'px';
+        const cellMm = clamp(b.mm, 60, 170);
+        const labelColPct = cellMm <= 95 ? 24 : 18;
+        const figColPct = Math.min(100 - labelColPct - (cellMm <= 95 ? 24 : 0), Math.max(40, (cellMm / 170) * 100));
+        const rightColPct = Math.max(0, 100 - labelColPct - figColPct);
+        wrap.style.width = '100%';
+        sheet.innerHTML = `<div class="a4-doc-header">
+            <span>HWPX 표 셀 삽입 맥락 프리뷰 (본문 표 170mm · 셀 폭 ${esc(cellMm)}mm · 안여백 2mm 가이드)</span>
+            <span class="num">${b.mm <= 94 && b.responsiveReflow !== false ? '표 안 반응형 활성' : '원본 폭 축소'}</span>
+          </div>
+          <p class="a4-sim-p" style="margin-bottom:10px;">보고서 표 안에 도식을 삽입할 때 셀 테두리, 2mm 안여백, 인접 텍스트 열과의 실제 크기 균형을 확인합니다.</p>
+          <table class="sim-hwpx-table">
+            <colgroup>
+              <col style="width:${labelColPct.toFixed(1)}%;">
+              <col style="width:${figColPct.toFixed(1)}%;">
+              ${rightColPct >= 10 ? `<col style="width:${rightColPct.toFixed(1)}%;">` : ''}
+            </colgroup>
+            <thead>
+              <tr>
+                <th>구분</th>
+                <th>핵심 추진 도식 (셀 폭 ${esc(cellMm)}mm)</th>
+                ${rightColPct >= 10 ? '<th>주요 검토 사항</th>' : ''}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="sim-hwpx-label"><strong>도식 요약</strong><div class="sim-hwpx-sub">표 안 삽입<br>${esc(cellMm)}mm 기준</div></td>
+                <td class="sim-hwpx-fig-cell"><div class="sim-cell-guide"><div class="sim-cell-pad-tag">안여백 2mm · 셀 폭 ${esc(cellMm)}mm</div><div class="sim-cell-slot"></div></div></td>
+                ${rightColPct >= 10 ? '<td class="sim-hwpx-note"><strong>인쇄 가독성 기준</strong><ul><li>최소 글자 7.5pt 이상 확보</li><li>선 굵기 0.5pt 이상 유지</li><li>흑백 인쇄 시 명도 구분</li></ul></td>' : ''}
+              </tr>
+              <tr>
+                <td class="sim-hwpx-label"><strong>후속 조치</strong></td>
+                <td colspan="${rightColPct >= 10 ? 2 : 1}" class="sim-hwpx-note">표 셀 내부 여백(2mm)을 침범하지 않도록 자동 재배치된 결과를 확인한 뒤 PNG(300dpi) 또는 초경량 HWPX SVG로 출력합니다.</td>
+              </tr>
+            </tbody>
+          </table>`;
+        sheet.querySelector('.sim-cell-slot')?.appendChild(wrap);
         col.appendChild(sheet);
       } else {
+        wrap.style.width = (zoom * 100) + '%';
         col.appendChild(wrap);
       }
       grid.innerHTML = '';
@@ -13455,16 +14252,50 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     try {
       const m = C.analyzePrintMetrics(b);
       renderRulers(m.widthMm, m.heightMm);
-      const tierLbl = { mini: '미니', medium: '중폭', full: '전폭' }[m.tier] || '';
-      $('metrics').innerHTML = `<span class="num">${tierLbl} · ${m.widthMm.toFixed(0)}×${m.heightMm.toFixed(1)}mm · ${m.pxW}×${m.pxH}px · 최소 글자 ${m.minFontPt.toFixed(1)}pt · 최소 선 ${m.minStrokePt.toFixed(2)}pt</span>${m.warnings.length ? ` <span class="warning">· ${m.warnings.map(esc).join(' · ')}</span>` : ' <span class="ok">· 인쇄 적합</span>'}`;
+      const tierLbl = m.reflowActive
+        ? `표 안 반응형(${m.widthMm.toFixed(0)}mm)`
+        : ({ mini: '미니', medium: '중폭', full: '전폭' }[m.tier] || '');
+      const bwWarnCount = m.bwContrast?.issueCount || 0;
+      const bwTag = (tonerSim || grayscale || bwWarnCount > 0)
+        ? (bwWarnCount > 0
+          ? ` <span class="warning">· 흑백 명도차 경고 ${bwWarnCount}건</span>`
+          : ' <span class="ok">· 흑백 대비 통과</span>')
+        : '';
+      const reflowTag = m.reflowActive && m.reflowNote ? ` · ${esc(m.reflowNote)}` : '';
+      $('metrics').innerHTML = `<span class="num">${esc(tierLbl)}${reflowTag} · ${m.widthMm.toFixed(0)}×${m.heightMm.toFixed(1)}mm · ${m.pxW}×${m.pxH}px · 최소 글자 ${m.minFontPt.toFixed(1)}pt · 최소 선 ${m.minStrokePt.toFixed(2)}pt</span>${m.warnings.length ? ` <span class="warning">· ${m.warnings.map(esc).join(' · ')}</span>` : ' <span class="ok">· 인쇄 적합</span>'}${bwTag}`;
+      const pBar = $('print-sim-bar');
+      if (pBar) {
+        if ((m.reflowActive || tonerSim) && mode !== 'review') {
+          pBar.hidden = false;
+          const parts = [];
+          if (m.reflowActive) {
+            parts.push(`<span class="psim-pill ok">표 안 반응형(${m.widthMm.toFixed(0)}mm) · ${esc(m.reflowNote)} · 최소 글자 ${m.minFontPt.toFixed(1)}pt · ${m.warnings.length ? '점검 필요' : '인쇄 적합'}</span>`);
+          }
+          if (tonerSim) {
+            parts.push(`<span class="psim-pill ${bwWarnCount > 0 ? 'warn' : 'ok'}">300dpi 흑백 토너 시뮬레이션 · ${bwWarnCount > 0 ? `명도차 경고 ${bwWarnCount}건 (<3.0:1)` : `명도 대비 통과 (최소 ${m.bwContrast.minRatio.toFixed(1)}:1)`}</span>`);
+          }
+          pBar.innerHTML = `<div class="row">${parts.join('')}</div><span class="muted" style="font-size:11px;">시뮬레이션 오버레이는 내보내기 파일에 포함되지 않습니다.</span>`;
+        } else {
+          pBar.hidden = true;
+        }
+      }
     } catch (_) {}
 
     $('zoom-label').textContent = Math.round(zoom * 100) + '%';
     $('undo-btn').disabled = !undo.length;
     $('redo-btn').disabled = !redo.length;
-    $('a4-btn').setAttribute('aria-pressed', String(a4Preview));
+    mount.querySelectorAll('[data-action="set-stage-view"]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.view === stageViewMode));
+    });
+    const reflowChk = $('reflow-chk');
+    if (reflowChk) {
+      reflowChk.checked = b.responsiveReflow !== false;
+      reflowChk.disabled = free;
+    }
     $('compact-chk').checked = b.scaleMode === 'compact';
     $('gray-chk').checked = grayscale;
+    const tonerChk = $('toner-chk');
+    if (tonerChk) tonerChk.checked = tonerSim;
     $('snap-chk').checked = gridSnap;
     $('snap-wrap').hidden = !free || mode !== 'layout';
     const gBar = $('group-edit-bar');
@@ -13563,19 +14394,41 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       let errorMsg = '';
       let metrics = null;
       let irEmbedded = false;
+      let profileAnalysis = null;
       try {
         const scr = C.screenProject({ boards: [b] }, { mode: screeningMode });
         if (!scr.ok) throw new Error('개인정보 차단 항목이 있어 출력할 수 없습니다. 프리플라이트 검수에서 확인해 주세요.');
         const svgEl = C.renderBoardSVG(b, { editing: false, showChecks: b.showChecks, grayscale });
         metrics = C.analyzePrintMetrics(b, svgEl);
-        exportedSvg = C.serializeSVGForExport(b, svgEl, { grayscale, embedIR: embedIROnExport, screeningMode });
+        if (typeof C.analyzeSvgProfiles === 'function') {
+          profileAnalysis = C.analyzeSvgProfiles(b, svgEl, { grayscale, embedIR: embedIROnExport, screeningMode });
+          exportedSvg = profileAnalysis.profiles[svgProfile]?.svg || profileAnalysis.profiles['used-weights'].svg;
+        } else {
+          exportedSvg = C.serializeSVGForExport(b, svgEl, { grayscale, embedIR: embedIROnExport, svgProfile, screeningMode });
+        }
         irEmbedded = exportedSvg.includes('data-diff-plate-ir="v1"');
       } catch (err) {
         errorMsg = err?.message || '최종 출력 미리보기를 생성할 수 없습니다.';
       }
-      const sizeKb = exportedSvg ? (new Blob([exportedSvg]).size / 1024).toFixed(1) : '0.0';
+      const activeProf = profileAnalysis?.profiles?.[svgProfile];
+      const fullProf = profileAnalysis?.profiles?.['full-embed'];
+      const sizeKb = activeProf ? activeProf.kbLabel : (exportedSvg ? (new Blob([exportedSvg]).size / 1024).toFixed(1) + ' KB' : '0.0 KB');
       const hasFontEmbed = exportedSvg.includes('font-face');
       const inlineSvg = exportedSvg ? exportedSvg.replace(/^<\?xml[^>]*>\s*/, '') : '';
+      const savingsSummary = activeProf && fullProf && svgProfile !== 'full-embed'
+        ? `전체 폰트 ${fullProf.kbLabel} → ${activeProf.kbLabel} (-${activeProf.savingsVsFullPct.toFixed(1)}%)`
+        : activeProf ? `현재 ${activeProf.kbLabel} (전체 폰트 기준)` : '';
+      const profileCardsHtml = profileAnalysis ? ['used-weights', 'hwpx-lite', 'full-embed'].map(pid => {
+        const p = profileAnalysis.profiles[pid];
+        const saveLabel = pid === 'full-embed' ? '기준 원본' : `-${p.savingsVsFullPct.toFixed(1)}%`;
+        return `<button type="button" class="svg-prof-card" data-action="set-svg-profile" data-profile="${esc(pid)}" aria-pressed="${svgProfile === pid}">
+          <div class="svg-prof-head">
+            <strong>${esc(p.label)}</strong>
+            <span class="svg-prof-save num">${esc(saveLabel)}</span>
+          </div>
+          <div class="svg-prof-size num">${esc(p.kbLabel)} · ${p.hasIR ? 'IR 포함' : '순수 벡터'}</div>
+        </button>`;
+      }).join('') : '';
       rootEl.innerHTML = `<div class="wb-modal-backdrop" data-modal-backdrop="1">
         <div class="wb-modal wb-modal-wide" role="dialog" aria-modal="true" aria-labelledby="modal-title-export-preview">
           <div class="wb-modal-head">
@@ -13588,11 +14441,19 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
               : `<div class="export-preview-meta">
                   <span class="export-meta-pill"><strong>삽입 크기</strong>${metrics.widthMm.toFixed(0)} × ${metrics.heightMm.toFixed(1)} mm</span>
                   <span class="export-meta-pill"><strong>PNG 해상도</strong>${metrics.pxW} × ${metrics.pxH} px (${b.dpi} ppi)</span>
-                  <span class="export-meta-pill"><strong>SVG 예상 용량</strong>${sizeKb} KB</span>
-                  <span class="export-meta-pill"><strong>폰트 임베딩</strong>${hasFontEmbed ? '포함 (Freesentation)' : '시스템 서체'}</span>
+                  <span class="export-meta-pill"><strong>SVG 예상 용량</strong>${esc(sizeKb)}</span>
+                  <span class="export-meta-pill"><strong>폰트 임베딩</strong>${hasFontEmbed ? '포함 (Freesentation)' : '초경량 폴백 서체'}</span>
                   <span class="export-meta-pill"><strong>출력 색상</strong>${grayscale ? '흑백 (dp-grayscale)' : '컬러'}</span>
                   <span class="export-meta-pill ${irEmbedded ? 'ir-on' : 'ir-off'}"><strong>스마트 라운드트립</strong>${irEmbedded ? 'IR 내장 활성' : '순수 이미지 출력'}</span>
                 </div>
+                ${profileCardsHtml ? `<div class="svg-diet-box">
+                  <div class="svg-diet-head">
+                    <strong>SVG 최적화 프로파일 (스마트 SVG 다이어트)</strong>
+                    <span class="svg-diet-metric num">${esc(savingsSummary)}</span>
+                  </div>
+                  <div class="svg-prof-grid" role="group" aria-label="SVG 최적화 프로파일">${profileCardsHtml}</div>
+                  <p class="svg-diet-note">${esc(activeProf?.desc || '')}</p>
+                </div>` : ''}
                 <div class="export-ir-bar">
                   <label class="check-line" style="margin:0;">
                     <input type="checkbox" id="preview-export-ir-chk" ${embedIROnExport ? 'checked' : ''}>
@@ -13600,14 +14461,14 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
                   </label>
                   <span class="ir-badge ${embedIROnExport ? 'on' : 'off'}">${embedIROnExport ? 'ON' : 'OFF'}</span>
                 </div>
-                <p class="muted" style="margin-bottom:8px;">실제 내보내기 SVG 그대로 표시됩니다. 검수용 주황 점선·선택 핸들·안내선은 포함되지 않습니다.</p>
+                <p class="muted" style="margin-bottom:8px;">실제 내보내기 SVG 그대로 표시됩니다. 검수용 주황 점선·선택 핸들·토너 시뮬레이션 오버레이는 포함되지 않습니다.</p>
                 <div class="export-preview-stage">
                   <div class="export-preview-paper" id="export-preview-paper">${inlineSvg}</div>
                 </div>`}
           </div>
           <div class="wb-modal-foot">
             ${errorMsg ? '' : `
-              <button type="button" class="primary" data-action="export-svg">SVG 다운로드</button>
+              <button type="button" class="primary" data-action="export-svg">SVG 다운로드 (${esc(activeProf?.shortLabel || '최적화')})</button>
               <button type="button" class="primary" data-action="export-png">PNG 다운로드</button>
               <button type="button" data-action="copy-png">클립보드 PNG 복사</button>
             `}
@@ -13734,6 +14595,10 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       irBadge.textContent = embedIROnExport ? 'ON' : 'OFF';
       irBadge.className = 'ir-badge ' + (embedIROnExport ? 'on' : 'off');
     }
+    const profSel = $('export-svg-profile-sel');
+    if (profSel) profSel.value = svgProfile;
+    const profTag = $('export-svg-prof-tag');
+    if (profTag) profTag.textContent = C.SVG_PROFILES?.[svgProfile]?.shortLabel || '벡터';
   }
 
   function updateRailAndBody() {
@@ -13803,8 +14668,16 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
                 <span>재편집 원본(IR) 자동 내장</span>
                 <span id="export-ir-badge" class="ir-badge on">ON</span>
               </label>
+              <div class="export-prof-row">
+                <span class="muted" style="font-size:11px;">SVG 용량</span>
+                <select id="export-svg-profile-sel" aria-label="SVG 최적화 프로파일">
+                  <option value="used-weights">표준 최적화</option>
+                  <option value="hwpx-lite">초경량 HWPX</option>
+                  <option value="full-embed">전체 폰트</option>
+                </select>
+              </div>
               <hr>
-              <button type="button" data-action="export-svg"><span>SVG 출력</span><span class="muted">벡터</span></button>
+              <button type="button" data-action="export-svg"><span>SVG 출력</span><span class="muted" id="export-svg-prof-tag">최적화</span></button>
               <button type="button" data-action="export-png"><span>PNG 출력</span><span class="muted">고해상도</span></button>
               <button type="button" data-action="copy-png"><span>클립보드 PNG 복사</span><span class="muted">HWPX</span></button>
               <hr>
@@ -13850,9 +14723,15 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
               <option value="170">170mm · 넓은 전폭</option>
               <option value="custom">직접 입력</option>
             </select>
-            <button type="button" id="a4-btn" data-action="toggle-a4" aria-pressed="false">A4 지면</button>
-            <label class="stage-switch"><input type="checkbox" id="compact-chk"> 축소 고가독성</label>
+            <label class="stage-switch" title="94mm 이하 표 안 삽입 폭에서 2열·세로 적층으로 자동 재배치하고 최소 글자 7.5pt 이상을 보장합니다."><input type="checkbox" id="reflow-chk" checked> 자동 재배치</label>
+            <div class="stage-view-seg" role="group" aria-label="인쇄 맥락 보기">
+              <button type="button" data-action="set-stage-view" data-view="diagram" aria-pressed="true">도식만</button>
+              <button type="button" id="a4-btn" data-action="set-stage-view" data-view="a4" aria-pressed="false">A4 본문</button>
+              <button type="button" data-action="set-stage-view" data-view="table-cell" aria-pressed="false">표 셀</button>
+            </div>
+            <label class="stage-switch"><input type="checkbox" id="compact-chk"> 고가독성</label>
             <label class="stage-switch"><input type="checkbox" id="gray-chk"> 흑백</label>
+            <label class="stage-switch" title="300dpi 흑백 레이저 토너 인쇄 시 옅은 배경과 테두리 명도차를 시뮬레이션합니다."><input type="checkbox" id="toner-chk"> 토너(300dpi)</label>
             <label class="stage-switch" id="snap-wrap" hidden><input type="checkbox" id="snap-chk"> 격자 스냅</label>
             <span class="spacer"></span>
             <button type="button" id="undo-btn" data-action="undo" title="실행 취소">취소</button>
@@ -13862,6 +14741,7 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
             <button type="button" data-action="zoom-in" title="확대">＋</button>
             <button type="button" data-action="zoom-fit" title="화면에 도식 전체 맞추기">맞춤</button>
           </div>
+          <div id="print-sim-bar" class="print-sim-bar" hidden></div>
           <div id="morph-quickbar" class="morph-quickbar" hidden></div>
           <div id="scene-restore-bar" class="scene-restore-bar" hidden></div>
           <div id="group-edit-bar" class="group-edit-bar" hidden></div>
@@ -13913,11 +14793,11 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         vh = m.heightMm || 120;
       }
     } catch (_) {}
-    if (a4Preview) {
+    if (stageViewMode === 'a4' || stageViewMode === 'table-cell') {
       const baseW = Math.min(cw, 794);
-      const baseH = baseW * (297 / 210);
+      const baseH = stageViewMode === 'a4' ? baseW * (297 / 210) : Math.max(460, baseW * 0.72);
       const fit = Math.min((cw - 12) / cw, (ch - 16) / Math.max(1, baseH));
-      return clamp(Math.floor(fit * 100) / 100, 0.25, 1);
+      return clamp(Math.floor(fit * 100) / 100, 0.35, 1);
     }
     const maxW = (cw - 8) / cw;
     const renderedHAt1 = cw * (vh / vw);
@@ -14198,10 +15078,12 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
       return;
     }
     if (kind === 'svg') {
-      const art = C.serializeSVGForExport(b, svg, { grayscale, embedIR: embedIROnExport, screeningMode });
+      const art = C.serializeSVGForExport(b, svg, { grayscale, embedIR: embedIROnExport, svgProfile, screeningMode });
       const name = C.buildExportFilename(b, 'svg', { index: idx, grayscale });
       download(new Blob([art], { type: 'image/svg+xml;charset=utf-8' }), name);
-      status('SVG 출력 완료: ' + name + (embedIROnExport && art.includes('data-diff-plate-ir') ? ' (IR 내장)' : ''));
+      const kb = (new Blob([art]).size / 1024).toFixed(1);
+      const profLabel = C.SVG_PROFILES?.[svgProfile]?.shortLabel || '최적화';
+      status('SVG 출력 완료: ' + name + ' (' + kb + 'KB · ' + profLabel + (embedIROnExport && art.includes('data-diff-plate-ir') ? ' · IR 내장' : '') + ')');
     } else if (kind === 'png' || kind === 'copy-png') {
       status('PNG를 생성하고 있습니다...');
       try {
@@ -14256,7 +15138,7 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         const name = C.buildExportFilename(item, ext, { index: i, grayscale });
         let blob;
         if (ext === 'svg') {
-          blob = new Blob([C.serializeSVGForExport(item, svg, { grayscale, embedIR: embedIROnExport, screeningMode })], { type: 'image/svg+xml;charset=utf-8' });
+          blob = new Blob([C.serializeSVGForExport(item, svg, { grayscale, embedIR: embedIROnExport, svgProfile, screeningMode })], { type: 'image/svg+xml;charset=utf-8' });
         } else {
           blob = (await C.exportBoardPNG(item, svg, { grayscale, embedIR: embedIROnExport, screeningMode })).blob;
         }
@@ -14572,7 +15454,31 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     if (action === 'print') { exportCurrent('print'); return; }
     if (action === 'batch-svg') { batchExport('svg'); return; }
     if (action === 'batch-png') { batchExport('png'); return; }
-    if (action === 'toggle-a4') { a4Preview = !a4Preview; if (!userCustomZoom) applyFitZoom(); else renderCanvas(); return; }
+    if (action === 'set-stage-view') {
+      const nextView = el.dataset.view;
+      if (!['diagram', 'a4', 'table-cell'].includes(nextView)) return;
+      stageViewMode = nextView;
+      a4Preview = nextView === 'a4';
+      if (!userCustomZoom) applyFitZoom();
+      else renderCanvas();
+      return;
+    }
+    if (action === 'set-svg-profile') {
+      const nextProf = el.dataset.profile;
+      if (!['used-weights', 'hwpx-lite', 'full-embed'].includes(nextProf)) return;
+      svgProfile = nextProf;
+      updateHeader();
+      if (activeModal === 'export-preview') renderModal();
+      status('SVG 출력 프로파일: ' + (C.SVG_PROFILES?.[svgProfile]?.label || svgProfile));
+      return;
+    }
+    if (action === 'toggle-a4') {
+      stageViewMode = stageViewMode === 'a4' ? 'diagram' : 'a4';
+      a4Preview = stageViewMode === 'a4';
+      if (!userCustomZoom) applyFitZoom();
+      else renderCanvas();
+      return;
+    }
     if (action === 'undo') { restoreHistory(undo, redo); return; }
     if (action === 'redo') { restoreHistory(redo, undo); return; }
     if (action === 'zoom-in') { setZoom(zoom + 0.12); return; }
@@ -15681,11 +16587,35 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
     mount.addEventListener('change', e => {
       const el = e.target;
       if (el.id === 'mm-select') {
-        if (el.value !== 'custom') change(() => { board().mm = Number(el.value); });
+        if (el.value !== 'custom') {
+          change(() => { board().mm = Number(el.value); });
+          if (!userCustomZoom) scheduleFitZoom(false);
+        }
+        return;
+      }
+      if (el.id === 'reflow-chk' || el.id === 'inspector-reflow-chk') {
+        const checked = Boolean(el.checked);
+        change(() => { board().responsiveReflow = checked; });
+        if (!userCustomZoom) scheduleFitZoom(false);
+        status(checked ? '표 안 자동 재배치(94mm 이하 7.5pt+ 보호)를 켰습니다.' : '표 안 자동 재배치를 껐습니다 (원본 폭 그대로 축소).');
         return;
       }
       if (el.id === 'compact-chk') { change(() => { board().scaleMode = el.checked ? 'compact' : 'normal'; }); return; }
       if (el.id === 'gray-chk') { grayscale = el.checked; renderCanvas(); return; }
+      if (el.id === 'toner-chk') {
+        tonerSim = Boolean(el.checked);
+        renderCanvas();
+        status(tonerSim ? '300dpi 흑백 토너 인쇄 시뮬레이션을 켰습니다 (실제 내보내기에는 오버레이 미포함).' : '흑백 토너 인쇄 시뮬레이션을 껐습니다.');
+        return;
+      }
+      if (el.id === 'export-svg-profile-sel') {
+        if (['used-weights', 'hwpx-lite', 'full-embed'].includes(el.value)) {
+          svgProfile = el.value;
+          updateHeader();
+          status('SVG 출력 프로파일: ' + (C.SVG_PROFILES?.[svgProfile]?.label || svgProfile));
+        }
+        return;
+      }
       if (el.id === 'snap-chk') { gridSnap = el.checked; return; }
       if (el.id === 'export-ir-chk' || el.id === 'preview-export-ir-chk') {
         embedIROnExport = Boolean(el.checked);
@@ -15916,8 +16846,11 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         const b = board();
         return {
           mode, activeDrawer, drawerOpen, inspectorOpen, theme, grayscale, a4Preview,
+          stageViewMode, tonerSim, svgProfile,
           zoom, userCustomZoom, activeModal, embedIROnExport, toastMessage,
           boardId: b.id, boardKind: b.kind, morphKey: currentMorphKey(b),
+          responsiveReflow: b.responsiveReflow !== false,
+          widthMm: b.mm,
           morphSourceCount: getMorphItemCount(b),
           sceneEnabled: sceneMode(b), boardCount: project.boards.length,
           selectedGroupId, editingGroupId, selected,
@@ -15947,10 +16880,15 @@ DiffPlateCore.PILOT_LAYER_SVG = "\u003csvg xmlns=\"http://www.w3.org/2000/svg\" 
         }
         return res;
       },
-      exportSvgString: () => {
+      exportSvgString: opts => {
         const b = board();
         const svg = C.renderBoardSVG(b, { editing: false, showChecks: b.showChecks, grayscale });
-        return C.serializeSVGForExport(b, svg, { grayscale, embedIR: embedIROnExport, screeningMode });
+        return C.serializeSVGForExport(b, svg, {
+          grayscale,
+          embedIR: embedIROnExport,
+          svgProfile: opts?.svgProfile || svgProfile,
+          screeningMode
+        });
       },
       exportPngDataUrl: async () => {
         const b = board();

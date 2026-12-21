@@ -13,6 +13,8 @@ await import('./svg-import.js');
 await import('./ir-convert.js');
 await import('./roundtrip.js');
 await import('./text-to-plate.js');
+await import('./print-reflow.js');
+await import('./svg-optimize.js');
 await import('./icons.js');
 await import('./editorial-fonts.js');
 await import('./good-rag.js');
@@ -126,7 +128,7 @@ for (const file of ['build.mjs', 'README.md']) {
   if (file.endsWith('.mjs')) execFileSync(process.execPath, ['--check', join(root, file)]);
   assert.equal(C.hasPrivate(src), false, file + ' 개인정보 형식 후보');
 }
-for (const cleanFile of ['docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg', 'src/core/good-rag.js', 'src/core/roundtrip.js', 'src/core/text-to-plate.js', 'src/ui/app.js', 'src/ui/styles.css']) {
+for (const cleanFile of ['docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg', 'src/core/good-rag.js', 'src/core/roundtrip.js', 'src/core/text-to-plate.js', 'src/core/print-reflow.js', 'src/core/svg-optimize.js', 'src/ui/app.js', 'src/ui/styles.css']) {
   const txt = readFileSync(join(root, cleanFile), 'utf8');
   assert.equal(txt.includes('\u2014'), false, cleanFile + ' em-dash 금지');
   assert.equal(txt.includes('/Us' + 'ers/'), false, cleanFile + ' 로컬 경로 금지');
@@ -1070,3 +1072,96 @@ const backToProcess = C.morphBoardEngine(reMorphed, 'process').board;
 assert.equal(backToProcess.process.steps[0].title, '수정된 1단계 진단');
 assert.equal(backToProcess.process.steps[3].title, originalSteps[3].title);
 console.log('Layout Morphing — 11연속 엔진 전환(process→pyramid→compare→grid→…→process) 문구 100% 보존 통과');
+
+// =========================================================================
+// Phase 2: 75mm Print Responsive Reflow + BW Toner Contrast + SVG Diet 3-Profiles
+// =========================================================================
+
+// 1) Print width breakpoints
+assert.equal(C.getPrintProfile(160).id, 'full');
+assert.equal(C.getPrintProfile(120).id, 'medium');
+assert.equal(C.getPrintProfile(75).id, 'compact');
+
+// 2) 75mm Responsive Reflow ON vs OFF across major engines + 160mm lossless return
+const reflowCases = [
+  ['process-4col', (() => { const b = C.clone(flowProposal); b.process.cols = 4; return b; })()],
+  ['grid-3col', (() => { const b = C.morphBoardEngine(flowProposal, 'grid').board; b.bento.cols = 3; return b; })()],
+  ['timeline-gantt', (() => { const b = C.morphBoardEngine(flowProposal, 'timeline').board; b.timeline.mode = 'gantt'; return b; })()],
+  ['compare-cols', (() => { const b = C.morphBoardEngine(flowProposal, 'compare').board; b.compare.layout = 'columns'; return b; })()],
+  ['diagram-table-side', (() => { const b = C.morphBoardEngine(flowProposal, 'diagram-table').board; b.hybrid.arrangement = 'side'; return b; })()],
+  ['matrix-3col', (() => { const b = C.morphBoardEngine(flowProposal, 'matrix').board; b.matrix.gridCols = 3; return b; })()]
+];
+
+for (const [label, origBoard] of reflowCases) {
+  const beforeSnapshot = JSON.stringify(origBoard);
+  const at75On = { ...C.clone(origBoard), mm: 75, scaleMode: 'normal', responsiveReflow: true };
+  const mOn = C.analyzePrintMetrics(at75On);
+  assert.equal(mOn.reflowActive, true, label + ' reflow active at 75mm');
+  assert.ok(mOn.minFontPt >= 7.5, label + ' minFontPt >= 7.5pt at 75mm, got ' + mOn.minFontPt);
+  assert.ok(mOn.minStrokePt >= 0.5, label + ' minStrokePt >= 0.5pt at 75mm, got ' + mOn.minStrokePt);
+  assert.deepEqual(mOn.warnings, [], label + ' 0 warnings with responsiveReflow ON at 75mm');
+
+  const at75Off = { ...C.clone(origBoard), mm: 75, scaleMode: 'normal', responsiveReflow: false };
+  const mOff = C.analyzePrintMetrics(at75Off);
+  assert.equal(mOff.reflowActive, false, label + ' reflow inactive when OFF');
+  assert.ok(mOff.minFontPt < 7.5, label + ' minFontPt drops < 7.5pt when reflow OFF, got ' + mOff.minFontPt);
+  assert.ok(mOff.warnings.length > 0, label + ' readability warning shown when reflow OFF');
+
+  // Original board must remain completely untouched after reflow render; 160mm restores full layout
+  assert.equal(JSON.stringify(origBoard), beforeSnapshot, label + ' original data non-destructively preserved');
+  const back160 = { ...at75On, mm: 160 };
+  const mBack = C.analyzePrintMetrics(back160);
+  assert.equal(mBack.reflowActive, false, label + ' reflow inactive at 160mm');
+  assert.equal(back160.process.cols, origBoard.process.cols);
+  assert.equal(back160.bento.cols, origBoard.bento.cols);
+  assert.equal(back160.hybrid.arrangement, origBoard.hybrid.arrangement);
+}
+console.log('75mm 인쇄 폭 반응형 리플로우 — 6대 구조 ON/OFF 비교·최소 7.5pt+ 보호·160mm 무손실 원복 통과');
+
+// 3) Black-and-White Toner Contrast Audit (high-contrast pass vs intentional low-contrast warning)
+const highContrastBoard = { ...C.clone(processBoard), palette: 'navy' };
+const bwHigh = C.auditBwContrast(highContrastBoard);
+assert.equal(bwHigh.ok, true, 'navy palette should pass BW contrast >= 3.0');
+assert.equal(bwHigh.issueCount, 0);
+assert.ok(bwHigh.minRatio >= 3.0);
+
+const lowContrastScene = C.clone(pilotBoard);
+const lcText = lowContrastScene.scene.nodes.find(n => n.graphic?.kind === 'text');
+lcText.graphic.fill = '#CBD5E1';
+const bwLow = C.auditBwContrast(lowContrastScene);
+assert.equal(bwLow.ok, false, 'intentional low-contrast text must be flagged');
+assert.ok(bwLow.issueCount >= 1);
+assert.ok(bwLow.minRatio < 3.0);
+console.log('흑백 토너 명도차 검수 — 고대비 통과 및 저대비(<3.0:1) 경고 검출 통과');
+
+// 4) SVG 3-Profile Ultra-Light Optimization (real vendor WOFF2 font payloads + roundtrip preservation)
+const realFontPayloads = Object.fromEntries([400, 500, 600, 700, 800].map(w => [
+  w, readFileSync(join(root, 'vendor/fonts', `freesentation-${w}.woff2`)).toString('base64')
+]));
+C.installEditorialFonts(realFontPayloads);
+const dietBoard = C.clone(flowProposal);
+dietBoard.face = 'freesentation';
+dietBoard.palette = 'forest';
+const dietAnalysis = C.analyzeSvgProfiles(dietBoard, null, { embedIR: true });
+const fullBytes = dietAnalysis.profiles['full-embed'].bytes;
+const usedBytes = dietAnalysis.profiles['used-weights'].bytes;
+const liteBytes = dietAnalysis.profiles['hwpx-lite'].bytes;
+assert.ok(usedBytes < fullBytes, `used-weights (${usedBytes}B) must be smaller than full-embed (${fullBytes}B)`);
+assert.ok(liteBytes < 50 * 1024, `hwpx-lite (${liteBytes}B) must be < 50KB`);
+assert.ok(dietAnalysis.profiles['hwpx-lite'].savingsVsFullPct >= 85, `hwpx-lite savings must be >= 85%, got ${dietAnalysis.profiles['hwpx-lite'].savingsVsFullPct}%`);
+assert.ok(dietAnalysis.profiles['hwpx-lite'].savingsVsUsedPct >= 85, `hwpx-lite savings vs used-weights must be >= 85%, got ${dietAnalysis.profiles['hwpx-lite'].savingsVsUsedPct}%`);
+
+for (const pid of ['full-embed', 'used-weights', 'hwpx-lite']) {
+  const svgStr = dietAnalysis.profiles[pid].svg;
+  assert.match(svgStr, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg /);
+  assert.match(svgStr, /<\/svg>$/);
+  assert.equal(C.hasPrivate(svgStr.replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/g, '')), false, pid + ' hygiene');
+  const extracted = C.extractIRFromSVG(svgStr);
+  assert.equal(extracted.ok, true, pid + ' roundtrip ok');
+  assert.equal(extracted.found, true, pid + ' roundtrip found');
+  assert.equal(extracted.board.title, dietBoard.title, pid + ' roundtrip title');
+  assert.deepEqual(extracted.board.process.steps, dietBoard.process.steps, pid + ' roundtrip steps 100% match');
+}
+// Restore lightweight test stubs after real font measurement
+C.installEditorialFonts({ 400: 'AAAA', 500: 'BBBB', 600: 'CCCC', 700: 'DDDD', 800: 'EEEE' });
+console.log(`초경량 SVG 3단 최적화 — full(${Math.round(fullBytes / 1024)}KB) → used(${Math.round(usedBytes / 1024)}KB) → hwpx-lite(${(liteBytes / 1024).toFixed(1)}KB, -${dietAnalysis.profiles['hwpx-lite'].savingsVsFullPct}%) + IR 100% 라운드트립 통과`);

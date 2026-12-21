@@ -640,7 +640,7 @@
           (!fields(board[kind], spec.required) || !optionalFields(board[kind], spec.optional))) return false;
     }
     if (!optionalFields(board, {
-      ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), scene: validateScene,
+      ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), responsiveReflow: boolean, scene: validateScene,
       sourceMeta: validateSourceMeta, styleOverrides: validateStyleOverrides, meta: validateBoardMeta,
       revisions: snapshot ? value => value === undefined : validateRevisions
     })) return false;
@@ -1364,6 +1364,9 @@
     if (oldBoard.palette !== newBoard.palette) changes.push('색상 구성을 변경했습니다.');
     if ((oldBoard.scaleMode ?? 'normal') !== (newBoard.scaleMode ?? 'normal')) {
       changes.push('가독성 모드를 ' + (newBoard.scaleMode === 'compact' ? '축소 고가독성' : '기본') + '으로 변경했습니다.');
+    }
+    if ((oldBoard.responsiveReflow !== false) !== (newBoard.responsiveReflow !== false)) {
+      changes.push('표 안 자동 재배치를 ' + (newBoard.responsiveReflow !== false ? '켬' : '끔') + '으로 변경했습니다.');
     }
     if ((oldBoard.ragMode ?? 'off') !== (newBoard.ragMode ?? 'off')) {
       const ragLabel = { off: '꺼짐', natural: '자연스럽게', 'near-perfect': '정돈' };

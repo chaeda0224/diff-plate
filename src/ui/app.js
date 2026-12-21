@@ -157,6 +157,9 @@
   let userCustomZoom = false;
   let activeModal = null; // null | 'bake-confirm' | 'restore-confirm' | 'export-preview' | 'text-to-plate'
   let embedIROnExport = true;
+  let svgProfile = 'used-weights'; // 'used-weights' | 'hwpx-lite' | 'full-embed'
+  let stageViewMode = 'diagram'; // 'diagram' | 'a4' | 'table-cell'
+  let tonerSim = false;
   let ttpInputText = (C.TEXT_TO_PLATE_EXAMPLES && C.TEXT_TO_PLATE_EXAMPLES[0]?.text) || '';
   let ttpDebounceTimer = 0;
   let ttpCachedResult = null;
@@ -1331,16 +1334,25 @@
       ${f.boardId ? `<button type="button" data-action="jump-finding" data-board-id="${esc(f.boardId)}" data-field="${esc(f.field)}" style="margin-top:3px;">위치 이동</button>` : ''}
     </div>`;
     }).join('');
+    const bwAudit = metrics.bwContrast || { ok: true, issueCount: 0, warnings: [], minRatio: 21 };
     return `<div class="wb-panel-head"><h2>프리플라이트 검수</h2><button type="button" data-action="close-drawer">닫기</button></div>
       <div class="section">
         <h3>현재 보드 인쇄 진단</h3>
         <p class="num">폭 ${metrics.widthMm}mm · 높이 ${metrics.heightMm.toFixed(1)}mm · 최소 글자 ${metrics.minFontPt.toFixed(1)}pt · 최소 선 ${metrics.minStrokePt.toFixed(2)}pt</p>
+        ${metrics.reflowActive ? `<p class="preflight-pass num">표 안 반응형(${metrics.widthMm}mm) 활성 · ${esc(metrics.reflowNote)}</p>` : ''}
         <p class="num">흑백 명도 대비: 본문 ${bwRatio.toFixed(1)}:1 · 강조배경 ${bwTintRatio.toFixed(1)}:1</p>
         ${metrics.warnings.length ? `<p class="preflight-issue">${metrics.warnings.map(esc).join(' · ')}</p>` : '<p class="preflight-pass">A4 축소 및 안전여백 기준 통과</p>'}
         <div class="row grow" style="margin-top:6px;">
           <button type="button" class="primary" data-action="auto-fit">원클릭 자동 맞춤</button>
           <button type="button" data-action="apply-common-style">전체 보드 규격 통일</button>
         </div>
+      </div>
+      <div class="section" id="preflight-bw-contrast">
+        <h3>흑백 토너 명도차 검수 (300dpi)</h3>
+        ${bwAudit.issueCount > 0
+          ? `<p class="preflight-issue num">흑백 명도차 경고 ${bwAudit.issueCount}건 (최소 ${bwAudit.minRatio.toFixed(1)}:1 &lt; 3.0:1)</p>
+             <div class="audit-list">${bwAudit.warnings.slice(0, 6).map(w => `<div class="audit-card"><div class="audit-card-msg">${esc(w.message)}</div></div>`).join('')}</div>`
+          : `<p class="preflight-pass num">흑백 명도 대비 통과 (최소 ${bwAudit.minRatio.toFixed(1)}:1 · 경고 0건)</p>`}
       </div>
       ${auditHtml}
       ${ragAuditHtml}
@@ -1522,6 +1534,9 @@
         ${inputField('mm', '삽입 폭 (mm)', 'number')}
         ${selectField('dpi', 'PNG 해상도', { 150: '150 ppi', 300: '300 ppi', 600: '600 ppi' })}
       </div>
+      <label class="check-line" title="94mm 이하 표 안 삽입 폭에서 가로 다열 도식을 2열·세로 적층으로 자동 재배치하고 최소 글자 7.5pt 이상을 보호합니다.">
+        <input type="checkbox" id="inspector-reflow-chk" ${b.responsiveReflow !== false ? 'checked' : ''}> 표 안 자동 재배치 (75mm 반응형)
+      </label>
       <label class="check-line"><input type="checkbox" data-path="showChecks" ${b.showChecks ? 'checked' : ''}> [확인필요] 강조 표시</label>
     </div>
     <div class="section">
@@ -1809,9 +1824,8 @@
       grid.className = 'canvas-grid' + (mode === 'copy' ? ' scene-copy-active' : '');
       const editing = !free || mode === 'layout' || mode === 'copy';
       const wrap = document.createElement('div');
-      wrap.className = 'paper-wrap' + (grayscale ? ' grayscale' : '') + (free ? ' scene-editable' : '');
+      wrap.className = 'paper-wrap' + (grayscale && !tonerSim ? ' grayscale' : '') + (tonerSim ? ' toner-sim' : '') + (free ? ' scene-editable' : '');
       wrap.dataset.direction = b.hierarchy.direction;
-      wrap.style.width = (a4Preview ? b.mm / 210 * 100 : zoom * 100) + '%';
       const svgEl = C.renderBoardSVG(b, { editing, selectedPath: free ? null : selected, showChecks: b.showChecks, grayscale: false });
       if (typeof svgEl === 'string') wrap.innerHTML = svgEl;
       else wrap.appendChild(svgEl);
@@ -1827,14 +1841,79 @@
 
       const col = document.createElement('div');
       col.className = 'canvas-col';
-      if (a4Preview) {
+      if (stageViewMode === 'a4') {
         const sheet = document.createElement('div');
-        sheet.className = 'a4-sheet';
+        sheet.className = 'a4-sheet a4-context-sheet' + (tonerSim ? ' toner-sheet' : '');
         sheet.style.width = (zoom * 100) + '%';
         sheet.style.maxWidth = Math.round(794 * zoom) + 'px';
-        sheet.appendChild(wrap);
+        const bodyInner = document.createElement('div');
+        bodyInner.className = 'a4-body-column';
+        const figRatio = clamp((b.mm / 170) * 100, 28, 100);
+        wrap.style.width = figRatio.toFixed(1) + '%';
+        bodyInner.innerHTML = `<div class="a4-doc-header">
+            <span>보고서 본문 맥락 프리뷰 (A4 210mm · 좌우 여백 20mm · 본문 170mm)</span>
+            <span class="num">${esc(b.mm)}mm 삽입</span>
+          </div>
+          <h4 class="a4-sim-h1">2. 추진 체계 및 단계별 실행 방안</h4>
+          <p class="a4-sim-p">본 절에서는 핵심 업무의 단계별 절차를 표준화하고, 보고서 본문 폭(170mm) 기준 10pt 문단 사이에 도식을 삽입했을 때의 실제 시각 균형과 글자 가독성을 점검합니다. 아래 도식은 현재 설정된 삽입 폭(${esc(b.mm)}mm)의 실물 비율로 배치됩니다.</p>`;
+        const figWrap = document.createElement('div');
+        figWrap.className = 'a4-fig-slot';
+        figWrap.appendChild(wrap);
+        const cap = document.createElement('div');
+        cap.className = 'a4-fig-caption';
+        cap.textContent = '<그림 1> ' + (b.title || '도식') + ' (' + b.mm + 'mm · ' + (b.mm <= 94 ? '소폭/표 안' : b.mm <= 134 ? '중폭' : 'A4 전폭') + ')';
+        figWrap.appendChild(cap);
+        bodyInner.appendChild(figWrap);
+        const tailP = document.createElement('p');
+        tailP.className = 'a4-sim-p';
+        tailP.textContent = '도식 하단 본문 문단과의 여백 및 굵기 대비를 함께 확인한 뒤, 필요 시 흑백 토너 시뮬레이션을 켜서 레이저 인쇄 시 옅은 배경과 테두리가 선명하게 구분되는지 점검할 수 있습니다.';
+        bodyInner.appendChild(tailP);
+        sheet.appendChild(bodyInner);
+        col.appendChild(sheet);
+      } else if (stageViewMode === 'table-cell') {
+        const sheet = document.createElement('div');
+        sheet.className = 'table-cell-sheet' + (tonerSim ? ' toner-sheet' : '');
+        sheet.style.width = (zoom * 100) + '%';
+        sheet.style.maxWidth = Math.round(794 * zoom) + 'px';
+        const cellMm = clamp(b.mm, 60, 170);
+        const labelColPct = cellMm <= 95 ? 24 : 18;
+        const figColPct = Math.min(100 - labelColPct - (cellMm <= 95 ? 24 : 0), Math.max(40, (cellMm / 170) * 100));
+        const rightColPct = Math.max(0, 100 - labelColPct - figColPct);
+        wrap.style.width = '100%';
+        sheet.innerHTML = `<div class="a4-doc-header">
+            <span>HWPX 표 셀 삽입 맥락 프리뷰 (본문 표 170mm · 셀 폭 ${esc(cellMm)}mm · 안여백 2mm 가이드)</span>
+            <span class="num">${b.mm <= 94 && b.responsiveReflow !== false ? '표 안 반응형 활성' : '원본 폭 축소'}</span>
+          </div>
+          <p class="a4-sim-p" style="margin-bottom:10px;">보고서 표 안에 도식을 삽입할 때 셀 테두리, 2mm 안여백, 인접 텍스트 열과의 실제 크기 균형을 확인합니다.</p>
+          <table class="sim-hwpx-table">
+            <colgroup>
+              <col style="width:${labelColPct.toFixed(1)}%;">
+              <col style="width:${figColPct.toFixed(1)}%;">
+              ${rightColPct >= 10 ? `<col style="width:${rightColPct.toFixed(1)}%;">` : ''}
+            </colgroup>
+            <thead>
+              <tr>
+                <th>구분</th>
+                <th>핵심 추진 도식 (셀 폭 ${esc(cellMm)}mm)</th>
+                ${rightColPct >= 10 ? '<th>주요 검토 사항</th>' : ''}
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="sim-hwpx-label"><strong>도식 요약</strong><div class="sim-hwpx-sub">표 안 삽입<br>${esc(cellMm)}mm 기준</div></td>
+                <td class="sim-hwpx-fig-cell"><div class="sim-cell-guide"><div class="sim-cell-pad-tag">안여백 2mm · 셀 폭 ${esc(cellMm)}mm</div><div class="sim-cell-slot"></div></div></td>
+                ${rightColPct >= 10 ? '<td class="sim-hwpx-note"><strong>인쇄 가독성 기준</strong><ul><li>최소 글자 7.5pt 이상 확보</li><li>선 굵기 0.5pt 이상 유지</li><li>흑백 인쇄 시 명도 구분</li></ul></td>' : ''}
+              </tr>
+              <tr>
+                <td class="sim-hwpx-label"><strong>후속 조치</strong></td>
+                <td colspan="${rightColPct >= 10 ? 2 : 1}" class="sim-hwpx-note">표 셀 내부 여백(2mm)을 침범하지 않도록 자동 재배치된 결과를 확인한 뒤 PNG(300dpi) 또는 초경량 HWPX SVG로 출력합니다.</td>
+              </tr>
+            </tbody>
+          </table>`;
+        sheet.querySelector('.sim-cell-slot')?.appendChild(wrap);
         col.appendChild(sheet);
       } else {
+        wrap.style.width = (zoom * 100) + '%';
         col.appendChild(wrap);
       }
       grid.innerHTML = '';
@@ -1844,16 +1923,50 @@
     try {
       const m = C.analyzePrintMetrics(b);
       renderRulers(m.widthMm, m.heightMm);
-      const tierLbl = { mini: '미니', medium: '중폭', full: '전폭' }[m.tier] || '';
-      $('metrics').innerHTML = `<span class="num">${tierLbl} · ${m.widthMm.toFixed(0)}×${m.heightMm.toFixed(1)}mm · ${m.pxW}×${m.pxH}px · 최소 글자 ${m.minFontPt.toFixed(1)}pt · 최소 선 ${m.minStrokePt.toFixed(2)}pt</span>${m.warnings.length ? ` <span class="warning">· ${m.warnings.map(esc).join(' · ')}</span>` : ' <span class="ok">· 인쇄 적합</span>'}`;
+      const tierLbl = m.reflowActive
+        ? `표 안 반응형(${m.widthMm.toFixed(0)}mm)`
+        : ({ mini: '미니', medium: '중폭', full: '전폭' }[m.tier] || '');
+      const bwWarnCount = m.bwContrast?.issueCount || 0;
+      const bwTag = (tonerSim || grayscale || bwWarnCount > 0)
+        ? (bwWarnCount > 0
+          ? ` <span class="warning">· 흑백 명도차 경고 ${bwWarnCount}건</span>`
+          : ' <span class="ok">· 흑백 대비 통과</span>')
+        : '';
+      const reflowTag = m.reflowActive && m.reflowNote ? ` · ${esc(m.reflowNote)}` : '';
+      $('metrics').innerHTML = `<span class="num">${esc(tierLbl)}${reflowTag} · ${m.widthMm.toFixed(0)}×${m.heightMm.toFixed(1)}mm · ${m.pxW}×${m.pxH}px · 최소 글자 ${m.minFontPt.toFixed(1)}pt · 최소 선 ${m.minStrokePt.toFixed(2)}pt</span>${m.warnings.length ? ` <span class="warning">· ${m.warnings.map(esc).join(' · ')}</span>` : ' <span class="ok">· 인쇄 적합</span>'}${bwTag}`;
+      const pBar = $('print-sim-bar');
+      if (pBar) {
+        if ((m.reflowActive || tonerSim) && mode !== 'review') {
+          pBar.hidden = false;
+          const parts = [];
+          if (m.reflowActive) {
+            parts.push(`<span class="psim-pill ok">표 안 반응형(${m.widthMm.toFixed(0)}mm) · ${esc(m.reflowNote)} · 최소 글자 ${m.minFontPt.toFixed(1)}pt · ${m.warnings.length ? '점검 필요' : '인쇄 적합'}</span>`);
+          }
+          if (tonerSim) {
+            parts.push(`<span class="psim-pill ${bwWarnCount > 0 ? 'warn' : 'ok'}">300dpi 흑백 토너 시뮬레이션 · ${bwWarnCount > 0 ? `명도차 경고 ${bwWarnCount}건 (<3.0:1)` : `명도 대비 통과 (최소 ${m.bwContrast.minRatio.toFixed(1)}:1)`}</span>`);
+          }
+          pBar.innerHTML = `<div class="row">${parts.join('')}</div><span class="muted" style="font-size:11px;">시뮬레이션 오버레이는 내보내기 파일에 포함되지 않습니다.</span>`;
+        } else {
+          pBar.hidden = true;
+        }
+      }
     } catch (_) {}
 
     $('zoom-label').textContent = Math.round(zoom * 100) + '%';
     $('undo-btn').disabled = !undo.length;
     $('redo-btn').disabled = !redo.length;
-    $('a4-btn').setAttribute('aria-pressed', String(a4Preview));
+    mount.querySelectorAll('[data-action="set-stage-view"]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.view === stageViewMode));
+    });
+    const reflowChk = $('reflow-chk');
+    if (reflowChk) {
+      reflowChk.checked = b.responsiveReflow !== false;
+      reflowChk.disabled = free;
+    }
     $('compact-chk').checked = b.scaleMode === 'compact';
     $('gray-chk').checked = grayscale;
+    const tonerChk = $('toner-chk');
+    if (tonerChk) tonerChk.checked = tonerSim;
     $('snap-chk').checked = gridSnap;
     $('snap-wrap').hidden = !free || mode !== 'layout';
     const gBar = $('group-edit-bar');
@@ -1952,19 +2065,41 @@
       let errorMsg = '';
       let metrics = null;
       let irEmbedded = false;
+      let profileAnalysis = null;
       try {
         const scr = C.screenProject({ boards: [b] }, { mode: screeningMode });
         if (!scr.ok) throw new Error('개인정보 차단 항목이 있어 출력할 수 없습니다. 프리플라이트 검수에서 확인해 주세요.');
         const svgEl = C.renderBoardSVG(b, { editing: false, showChecks: b.showChecks, grayscale });
         metrics = C.analyzePrintMetrics(b, svgEl);
-        exportedSvg = C.serializeSVGForExport(b, svgEl, { grayscale, embedIR: embedIROnExport, screeningMode });
+        if (typeof C.analyzeSvgProfiles === 'function') {
+          profileAnalysis = C.analyzeSvgProfiles(b, svgEl, { grayscale, embedIR: embedIROnExport, screeningMode });
+          exportedSvg = profileAnalysis.profiles[svgProfile]?.svg || profileAnalysis.profiles['used-weights'].svg;
+        } else {
+          exportedSvg = C.serializeSVGForExport(b, svgEl, { grayscale, embedIR: embedIROnExport, svgProfile, screeningMode });
+        }
         irEmbedded = exportedSvg.includes('data-diff-plate-ir="v1"');
       } catch (err) {
         errorMsg = err?.message || '최종 출력 미리보기를 생성할 수 없습니다.';
       }
-      const sizeKb = exportedSvg ? (new Blob([exportedSvg]).size / 1024).toFixed(1) : '0.0';
+      const activeProf = profileAnalysis?.profiles?.[svgProfile];
+      const fullProf = profileAnalysis?.profiles?.['full-embed'];
+      const sizeKb = activeProf ? activeProf.kbLabel : (exportedSvg ? (new Blob([exportedSvg]).size / 1024).toFixed(1) + ' KB' : '0.0 KB');
       const hasFontEmbed = exportedSvg.includes('font-face');
       const inlineSvg = exportedSvg ? exportedSvg.replace(/^<\?xml[^>]*>\s*/, '') : '';
+      const savingsSummary = activeProf && fullProf && svgProfile !== 'full-embed'
+        ? `전체 폰트 ${fullProf.kbLabel} → ${activeProf.kbLabel} (-${activeProf.savingsVsFullPct.toFixed(1)}%)`
+        : activeProf ? `현재 ${activeProf.kbLabel} (전체 폰트 기준)` : '';
+      const profileCardsHtml = profileAnalysis ? ['used-weights', 'hwpx-lite', 'full-embed'].map(pid => {
+        const p = profileAnalysis.profiles[pid];
+        const saveLabel = pid === 'full-embed' ? '기준 원본' : `-${p.savingsVsFullPct.toFixed(1)}%`;
+        return `<button type="button" class="svg-prof-card" data-action="set-svg-profile" data-profile="${esc(pid)}" aria-pressed="${svgProfile === pid}">
+          <div class="svg-prof-head">
+            <strong>${esc(p.label)}</strong>
+            <span class="svg-prof-save num">${esc(saveLabel)}</span>
+          </div>
+          <div class="svg-prof-size num">${esc(p.kbLabel)} · ${p.hasIR ? 'IR 포함' : '순수 벡터'}</div>
+        </button>`;
+      }).join('') : '';
       rootEl.innerHTML = `<div class="wb-modal-backdrop" data-modal-backdrop="1">
         <div class="wb-modal wb-modal-wide" role="dialog" aria-modal="true" aria-labelledby="modal-title-export-preview">
           <div class="wb-modal-head">
@@ -1977,11 +2112,19 @@
               : `<div class="export-preview-meta">
                   <span class="export-meta-pill"><strong>삽입 크기</strong>${metrics.widthMm.toFixed(0)} × ${metrics.heightMm.toFixed(1)} mm</span>
                   <span class="export-meta-pill"><strong>PNG 해상도</strong>${metrics.pxW} × ${metrics.pxH} px (${b.dpi} ppi)</span>
-                  <span class="export-meta-pill"><strong>SVG 예상 용량</strong>${sizeKb} KB</span>
-                  <span class="export-meta-pill"><strong>폰트 임베딩</strong>${hasFontEmbed ? '포함 (Freesentation)' : '시스템 서체'}</span>
+                  <span class="export-meta-pill"><strong>SVG 예상 용량</strong>${esc(sizeKb)}</span>
+                  <span class="export-meta-pill"><strong>폰트 임베딩</strong>${hasFontEmbed ? '포함 (Freesentation)' : '초경량 폴백 서체'}</span>
                   <span class="export-meta-pill"><strong>출력 색상</strong>${grayscale ? '흑백 (dp-grayscale)' : '컬러'}</span>
                   <span class="export-meta-pill ${irEmbedded ? 'ir-on' : 'ir-off'}"><strong>스마트 라운드트립</strong>${irEmbedded ? 'IR 내장 활성' : '순수 이미지 출력'}</span>
                 </div>
+                ${profileCardsHtml ? `<div class="svg-diet-box">
+                  <div class="svg-diet-head">
+                    <strong>SVG 최적화 프로파일 (스마트 SVG 다이어트)</strong>
+                    <span class="svg-diet-metric num">${esc(savingsSummary)}</span>
+                  </div>
+                  <div class="svg-prof-grid" role="group" aria-label="SVG 최적화 프로파일">${profileCardsHtml}</div>
+                  <p class="svg-diet-note">${esc(activeProf?.desc || '')}</p>
+                </div>` : ''}
                 <div class="export-ir-bar">
                   <label class="check-line" style="margin:0;">
                     <input type="checkbox" id="preview-export-ir-chk" ${embedIROnExport ? 'checked' : ''}>
@@ -1989,14 +2132,14 @@
                   </label>
                   <span class="ir-badge ${embedIROnExport ? 'on' : 'off'}">${embedIROnExport ? 'ON' : 'OFF'}</span>
                 </div>
-                <p class="muted" style="margin-bottom:8px;">실제 내보내기 SVG 그대로 표시됩니다. 검수용 주황 점선·선택 핸들·안내선은 포함되지 않습니다.</p>
+                <p class="muted" style="margin-bottom:8px;">실제 내보내기 SVG 그대로 표시됩니다. 검수용 주황 점선·선택 핸들·토너 시뮬레이션 오버레이는 포함되지 않습니다.</p>
                 <div class="export-preview-stage">
                   <div class="export-preview-paper" id="export-preview-paper">${inlineSvg}</div>
                 </div>`}
           </div>
           <div class="wb-modal-foot">
             ${errorMsg ? '' : `
-              <button type="button" class="primary" data-action="export-svg">SVG 다운로드</button>
+              <button type="button" class="primary" data-action="export-svg">SVG 다운로드 (${esc(activeProf?.shortLabel || '최적화')})</button>
               <button type="button" class="primary" data-action="export-png">PNG 다운로드</button>
               <button type="button" data-action="copy-png">클립보드 PNG 복사</button>
             `}
@@ -2123,6 +2266,10 @@
       irBadge.textContent = embedIROnExport ? 'ON' : 'OFF';
       irBadge.className = 'ir-badge ' + (embedIROnExport ? 'on' : 'off');
     }
+    const profSel = $('export-svg-profile-sel');
+    if (profSel) profSel.value = svgProfile;
+    const profTag = $('export-svg-prof-tag');
+    if (profTag) profTag.textContent = C.SVG_PROFILES?.[svgProfile]?.shortLabel || '벡터';
   }
 
   function updateRailAndBody() {
@@ -2192,8 +2339,16 @@
                 <span>재편집 원본(IR) 자동 내장</span>
                 <span id="export-ir-badge" class="ir-badge on">ON</span>
               </label>
+              <div class="export-prof-row">
+                <span class="muted" style="font-size:11px;">SVG 용량</span>
+                <select id="export-svg-profile-sel" aria-label="SVG 최적화 프로파일">
+                  <option value="used-weights">표준 최적화</option>
+                  <option value="hwpx-lite">초경량 HWPX</option>
+                  <option value="full-embed">전체 폰트</option>
+                </select>
+              </div>
               <hr>
-              <button type="button" data-action="export-svg"><span>SVG 출력</span><span class="muted">벡터</span></button>
+              <button type="button" data-action="export-svg"><span>SVG 출력</span><span class="muted" id="export-svg-prof-tag">최적화</span></button>
               <button type="button" data-action="export-png"><span>PNG 출력</span><span class="muted">고해상도</span></button>
               <button type="button" data-action="copy-png"><span>클립보드 PNG 복사</span><span class="muted">HWPX</span></button>
               <hr>
@@ -2239,9 +2394,15 @@
               <option value="170">170mm · 넓은 전폭</option>
               <option value="custom">직접 입력</option>
             </select>
-            <button type="button" id="a4-btn" data-action="toggle-a4" aria-pressed="false">A4 지면</button>
-            <label class="stage-switch"><input type="checkbox" id="compact-chk"> 축소 고가독성</label>
+            <label class="stage-switch" title="94mm 이하 표 안 삽입 폭에서 2열·세로 적층으로 자동 재배치하고 최소 글자 7.5pt 이상을 보장합니다."><input type="checkbox" id="reflow-chk" checked> 자동 재배치</label>
+            <div class="stage-view-seg" role="group" aria-label="인쇄 맥락 보기">
+              <button type="button" data-action="set-stage-view" data-view="diagram" aria-pressed="true">도식만</button>
+              <button type="button" id="a4-btn" data-action="set-stage-view" data-view="a4" aria-pressed="false">A4 본문</button>
+              <button type="button" data-action="set-stage-view" data-view="table-cell" aria-pressed="false">표 셀</button>
+            </div>
+            <label class="stage-switch"><input type="checkbox" id="compact-chk"> 고가독성</label>
             <label class="stage-switch"><input type="checkbox" id="gray-chk"> 흑백</label>
+            <label class="stage-switch" title="300dpi 흑백 레이저 토너 인쇄 시 옅은 배경과 테두리 명도차를 시뮬레이션합니다."><input type="checkbox" id="toner-chk"> 토너(300dpi)</label>
             <label class="stage-switch" id="snap-wrap" hidden><input type="checkbox" id="snap-chk"> 격자 스냅</label>
             <span class="spacer"></span>
             <button type="button" id="undo-btn" data-action="undo" title="실행 취소">취소</button>
@@ -2251,6 +2412,7 @@
             <button type="button" data-action="zoom-in" title="확대">＋</button>
             <button type="button" data-action="zoom-fit" title="화면에 도식 전체 맞추기">맞춤</button>
           </div>
+          <div id="print-sim-bar" class="print-sim-bar" hidden></div>
           <div id="morph-quickbar" class="morph-quickbar" hidden></div>
           <div id="scene-restore-bar" class="scene-restore-bar" hidden></div>
           <div id="group-edit-bar" class="group-edit-bar" hidden></div>
@@ -2302,11 +2464,11 @@
         vh = m.heightMm || 120;
       }
     } catch (_) {}
-    if (a4Preview) {
+    if (stageViewMode === 'a4' || stageViewMode === 'table-cell') {
       const baseW = Math.min(cw, 794);
-      const baseH = baseW * (297 / 210);
+      const baseH = stageViewMode === 'a4' ? baseW * (297 / 210) : Math.max(460, baseW * 0.72);
       const fit = Math.min((cw - 12) / cw, (ch - 16) / Math.max(1, baseH));
-      return clamp(Math.floor(fit * 100) / 100, 0.25, 1);
+      return clamp(Math.floor(fit * 100) / 100, 0.35, 1);
     }
     const maxW = (cw - 8) / cw;
     const renderedHAt1 = cw * (vh / vw);
@@ -2587,10 +2749,12 @@
       return;
     }
     if (kind === 'svg') {
-      const art = C.serializeSVGForExport(b, svg, { grayscale, embedIR: embedIROnExport, screeningMode });
+      const art = C.serializeSVGForExport(b, svg, { grayscale, embedIR: embedIROnExport, svgProfile, screeningMode });
       const name = C.buildExportFilename(b, 'svg', { index: idx, grayscale });
       download(new Blob([art], { type: 'image/svg+xml;charset=utf-8' }), name);
-      status('SVG 출력 완료: ' + name + (embedIROnExport && art.includes('data-diff-plate-ir') ? ' (IR 내장)' : ''));
+      const kb = (new Blob([art]).size / 1024).toFixed(1);
+      const profLabel = C.SVG_PROFILES?.[svgProfile]?.shortLabel || '최적화';
+      status('SVG 출력 완료: ' + name + ' (' + kb + 'KB · ' + profLabel + (embedIROnExport && art.includes('data-diff-plate-ir') ? ' · IR 내장' : '') + ')');
     } else if (kind === 'png' || kind === 'copy-png') {
       status('PNG를 생성하고 있습니다...');
       try {
@@ -2645,7 +2809,7 @@
         const name = C.buildExportFilename(item, ext, { index: i, grayscale });
         let blob;
         if (ext === 'svg') {
-          blob = new Blob([C.serializeSVGForExport(item, svg, { grayscale, embedIR: embedIROnExport, screeningMode })], { type: 'image/svg+xml;charset=utf-8' });
+          blob = new Blob([C.serializeSVGForExport(item, svg, { grayscale, embedIR: embedIROnExport, svgProfile, screeningMode })], { type: 'image/svg+xml;charset=utf-8' });
         } else {
           blob = (await C.exportBoardPNG(item, svg, { grayscale, embedIR: embedIROnExport, screeningMode })).blob;
         }
@@ -2961,7 +3125,31 @@
     if (action === 'print') { exportCurrent('print'); return; }
     if (action === 'batch-svg') { batchExport('svg'); return; }
     if (action === 'batch-png') { batchExport('png'); return; }
-    if (action === 'toggle-a4') { a4Preview = !a4Preview; if (!userCustomZoom) applyFitZoom(); else renderCanvas(); return; }
+    if (action === 'set-stage-view') {
+      const nextView = el.dataset.view;
+      if (!['diagram', 'a4', 'table-cell'].includes(nextView)) return;
+      stageViewMode = nextView;
+      a4Preview = nextView === 'a4';
+      if (!userCustomZoom) applyFitZoom();
+      else renderCanvas();
+      return;
+    }
+    if (action === 'set-svg-profile') {
+      const nextProf = el.dataset.profile;
+      if (!['used-weights', 'hwpx-lite', 'full-embed'].includes(nextProf)) return;
+      svgProfile = nextProf;
+      updateHeader();
+      if (activeModal === 'export-preview') renderModal();
+      status('SVG 출력 프로파일: ' + (C.SVG_PROFILES?.[svgProfile]?.label || svgProfile));
+      return;
+    }
+    if (action === 'toggle-a4') {
+      stageViewMode = stageViewMode === 'a4' ? 'diagram' : 'a4';
+      a4Preview = stageViewMode === 'a4';
+      if (!userCustomZoom) applyFitZoom();
+      else renderCanvas();
+      return;
+    }
     if (action === 'undo') { restoreHistory(undo, redo); return; }
     if (action === 'redo') { restoreHistory(redo, undo); return; }
     if (action === 'zoom-in') { setZoom(zoom + 0.12); return; }
@@ -4070,11 +4258,35 @@
     mount.addEventListener('change', e => {
       const el = e.target;
       if (el.id === 'mm-select') {
-        if (el.value !== 'custom') change(() => { board().mm = Number(el.value); });
+        if (el.value !== 'custom') {
+          change(() => { board().mm = Number(el.value); });
+          if (!userCustomZoom) scheduleFitZoom(false);
+        }
+        return;
+      }
+      if (el.id === 'reflow-chk' || el.id === 'inspector-reflow-chk') {
+        const checked = Boolean(el.checked);
+        change(() => { board().responsiveReflow = checked; });
+        if (!userCustomZoom) scheduleFitZoom(false);
+        status(checked ? '표 안 자동 재배치(94mm 이하 7.5pt+ 보호)를 켰습니다.' : '표 안 자동 재배치를 껐습니다 (원본 폭 그대로 축소).');
         return;
       }
       if (el.id === 'compact-chk') { change(() => { board().scaleMode = el.checked ? 'compact' : 'normal'; }); return; }
       if (el.id === 'gray-chk') { grayscale = el.checked; renderCanvas(); return; }
+      if (el.id === 'toner-chk') {
+        tonerSim = Boolean(el.checked);
+        renderCanvas();
+        status(tonerSim ? '300dpi 흑백 토너 인쇄 시뮬레이션을 켰습니다 (실제 내보내기에는 오버레이 미포함).' : '흑백 토너 인쇄 시뮬레이션을 껐습니다.');
+        return;
+      }
+      if (el.id === 'export-svg-profile-sel') {
+        if (['used-weights', 'hwpx-lite', 'full-embed'].includes(el.value)) {
+          svgProfile = el.value;
+          updateHeader();
+          status('SVG 출력 프로파일: ' + (C.SVG_PROFILES?.[svgProfile]?.label || svgProfile));
+        }
+        return;
+      }
       if (el.id === 'snap-chk') { gridSnap = el.checked; return; }
       if (el.id === 'export-ir-chk' || el.id === 'preview-export-ir-chk') {
         embedIROnExport = Boolean(el.checked);
@@ -4305,8 +4517,11 @@
         const b = board();
         return {
           mode, activeDrawer, drawerOpen, inspectorOpen, theme, grayscale, a4Preview,
+          stageViewMode, tonerSim, svgProfile,
           zoom, userCustomZoom, activeModal, embedIROnExport, toastMessage,
           boardId: b.id, boardKind: b.kind, morphKey: currentMorphKey(b),
+          responsiveReflow: b.responsiveReflow !== false,
+          widthMm: b.mm,
           morphSourceCount: getMorphItemCount(b),
           sceneEnabled: sceneMode(b), boardCount: project.boards.length,
           selectedGroupId, editingGroupId, selected,
@@ -4336,10 +4551,15 @@
         }
         return res;
       },
-      exportSvgString: () => {
+      exportSvgString: opts => {
         const b = board();
         const svg = C.renderBoardSVG(b, { editing: false, showChecks: b.showChecks, grayscale });
-        return C.serializeSVGForExport(b, svg, { grayscale, embedIR: embedIROnExport, screeningMode });
+        return C.serializeSVGForExport(b, svg, {
+          grayscale,
+          embedIR: embedIROnExport,
+          svgProfile: opts?.svgProfile || svgProfile,
+          screeningMode
+        });
       },
       exportPngDataUrl: async () => {
         const b = board();

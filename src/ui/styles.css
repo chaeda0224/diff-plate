@@ -1529,6 +1529,291 @@ p { margin: 5px 0; line-height: 1.45; }
   .ttp-proposals-grid { grid-template-columns: 1fr; }
 }
 
+/* Phase 2: Stage Context View Segmented Control, Print Reflow & 300dpi Toner Sim */
+.stage-view-seg {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border: 1px solid var(--plate-line);
+  border-radius: var(--radius-sm);
+  background: var(--plate-bg);
+  gap: 2px;
+}
+.stage-view-seg button {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--plate-muted);
+  padding: 2px 7px;
+  font-size: 11.5px;
+  font-weight: 550;
+}
+.stage-view-seg button[aria-pressed="true"] {
+  background: var(--plate-accent);
+  color: #ffffff;
+  font-weight: 650;
+}
+
+.print-sim-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 10px;
+  background: var(--plate-surface);
+  border-bottom: 1px solid var(--plate-line);
+  font-size: 11.5px;
+}
+.psim-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.psim-pill.ok {
+  background: var(--plate-ok-bg);
+  color: var(--plate-ok);
+  border: 1px solid var(--plate-ok);
+}
+.psim-pill.warn {
+  background: var(--plate-warn-bg);
+  color: var(--plate-warn);
+  border: 1px solid var(--plate-warn);
+}
+
+/* Realistic 300dpi Monochrome Laser Toner Simulation (preview only, never exported) */
+.paper-wrap.toner-sim {
+  filter: grayscale(1) contrast(1.38) brightness(1.06);
+}
+.toner-sheet .a4-sim-h1,
+.toner-sheet .a4-sim-p,
+.toner-sheet .sim-hwpx-table {
+  filter: grayscale(1) contrast(1.15);
+}
+
+/* Real-Scale A4 Report Body Context Sheet (210mm width, 20mm margins = 170mm body) */
+.a4-sheet.a4-context-sheet {
+  display: inline-block;
+  aspect-ratio: auto;
+  min-height: 820px;
+  padding: 44px 9.52%;
+  text-align: left;
+  background-color: #ffffff !important;
+  color: #161f2c !important;
+  color-scheme: light !important;
+}
+.a4-sheet.a4-context-sheet:before { left: 9.52%; }
+.a4-sheet.a4-context-sheet:after { right: 9.52%; }
+.a4-body-column {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.a4-doc-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #d4dde8;
+  font-size: 11px;
+  font-weight: 650;
+  color: #52627a !important;
+}
+.a4-doc-header .num {
+  white-space: nowrap;
+  flex: none;
+}
+.a4-sim-h1 {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 750;
+  color: #121c2d !important;
+  letter-spacing: -0.02em;
+}
+.a4-sim-p {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.65;
+  color: #2b384c !important;
+  word-break: keep-all;
+}
+.a4-fig-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+}
+.a4-fig-caption {
+  font-size: 11px;
+  font-weight: 650;
+  color: #43556a !important;
+  text-align: center;
+}
+
+/* HWPX Table Cell Context Sheet (75mm / 120mm cell width + 2mm inner padding guide) */
+.table-cell-sheet {
+  display: inline-block;
+  text-align: left;
+  padding: 26px 32px;
+  background-color: #ffffff !important;
+  color: #121c2d !important;
+  color-scheme: light !important;
+  box-shadow: 0 6px 24px rgba(18, 28, 45, 0.16);
+  border-radius: 2px;
+}
+.sim-hwpx-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 11.5px;
+  color: #121c2d !important;
+}
+.sim-hwpx-table th,
+.sim-hwpx-table td {
+  border: 1.5px solid #4c5d75;
+  padding: 8px 10px;
+  vertical-align: top;
+}
+.sim-hwpx-table th {
+  background: #edf2f8 !important;
+  color: #121c2d !important;
+  font-weight: 700;
+  text-align: center;
+}
+.sim-hwpx-label {
+  background: #f8fafc !important;
+  text-align: center;
+  word-break: keep-all;
+}
+.sim-hwpx-sub {
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #52627a !important;
+  line-height: 1.4;
+}
+.sim-hwpx-fig-cell {
+  background: #ffffff !important;
+  padding: 6px !important;
+}
+.sim-cell-guide {
+  border: 1px dashed #2452b3;
+  padding: 7px;
+  background: #fbfdff !important;
+  position: relative;
+}
+.sim-cell-pad-tag {
+  font-size: 10px;
+  font-weight: 650;
+  color: #2452b3 !important;
+  margin-bottom: 5px;
+  text-align: right;
+}
+.sim-cell-slot .paper-wrap {
+  box-shadow: none;
+  border: 1px solid #e2e8f0;
+  display: block;
+}
+.sim-hwpx-note {
+  font-size: 11px;
+  line-height: 1.55;
+  color: #2c3e58 !important;
+  word-break: keep-all;
+}
+.sim-hwpx-note ul {
+  margin: 5px 0 0;
+  padding-left: 16px;
+}
+
+/* Phase 2: SVG Diet 3-Profile Selector in Export Popover & Export Preview Modal */
+.export-prof-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+}
+.export-prof-row select {
+  width: 132px;
+  padding: 3px 6px;
+  font-size: 11.5px;
+}
+.svg-diet-box {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--plate-line);
+  border-radius: var(--radius-md);
+  background: var(--plate-elevated);
+}
+.svg-diet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 12.5px;
+}
+.svg-diet-metric {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--plate-ok-bg);
+  color: var(--plate-ok);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.svg-prof-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.svg-prof-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 8px 10px;
+  text-align: left;
+  border: 1px solid var(--plate-line);
+  border-radius: var(--radius-sm);
+  background: var(--plate-surface);
+  white-space: normal;
+}
+.svg-prof-card[aria-pressed="true"] {
+  border-color: var(--plate-accent);
+  background: var(--plate-pale);
+  box-shadow: 0 0 0 1px var(--plate-accent);
+}
+.svg-prof-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+.svg-prof-save {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--plate-ok);
+}
+.svg-prof-size {
+  font-size: 11.5px;
+  color: var(--plate-muted);
+}
+.svg-diet-note {
+  margin: 7px 0 0 !important;
+  font-size: 11.5px !important;
+  color: var(--plate-muted) !important;
+}
+@media (max-width: 720px) {
+  .svg-prof-grid { grid-template-columns: 1fr; }
+}
+
 /* Responsive Breakpoints (1024px tablet & 390px mobile zero horizontal overflow) */
 @media (max-width: 1120px) {
   .wb-body { grid-template-columns: 44px 236px minmax(0, 1fr) 236px; }
