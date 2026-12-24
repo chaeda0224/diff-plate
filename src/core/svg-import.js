@@ -782,14 +782,20 @@
     const baseName = String(filename || 'imported.svg').replace(/\.svg$/i, '').replace(/[_-]+/g, ' ').trim();
     const title = parsed.title || baseName || '가져온 SVG 도식';
     const board = Core.createEmptyBoard('bento', title);
-    board.kicker = 'SVG 재작업';
-    board.face = 'freesentation';
+    if (typeof options.id === 'string' && options.id.trim()) board.id = options.id.trim();
+    board.kicker = typeof options.kicker === 'string' ? options.kicker : 'SVG 재작업';
+    board.face = typeof options.face === 'string' && Object.hasOwn(Core.FACES || {}, options.face) ? options.face : 'freesentation';
+    if (typeof options.palette === 'string' && Object.hasOwn(Core.PALETTES || {}, options.palette)) board.palette = options.palette;
+    if (options.cornerStyle === 'sharp' || options.cornerStyle === 'balanced' || options.cornerStyle === 'soft') board.cornerStyle = options.cornerStyle;
+    if (options.ragMode === 'off' || options.ragMode === 'natural' || options.ragMode === 'editorial') board.ragMode = options.ragMode;
+    if (Number.isInteger(options.mm) && options.mm >= 60 && options.mm <= 350) board.mm = options.mm;
+    if ([150, 300, 600].includes(options.dpi)) board.dpi = options.dpi;
     board.scene = parsed.scene;
     board.sourceMeta = {
       format: 'svg',
       originalName: String(filename || 'imported.svg'),
       importedAt: typeof options.importedAt === 'string' ? options.importedAt : new Date().toISOString().slice(0, 19) + 'Z',
-      protectOriginal: true
+      protectOriginal: options.protectOriginal ?? true
     };
     Core.createRevisionSnapshot(board, { rev: 0, label: 'v0-원본', locked: true, createdAt: board.sourceMeta.importedAt });
     return board;

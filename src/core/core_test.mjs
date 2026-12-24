@@ -133,7 +133,7 @@ for (const file of ['build.mjs', 'README.md']) {
   assert.equal(C.hasPrivate(src), false, file + ' 개인정보 형식 후보');
 }
 for (const cleanFile of [
-  'docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg', 'src/core/good-rag.js',
+  'docs/layer-svg-spec-v1.md', 'examples/pilot-layer-diagram.svg', 'examples/sample-did-editorial.svg', 'src/core/good-rag.js',
   'src/core/roundtrip.js', 'src/core/text-to-plate.js', 'src/core/print-reflow.js', 'src/core/svg-optimize.js',
   'src/core/master-tokens.js', 'src/core/zip-bundle.js', 'src/core/text-balance.js', 'src/core/ai-bridge.js',
   'src/ui/app.js', 'src/ui/styles.css'
@@ -1559,3 +1559,85 @@ const bakedSharpSvg = C.serializeSVGForExport(bakedSharp, null, { svgProfile: 'h
 assert.deepEqual(findNonZeroRectRadii(bakedSharpSvg), [], 'baked scene board with sharp cornerStyle must have 0 non-zero rx/ry on rect');
 
 console.log(`완전 직각(r=0) 전수 검증 : 11종 엔진·36종 카탈로그·scene(카드/레일/그래픽/rawSvg/임포트/Bake)·Pattern C 기본정렬 통과 (비-0 rx/ry 0건, 검사 rect ${auditedRectCount}+개)`);
+
+// =========================================================================
+// Sample B Editorial DiD Model: Catalog (41 = 36+3+2), True Sharp (r=0), Print/BW/PII/Roundtrip
+// =========================================================================
+
+// 1) Catalog dynamic count consistency for 41 templates (36+3+2)
+const sum41 = C.formatCatalogSummary({ generalCount: C.DIAGRAM_TEMPLATES.length, reportCount: reportExamplesJson.length, pilotCount: 2 });
+assert.equal(sum41.total, 41);
+assert.equal(sum41.short, '36+3+2');
+assert.equal(sum41.detail, '총 41종 (범용 36 + 보고서 예시 3 + 레이어 예시 2)');
+assert.equal(sum41.heading, '카탈로그 · 총 41종 (36+3+2)');
+
+// 2) Source SVG public hygiene & r=0 verification
+const didRawSvg = readFileSync(join(root, 'examples/sample-did-editorial.svg'), 'utf8');
+assert.equal(C.hasPrivate(didRawSvg), false, 'sample-did-editorial.svg must have 0 PII candidates');
+assert.equal(didRawSvg.includes('\u2014'), false, 'sample-did-editorial.svg must not contain em-dash');
+assert.equal(didRawSvg.includes('/Us' + 'ers/'), false, 'sample-did-editorial.svg must not contain local paths');
+assert.deepEqual(findNonZeroRectRadii(didRawSvg), [], 'sample-did-editorial.svg source must have 0 non-zero rx/ry on rect');
+for (const layerName of ['header', 'transition', 'did-chart', 'did-spec', 'timeline-result', 'footer-grid']) {
+  assert.ok(didRawSvg.includes('id="layer-' + layerName + '"'), 'sample-did-editorial.svg must include layer-' + layerName);
+}
+
+// 3) Board import with Pattern C + Paperlogy/Freesentation + sharp + natural + 160mm/300dpi
+const didBoard = C.importSvgToBoard(didRawSvg, 'sample-did-editorial.svg', {
+  id: 'sample-did-editorial',
+  kicker: '보고서 예시',
+  palette: 'pattern-c',
+  face: 'paperlogy-freesentation',
+  cornerStyle: 'sharp',
+  ragMode: 'natural',
+  mm: 160,
+  dpi: 300,
+  protectOriginal: false
+});
+assert.ok(didBoard && didBoard.scene, 'sample-did-editorial board must import into scene');
+assert.ok(C.validBoard(didBoard), 'sample-did-editorial board must pass schema validation');
+assert.equal(didBoard.palette, 'pattern-c');
+assert.equal(didBoard.face, 'paperlogy-freesentation');
+assert.equal(didBoard.cornerStyle, 'sharp');
+assert.equal(didBoard.ragMode, 'natural');
+assert.equal(didBoard.mm, 160);
+assert.equal(didBoard.dpi, 300);
+assert.ok(didBoard.scene.layers.length >= 7, 'sample-did-editorial must have >= 7 layers');
+assert.equal(didBoard.scene.edges.length, 2, 'sample-did-editorial must have 2 dynamic connector edges');
+
+const didProj = C.validateProject({ version: 5, name: '시안 B DiD 검증', activeBoardId: didBoard.id, boards: [didBoard] });
+assert.ok(didProj);
+assert.equal(C.screenProject(didProj, { mode: 'strict' }).ok, true, 'sample-did-editorial must pass strict PII screening');
+
+// 4) Layout audit, print metrics, BW contrast, r=0 render/export, hwpx-lite IR roundtrip
+const didAudit = C.auditSceneLayout(didBoard);
+assert.deepEqual(didAudit, [], 'sample-did-editorial must have 0 auditSceneLayout issues, got: ' + JSON.stringify(didAudit));
+const didMeasured = C.measureSceneLayout(didBoard);
+assert.deepEqual(didMeasured.overflow, [], 'sample-did-editorial must have 0 text overflow');
+const didMetrics = C.analyzePrintMetrics(didBoard);
+assert.ok(didMetrics.minFontPt >= 9.0, 'sample-did-editorial minFontPt must be >= 9.0pt, got ' + didMetrics.minFontPt);
+assert.ok(didMetrics.minStrokePt >= 0.75, 'sample-did-editorial minStrokePt must be >= 0.75pt, got ' + didMetrics.minStrokePt);
+assert.equal(didMetrics.bwContrast.ok, true, 'sample-did-editorial BW contrast must pass');
+assert.ok(didMetrics.bwContrast.minRatio >= 3.0, 'sample-did-editorial BW minRatio must be >= 3.0, got ' + didMetrics.bwContrast.minRatio);
+
+const didRenderedEdit = C.renderBoardSVG(didBoard, { asString: true, editing: true });
+assert.deepEqual(findNonZeroRectRadii(didRenderedEdit), [], 'sample-did-editorial editing SVG must have 0 non-zero rx/ry');
+const didExportedLite = C.serializeSVGForExport(didBoard, null, { svgProfile: 'hwpx-lite', embedIR: true });
+assert.deepEqual(findNonZeroRectRadii(didExportedLite), [], 'sample-did-editorial hwpx-lite SVG must have 0 non-zero rx/ry');
+assert.equal(C.hasPrivate(didExportedLite.replace(/<defs\b[^>]*>[\s\S]*?<\/defs>/g, '')), false, 'exported DiD SVG must be PII-clean');
+
+const didRestored = C.extractIRFromSVG(didExportedLite);
+assert.equal(didRestored.ok, true);
+assert.equal(didRestored.found, true);
+assert.equal(didRestored.board.palette, 'pattern-c');
+assert.equal(didRestored.board.face, 'paperlogy-freesentation');
+assert.equal(didRestored.board.cornerStyle, 'sharp');
+assert.equal(didRestored.board.ragMode, 'natural');
+assert.equal(didRestored.board.scene.nodes.length, didBoard.scene.nodes.length);
+assert.equal(didRestored.board.scene.edges.length, didBoard.scene.edges.length);
+
+// 5) Catalog registration check in app.js source
+const appSrc = readFileSync(join(root, 'src/ui/app.js'), 'utf8');
+assert.ok(appSrc.includes("id: 'sample-did-editorial'"), 'app.js must register sample-did-editorial in catalog');
+assert.ok(appSrc.includes('데이터 저널리즘 · 정책효과 분석 모형 (DiD)'), 'app.js must display DiD editorial sample title');
+
+console.log(`시안 B 에디토리얼 DiD 샘플 검증 : 카탈로그 41종(36+3+2)·직각(r=0)·최소 ${didMetrics.minFontPt.toFixed(2)}pt·흑백최소대비 ${didMetrics.bwContrast.minRatio}:1·PII 0건·hwpx-lite 라운드트립 100% 통과`);

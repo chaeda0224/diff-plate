@@ -174,8 +174,8 @@
     }
     const firstFamily = approximation.split(',', 1)[0].trim().replace(/["']/g, '');
     const bold = Number(weight) >= 600;
-    const advances = /^Pretendard(?: Variable)?$/i.test(firstFamily) ? fontAdvances[bold ? 'pretendardBold' : 'pretendard'] :
-      /^Freesentation(?:\s|$)/i.test(firstFamily) ? fontAdvances[bold ? 'freesentationBold' : 'freesentation'] : null;
+    const advances = /^(?:Pretendard(?: Variable)?|Paperlogy|페이퍼로지)$/i.test(firstFamily) ? fontAdvances[bold ? 'pretendardBold' : 'pretendard'] :
+      /^(?:(?:diff\.plate\s+)?Freesentation(?:\s|$)|프리젠테이션)/i.test(firstFamily) ? fontAdvances[bold ? 'freesentationBold' : 'freesentation'] : null;
     if (!advances) return value => widthOf(value, size);
     return value => graphemes(value.normalize('NFC')).reduce((width, glyph) => {
       const ascii = glyph.length === 1 ? advances.ascii[glyph.charCodeAt(0) - 32] : undefined;
@@ -2230,7 +2230,7 @@
     const fontInfo = visible ? graphicFont(ctx, weight, node.role || '') : { family: ctx.face.titleStack, measureFamily: ctx.face.titleStack };
     const family = fontInfo.family;
     const measureFamily = fontInfo.measureFamily;
-    const measure = textMeasure(size, measureFamily, weight, ctx.face.titleStack);
+    const measure = textMeasure(size, measureFamily, weight, measureFamily);
     const baseLines = visible ? wrapGraphicText(title, w, measure) : [];
     let ragResult = null;
     const useRagEngine = visible && (ctx.ragMode !== 'off' || Boolean(ctx.ragAudit)) && typeof Core.computeGoodRagLines === 'function';

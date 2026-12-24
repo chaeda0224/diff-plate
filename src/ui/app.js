@@ -101,18 +101,45 @@
   const sceneTextLimits = { title: 500, body: 5000, number: 16, label: 160 };
 
   const reportExamples = C.REPORT_TEMPLATES || [];
-  const pilotExamples = C.PILOT_LAYER_SVG ? (() => {
+  const pilotExamples = [];
+  if (C.DID_EDITORIAL_SVG) {
+    const didBoard = C.importSvgToBoard(C.DID_EDITORIAL_SVG, 'sample-did-editorial.svg', {
+      id: 'sample-did-editorial',
+      kicker: '보고서 예시',
+      palette: 'pattern-c',
+      face: 'paperlogy-freesentation',
+      cornerStyle: 'sharp',
+      ragMode: 'natural',
+      mm: 160,
+      dpi: 300,
+      protectOriginal: false
+    });
+    if (didBoard) {
+      pilotExamples.push({
+        id: 'sample-did-editorial',
+        name: '데이터 저널리즘 · 정책효과 분석 모형 (DiD)',
+        category: '보고서 예시',
+        desc: '이중차분법(DiD) 정책효과 분석 모형 · Pattern C 공공 네이비 · 직각(0px) · Layer SVG Spec v1',
+        kind: didBoard.kind,
+        tags: ['보고서', '데이터저널리즘', 'DiD', '정책효과', '직각', '레이어'],
+        board: didBoard
+      });
+    }
+  }
+  if (C.PILOT_LAYER_SVG) {
     const b = C.importSvgToBoard(C.PILOT_LAYER_SVG, 'pilot-layer-diagram.svg');
-    return b ? [{
-      id: 'pilot-layer-diagram',
-      name: '연구과제 3단계 추진체계 (레이어 SVG)',
-      category: '보고서 예시',
-      desc: 'Layer SVG Spec v1 합성 파일럿(5레이어·9그룹·동적 화살표)',
-      kind: b.kind,
-      tags: ['보고서', '레이어', '파일럿', '화살표'],
-      board: b
-    }] : [];
-  })() : [];
+    if (b) {
+      pilotExamples.push({
+        id: 'pilot-layer-diagram',
+        name: '연구과제 3단계 추진체계 (레이어 SVG)',
+        category: '보고서 예시',
+        desc: 'Layer SVG Spec v1 합성 파일럿(5레이어·9그룹·동적 화살표)',
+        kind: b.kind,
+        tags: ['보고서', '레이어', '파일럿', '화살표'],
+        board: b
+      });
+    }
+  }
   const allTemplates = [
     ...pilotExamples,
     ...reportExamples.map(t => ({ ...t, category: '보고서 예시', kind: t.board.kind, tags: ['보고서', '조판'] })),

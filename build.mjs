@@ -12,7 +12,7 @@ const files = [
   'src/core/icons.js', 'src/core/good-rag.js', 'src/core/renderer.js', 'src/ui/styles.css', 'src/ui/storage.js', 'src/ui/app.js',
   'assets/diff-plate-wordmark.svg', 'assets/diff-plate-wordmark-dark.svg', 'assets/diff-plate-icon.svg',
   'vendor/icons/catalog.json', 'vendor/icons/NOTICE.txt', 'src/core/editorial-fonts.js', 'src/core/report-examples.json',
-  'examples/pilot-layer-diagram.svg'
+  'examples/pilot-layer-diagram.svg', 'examples/sample-did-editorial.svg'
 ];
 const contents = [];
 for (const name of files) {
@@ -25,7 +25,7 @@ const [
   masterTokensModule, zipBundleModule, textBalanceModule, aiBridgeModule,
   icons, goodRag, renderer, styles, uiStorage, source,
   wordmarkLight, wordmarkDark, icon, iconCatalog, notices, editorialFonts, editorialExamples,
-  pilotLayerSvg
+  pilotLayerSvg, didEditorialSvg
 ] = contents;
 const quoteForScript = value => JSON.stringify(value).replace(/</g, '\\u003c');
 const iconScript = icons + '\nDiffPlateCore.installIconCatalog(' +
@@ -52,8 +52,10 @@ const reportTemplates = examples.map(({ id, name, category, desc }, index) => ({
   id, name, category, desc, board: reportProject.boards[index]
 }));
 if (Core.hasPrivate(pilotLayerSvg)) throw new Error('합성 파일럿 레이어 SVG에 개인정보 형식 후보가 포함되어 있습니다.');
+if (Core.hasPrivate(didEditorialSvg)) throw new Error('에디토리얼 DiD 레이어 SVG에 개인정보 형식 후보가 포함되어 있습니다.');
 const reportScript = 'DiffPlateCore.REPORT_TEMPLATES = ' + quoteForScript(reportTemplates) + ';\n' +
-  'DiffPlateCore.PILOT_LAYER_SVG = ' + quoteForScript(pilotLayerSvg) + ';';
+  'DiffPlateCore.PILOT_LAYER_SVG = ' + quoteForScript(pilotLayerSvg) + ';\n' +
+  'DiffPlateCore.DID_EDITORIAL_SVG = ' + quoteForScript(didEditorialSvg) + ';';
 const placeholders = [
   ['<!-- __DIFF_PLATE_WORDMARK_LIGHT__ -->', wordmarkLight],
   ['<!-- __DIFF_PLATE_WORDMARK_DARK__ -->', wordmarkDark]
