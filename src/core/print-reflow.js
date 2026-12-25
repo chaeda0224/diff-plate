@@ -97,6 +97,16 @@
       layoutNote = '2열 순환·허브 재배치';
     } else if (next.kind === 'kpi' && next.kpi) {
       layoutNote = '컴팩트 성과판 재배치';
+    } else if (next.kind === 'waterfall' && next.waterfall) {
+      layoutNote = '폭포·누적바 세로 적층 재배치';
+    } else if (next.kind === 'slope' && next.slope) {
+      layoutNote = '슬로프·유닛 세로 적층 재배치';
+    } else if (next.kind === 'skyline' && next.skyline) {
+      layoutNote = '스카이라인·지층 컴팩트 재배치';
+    } else if (next.kind === 'sankey' && next.sankey) {
+      layoutNote = '생키·스펙트럼 세로 적층 재배치';
+    } else if (next.kind === 'lollipop' && next.lollipop) {
+      layoutNote = '롤리팝·표본유닛 컴팩트 재배치';
     }
 
     return {
@@ -104,7 +114,7 @@
       active: true,
       profile,
       layoutNote,
-      targetMinFontPt: 8.0
+      targetMinFontPt: Core.EDITORIAL_ENGINE_KINDS.includes(board.kind) ? 9 : 8
     };
   }
 

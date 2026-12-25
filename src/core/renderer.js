@@ -32,7 +32,7 @@
   });
   const polyline = (points, color, dash, width) => strokePath(points.map(([x, y], index) => (index ? 'L' : 'M') + round(x) + ',' + round(y)).join(' '), color, dash, width);
 
-  function arrowHead(start, end, color, size = 10.5, triangle = false) {
+  function arrowHead(start, end, color, size = 10.5, triangle = false, roundPoints = !triangle) {
     const distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
     if (!distance || !size) return '';
     const dx = (end[0] - start[0]) / distance;
@@ -46,7 +46,7 @@
       [x - dx * size - dy * wing, y - dy * size + dx * wing]
     ];
     if (!triangle) points.splice(2, 0, [x - dx * notch, y - dy * notch]);
-    return tag('polygon', { points: (triangle ? points.flat() : points.flat().map(round)).join(','), fill: color });
+    return tag('polygon', { points: (roundPoints ? points.flat().map(round) : points.flat()).join(','), fill: color });
   }
 
   function toward(start, end, distance, maxShare) {
@@ -3134,6 +3134,12 @@
     return tag('metadata', { id: 'icon-attribution' }, escape([...credits, Core.iconNotices].join('\n\n')));
   }
 
+  const editorialHelpers = {
+    WIDTH, bound, round, rowsOf, escape, tag, rect, line, strokePath, polyline,
+    arrowHead: (a, b, color, size, triangle) => arrowHead(a, b, color, size, triangle, true),
+    textMeasure, field, compose, resolveFieldFont
+  };
+
   const engines = {
     process: processEngine, matrix: matrixEngine, compare: compareEngine, cycle: cycleEngine,
     hierarchy: hierarchyEngine, hybrid: hybridEngine, kpi: kpiEngine, bento: bentoEngine,
@@ -3148,8 +3154,11 @@
     const activeBoard = reflow.board;
     const ctx = context(activeBoard, { ...options, reflow });
     ctx.usedPacks = new Set();
-    const head = scene ? { y: 0, markup: '' } : header(ctx);
-    const body = scene ? renderScene(ctx, scene) : engines[activeBoard.kind](ctx, head.y);
+    const isEditorial = Boolean(Core.EDITORIAL_ENGINES && Object.hasOwn(Core.EDITORIAL_ENGINES, activeBoard.kind));
+    const head = scene ? { y: 0, markup: '' }
+      : (isEditorial && typeof Core.renderEditorialHeader === 'function' ? Core.renderEditorialHeader(ctx, editorialHelpers) : header(ctx));
+    const body = scene ? renderScene(ctx, scene)
+      : (isEditorial ? Core.EDITORIAL_ENGINES[activeBoard.kind](ctx, head.y, editorialHelpers) : engines[activeBoard.kind](ctx, head.y));
     const height = scene ? scene.height : Math.ceil(body.y + ctx.margin);
     const notices = options.forExport && options.includeNotices !== false ? iconAttribution(ctx) : '';
     const usesEditorial = ctx.editorialWeights.size > 0 || activeBoard.face === 'freesentation' || activeBoard.face === 'reportPair';
@@ -3193,6 +3202,21 @@
     if (!parsed) throw new Error('템플릿을 자유 배치로 변환할 수 없습니다.');
     const baked = Core.normalizeBoard(board);
     baked.scene = parsed.scene;
+    // Imported estimates can be narrower than the numeric display face. Keep each
+    // anchor fixed when fitting the original lines to the scene font.
+    if (Core.EDITORIAL_ENGINE_KINDS.includes(board.kind)) {
+      const ctx = context(baked, {});
+      for (const node of baked.scene.nodes) {
+        if (node.graphic?.kind !== 'text') continue;
+        const weight = node.graphic.fontWeight;
+        const { measureFamily } = graphicFont(ctx, weight, node.role || '');
+        const measure = textMeasure(node.titleSize, measureFamily, weight);
+        const width = Math.min(WIDTH, Math.max(node.w, ...node.title.split('\n').map(line => Math.ceil(measure(line)) + 4)));
+        const shift = node.align === 'center' ? 0.5 : node.align === 'right' ? 1 : 0;
+        node.x = bound(node.x - (width - node.w) * shift, 0, WIDTH - width);
+        node.w = width;
+      }
+    }
     return baked;
   }
 
@@ -3262,9 +3286,14 @@
     const warnings = [];
     const overflow = Number(attribute(svg, 'data-scene-overflow')) || 0;
     if (overflow) warnings.push('카드 안전여백 부족 · ' + overflow + '곳');
+    const isEditorialKind = Boolean(Core.EDITORIAL_ENGINE_KINDS && Core.EDITORIAL_ENGINE_KINDS.includes(board.kind));
     if (tier === 'full') {
-      if (minFontPt < 10) warnings.push('최소 글자가 10 pt 미만입니다. 글자 크기를 키워 주세요.');
-      else if (minFontPt < 12) warnings.push('최소 글자가 12 pt 미만입니다.');
+      if (isEditorialKind) {
+        if (minFontPt < 9.0) warnings.push('최소 글자가 9.0 pt 미만입니다. 글자 크기를 키워 주세요.');
+      } else {
+        if (minFontPt < 10) warnings.push('최소 글자가 10 pt 미만입니다. 글자 크기를 키워 주세요.');
+        else if (minFontPt < 12) warnings.push('최소 글자가 12 pt 미만입니다.');
+      }
     } else if (minFontPt < SMALL_FONT_PT) {
       warnings.push('초소형 축소 시 가독성 위험 · 축소 고가독성 모드를 켜거나 항목을 줄여 주세요');
     }

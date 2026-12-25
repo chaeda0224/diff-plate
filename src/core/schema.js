@@ -48,8 +48,14 @@
     bento: '벤토 그리드',
     timeline: '타임라인·로드맵',
     swimlane: '스윔레인·RACI',
-    layers: '레이어·하우스 체계'
+    layers: '레이어·하우스 체계',
+    waterfall: '에디토리얼 폭포·분할바',
+    slope: '슬로프그래프·와플 유닛',
+    skyline: '스카이라인·지층 단면',
+    sankey: '비례 생키·발산 스펙트럼',
+    lollipop: '빅넘버·롤리팝 표본유닛'
   };
+  const EDITORIAL_ENGINE_KINDS = ['waterfall', 'slope', 'skyline', 'sankey', 'lollipop'];
 
   const statuses = ['normal', 'highlight', 'check'];
   const tones = ['auto', 'navy', 'blue', 'mint', 'white', 'check'];
@@ -317,7 +323,36 @@
       cycle: { mode: 'cycle', centerTitle: '', centerSub: '', arrowDir: 'both', nodes: [] },
       timeline: { mode: 'milestone', periodLabel: '', axisLabels: [], tracks: [], events: [] },
       swimlane: { orientation: 'horizontal', stages: [], lanes: [], steps: [], handoffs: [] },
-      layers: { mode: 'house', roof: { label: '', sub: '' }, pillars: [], tiers: [], sideLabel: '' }
+      layers: { mode: 'house', roof: { label: '', sub: '' }, pillars: [], tiers: [], sideLabel: '' },
+      waterfall: {
+        kpis: [], bars: [], baselineLabel: '', stackedTitle: '', stackedSub: '',
+        refPinValue: 0, refPinLabel: '', segments: [],
+        bridgeTitle: '', bridgeTop: '', bridgeLeft: '', bridgeRight: '', columns: []
+      },
+      slope: {
+        years: ['2024년', '2025년', '2026년'],
+        threshold: { value: 50, label: '50% 기준선' },
+        series: [],
+        waffle: { title: '', bigValue: '', badge: '', total: 12, filled: 0, cols: 4, summary: '', note: '' },
+        footnote: ''
+      },
+      skyline: {
+        anchorValue: '', anchorSub: '', unitLabel: '', baselineValue: 0, baselineLabel: '',
+        peakBracketLabel: '', peakIndices: [], points: [],
+        strataTitle: '', strataItems: [], leadLagLinks: [],
+        footerLabel: '', footerText: ''
+      },
+      sankey: {
+        mode: 'full', principles: [], totalLabel: '', sources: [],
+        extraSource: { label: '', sub: '', detail: '' },
+        targetLabel: '', targetSub: '',
+        spectrumTitle: '', spectrumSub: '', spectrumItems: [],
+        linkages: [], footnote: ''
+      },
+      lollipop: {
+        kpis: [], benchmarks: [50, 75], items: [], note: '',
+        takeaways: [], footerLeft: '', footerRight: ''
+      }
     };
   }
 
@@ -338,6 +373,9 @@
       revision: 1, brief: '', kind: own(BOARD_KINDS, kind) ? kind : 'bento',
       mm: 160, dpi: 300, face: 'reportPair', palette: 'cobalt', scaleMode: 'normal', ragMode: 'off', showChecks: true,
       ...cardDefaults,
+      ...(EDITORIAL_ENGINE_KINDS.includes(kind) ? {
+        palette: 'pattern-c', face: 'paperlogy-freesentation', cornerStyle: 'sharp', ragMode: 'natural'
+      } : {}),
       process: { cols: 3, steps: [], feedback: { enabled: false, fromIndex: 3, toIndex: 0, label: '' }, pillarsTitle: '', pillars: [] },
       ...newEngineDefaults(),
       bento: { skin: 'cards', cols: 2, groups: [] },
@@ -433,6 +471,102 @@
         pillars: items({ code: string, title: string, items: strings, tone: oneOf(tones.slice(1)), status }, 'id', optionalIcon),
         tiers: items({ code: string, title: string, sub: string, items: strings, tone: oneOf(tones.slice(1)), status }, 'id', optionalIcon),
         sideLabel: string
+      },
+      optional: {}
+    },
+    waterfall: {
+      required: {
+        kpis: value => listOf(value, item => fields(item, { value: string, label: string, sub: string })),
+        bars: value => listOf(value, item => fields(item, { label: string, sub: string, value: Number.isFinite, delta: string })),
+        baselineLabel: string,
+        stackedTitle: string,
+        stackedSub: string,
+        refPinValue: Number.isFinite,
+        refPinLabel: string,
+        segments: value => listOf(value, item => fields(item, { label: string, value: Number.isFinite, tone: oneOf(tones.slice(1)) })),
+        bridgeTitle: string,
+        bridgeTop: string,
+        bridgeLeft: string,
+        bridgeRight: string,
+        columns: value => listOf(value, item => fields(item, { code: string, title: string, body: string }))
+      },
+      optional: {}
+    },
+    slope: {
+      required: {
+        years: strings,
+        threshold: value => value === null || fields(value, { value: Number.isFinite, label: string }),
+        series: value => listOf(value, item => fields(item, {
+          name: string, delta: string, tone: oneOf(tones.slice(1)),
+          values: v => listOf(v, Number.isFinite), fractions: strings
+        })),
+        waffle: value => fields(value, {
+          title: string, bigValue: string, badge: string,
+          total: v => integer(v, 0, 100), filled: v => integer(v, 0, 100), cols: v => integer(v, 1, 12),
+          summary: string, note: string
+        }) && optionalFields(value, { numbered: boolean }),
+        footnote: string
+      },
+      optional: {}
+    },
+    skyline: {
+      required: {
+        anchorValue: string,
+        anchorSub: string,
+        unitLabel: string,
+        baselineValue: Number.isFinite,
+        baselineLabel: string,
+        peakBracketLabel: string,
+        peakIndices: value => listOf(value, nonnegative),
+        points: value => listOf(value, item => fields(item, { label: string, value: Number.isFinite })),
+        strataTitle: string,
+        strataItems: value => listOf(value, item => fields(item, { label: string, cohort: string, value: string, highlight: boolean })),
+        leadLagLinks: value => listOf(value, item => fields(item, { fromIdx: nonnegative, toIdx: nonnegative })),
+        footerLabel: string,
+        footerText: string
+      },
+      optional: {}
+    },
+    sankey: {
+      required: {
+        principles: value => listOf(value, item => fields(item, { title: string, sub: string })),
+        totalLabel: string,
+        sources: value => listOf(value, item => fields(item, {
+          label: string, value: Number.isFinite, tone: oneOf(tones.slice(1)),
+          detailTitle: string, detailMeta: string, detailLines: strings
+        })),
+        extraSource: value => value === null || fields(value, { label: string, sub: string, detail: string }),
+        targetLabel: string,
+        targetSub: string,
+        spectrumTitle: string,
+        spectrumSub: string,
+        spectrumItems: value => listOf(value, item => fields(item, { grade: string, value: Number.isFinite, label: string })),
+        linkages: value => listOf(value, item => fields(item, { code: string, title: string, highlight: string, lines: strings })),
+        footnote: string
+      },
+      optional: {
+        mode: oneOf(['full', 'standalone']),
+        standalone: value => value === null || fields(value, {
+          promoTitle: string, promoValue: string, promoSub: string, promoGaugePct: range(0, 100),
+          selectTitle: string, selectFilled: v => integer(v, 0, 100), selectTotal: v => integer(v, 1, 100),
+          selectCols: v => integer(v, 1, 10), selectSub: string,
+          timelineTitle: string,
+          timelineItems: v => listOf(v, item => fields(item, { period: string, title: string, desc: string }))
+        })
+      }
+    },
+    lollipop: {
+      required: {
+        kpis: value => listOf(value, item => fields(item, { value: string, label: string, sub: string })),
+        benchmarks: value => listOf(value, Number.isFinite),
+        items: value => listOf(value, item => fields(item, {
+          label: string, value: range(0, 100), filled: nonnegative, total: v => integer(v, 0, 1000),
+          fractionLabel: string, tone: oneOf(tones.slice(1))
+        })),
+        note: string,
+        takeaways: value => listOf(value, item => fields(item, { code: string, title: string, body: string })),
+        footerLeft: string,
+        footerRight: string
       },
       optional: {}
     }
@@ -1128,6 +1262,33 @@
       for (const t of ly.tiers) {
         section([t.code, t.title].filter(Boolean).join(' '), [t.sub, ...t.items].filter(Boolean));
       }
+    } else if (board.kind === 'waterfall') {
+      const wf = board.waterfall;
+      section('핵심 지표', wf.kpis.map(k => lines(k.value, k.label, k.sub)));
+      section(wf.baselineLabel || '조건별 변화', wf.bars.map(b => lines(b.label, b.value + '%', b.delta)));
+      section(wf.stackedTitle || '구성 비중', wf.segments.map(s => lines(s.label, s.value + '%')));
+      section('판단 근거', wf.columns.map(c => lines([c.code, c.title].filter(Boolean).join(' '), c.body)));
+    } else if (board.kind === 'slope') {
+      const sl = board.slope;
+      section('추이 지표', sl.series.map(s => lines(s.name, s.delta, s.fractions.join(' · '))));
+      if (sl.waffle?.title || sl.waffle?.bigValue) {
+        add(rootId, lines(sl.waffle.title, sl.waffle.bigValue, sl.waffle.summary));
+      }
+    } else if (board.kind === 'skyline') {
+      const sk = board.skyline;
+      if (sk.anchorValue || sk.anchorSub) add(rootId, lines(sk.anchorValue, sk.anchorSub), { tone: 'navy' });
+      section(sk.unitLabel || '구간 추이', sk.points.map(p => lines(p.label, String(p.value))));
+      section(sk.strataTitle || '코호트 단면', sk.strataItems.map(s => lines(s.label, s.cohort, s.value)));
+    } else if (board.kind === 'sankey') {
+      const sn = board.sankey;
+      section(sn.totalLabel || '원천 항목', sn.sources.map(s => lines(s.label, String(s.value), s.detailTitle)));
+      section(sn.spectrumTitle || '차등 스펙트럼', sn.spectrumItems.map(s => lines(s.grade, s.label)));
+      section('연계 활용', sn.linkages.map(l => lines(l.title, l.highlight, l.lines)));
+    } else if (board.kind === 'lollipop') {
+      const lo = board.lollipop;
+      section('핵심 지표', lo.kpis.map(k => lines(k.value, k.label, k.sub)));
+      section('항목별 분포', lo.items.map(it => lines(it.label, it.value + '%', it.fractionLabel)));
+      section('시사점', lo.takeaways.map(t => lines([t.code, t.title].filter(Boolean).join(' '), t.body)));
     } else {
       const kpi = board.kpi;
       section(kpi.pillarsTitle, kpi.pillars.map(item => lines(item.title, item.sub)));
@@ -1209,6 +1370,10 @@
     const kind = own(BOARD_KINDS, options.kind) ? options.kind : base?.kind || 'bento';
     const board = base ? clone({ ...newEngineDefaults(), ...cardDefaults, ...base }) : createEmptyBoard(kind, options.title);
     board.kind = kind;
+    if (EDITORIAL_ENGINE_KINDS.includes(kind)) {
+      board[kind] = newEngineDefaults()[kind];
+      board.kicker = '수치 예시 · 구조 편집에서 실제 값 입력';
+    }
     if (named(options.title)) board.title = options.title.trim();
     if (own(PALETTES, options.palette)) board.palette = options.palette;
     const entries = [];
@@ -1372,6 +1537,31 @@
         id: 'ly' + (index + 1), code: entry.code || sequence(index), title: entry.text, sub: '',
         items: summary(entry), tone: ['navy', 'blue', 'mint', 'white'][index % 4], status: statusesFor(entry)
       }));
+    } else if (kind === 'waterfall') {
+      board.waterfall.bars = top.slice(0, 4).map((entry, index) => ({
+        label: entry.text, sub: summary(entry)[0] || '', value: Math.max(10, 80 - index * 15), delta: index ? '-15%p' : ''
+      }));
+      board.waterfall.columns = top.slice(0, 4).map((entry, index) => ({
+        code: sequence(index), title: entry.text, body: summary(entry).join(' ')
+      }));
+    } else if (kind === 'slope') {
+      board.slope.series = top.slice(0, 3).map((entry, index) => ({
+        name: entry.text, delta: '+30%p ↑', tone: ['navy', 'blue', 'mint'][index % 3],
+        values: [25 + index * 5, 40 + index * 5, 55 + index * 5], fractions: [10, 16, 22].map(v => (v + index * 2) + '/40')
+      }));
+    } else if (kind === 'skyline') {
+      board.skyline.points = top.map((entry, index) => ({ label: entry.text.slice(0, 8), value: index + 2 }));
+    } else if (kind === 'sankey') {
+      board.sankey.sources = top.slice(0, 4).map((entry, index) => ({
+        label: entry.text, value: Math.floor(100 / Math.min(4, top.length)) + (index < 100 % Math.min(4, top.length) ? 1 : 0),
+        tone: ['navy', 'blue', 'mint', 'white'][index % 4],
+        detailTitle: entry.text, detailMeta: '', detailLines: summary(entry)
+      }));
+    } else if (kind === 'lollipop') {
+      board.lollipop.items = top.map((entry, index) => ({
+        label: entry.text, value: Math.max(5, 20 - index * 4) * 4, filled: Math.max(5, 20 - index * 4), total: 25,
+        fractionLabel: Math.max(5, 20 - index * 4) + '/25명', tone: ['navy', 'blue', 'mint', 'white'][index % 4]
+      }));
     } else {
       board.kpi.pillars = top.map(entry => ({ id: label(entry, 'k'), title: entry.text, sub: summary(entry).join('\n'), status: statusesFor(entry) }));
     }
@@ -1379,12 +1569,16 @@
   }
 
   function summarizeItems(before, after, label, changes, key = 'id') {
-    const previous = byId(before, key);
-    const current = byId(after, key);
-    const added = after.filter(item => !previous.has(item[key])).length;
-    const removed = before.filter(item => !current.has(item[key])).length;
-    const changed = after.filter(item => previous.has(item[key]) && JSON.stringify(previous.get(item[key])) !== JSON.stringify(item)).length;
-    const shared = array => array.filter(item => previous.has(item[key]) && current.has(item[key])).map(item => item[key]).join(',');
+    const keyOf = (item, idx) => (item && item[key] !== undefined ? item[key] : 'idx-' + idx);
+    const previous = new Map(before.map((item, idx) => [keyOf(item, idx), item]));
+    const current = new Map(after.map((item, idx) => [keyOf(item, idx), item]));
+    const added = after.filter((item, idx) => !previous.has(keyOf(item, idx))).length;
+    const removed = before.filter((item, idx) => !current.has(keyOf(item, idx))).length;
+    const changed = after.filter((item, idx) => {
+      const k = keyOf(item, idx);
+      return previous.has(k) && JSON.stringify(previous.get(k)) !== JSON.stringify(item);
+    }).length;
+    const shared = array => array.map((item, idx) => keyOf(item, idx)).filter(k => previous.has(k) && current.has(k)).join(',');
     if (added) changes.push(label + ' ' + added + '개를 추가했습니다.');
     if (removed) changes.push(label + ' ' + removed + '개를 삭제했습니다.');
     if (changed) changes.push(label + ' ' + changed + '개의 내용 또는 표시를 수정했습니다.');
@@ -1402,7 +1596,12 @@
     kpi: { pillars: '추진 영역', leftSteps: '점검 단계', leftNotes: '확인 항목', rightBlocks: '점검 항목', kpis: '성과 지표' },
     timeline: { tracks: '트랙', events: '일정 항목' },
     swimlane: { lanes: '역할 레인', steps: '레인 단계', handoffs: '인계선' },
-    layers: { pillars: '전략 기둥', tiers: '계층 레이어' }
+    layers: { pillars: '전략 기둥', tiers: '계층 레이어' },
+    waterfall: { kpis: '핵심 빅넘버', bars: '폭포 막대', segments: '누적 분할 항목', columns: '하단 칼럼' },
+    slope: { series: '슬로프 계열' },
+    skyline: { points: '스카이라인 구간', strataItems: '지층 코호트' },
+    sankey: { principles: '운영 원칙', sources: '생키 원천 항목', spectrumItems: '스펙트럼 등급', linkages: '연계 활용' },
+    lollipop: { kpis: '핵심 빅넘버', items: '롤리팝 항목', takeaways: '시사점 칼럼' }
   };
 
   function diffBoards(oldBoard, newBoard) {
@@ -1526,14 +1725,30 @@
     for (const [engine, lists] of Object.entries(engineListings)) {
       const beforeObj = baseBoard[engine] ?? defaults[engine];
       const afterObj = currentBoard[engine] ?? defaults[engine];
+      if (EDITORIAL_ENGINE_KINDS.includes(engine)) {
+        // Non-list settings (e.g. threshold, waffle and standalone fields) also
+        // need a field-level diff when accepting a partial AI patch.
+        const visit = (field, before, after) => {
+          if (JSON.stringify(before) === JSON.stringify(after)) return;
+          if (before && after && typeof before === 'object' && typeof after === 'object') {
+            for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+              visit(field + '.' + key, before[key], after[key]);
+            }
+          } else metaChanges.push({ field, before, after });
+        };
+        for (const key of new Set([...Object.keys(beforeObj), ...Object.keys(afterObj)])) {
+          if (!own(lists, key)) visit(engine + '.' + key, beforeObj[key], afterObj[key]);
+        }
+      }
       for (const collection of Object.keys(lists)) {
         const keyField = collection === 'columns' ? 'key' : 'id';
+        const keyOf = (item, idx) => (item && item[keyField] !== undefined ? item[keyField] : 'idx-' + idx);
         const beforeList = beforeObj[collection] || [];
         const afterList = afterObj[collection] || [];
-        const beforeMap = byId(beforeList, keyField);
-        const afterMap = byId(afterList, keyField);
-        for (const item of afterList) {
-          const itemId = item[keyField];
+        const beforeMap = new Map(beforeList.map((item, idx) => [keyOf(item, idx), item]));
+        const afterMap = new Map(afterList.map((item, idx) => [keyOf(item, idx), item]));
+        afterList.forEach((item, idx) => {
+          const itemId = keyOf(item, idx);
           if (!beforeMap.has(itemId)) {
             itemChanges.push({ engine, collection, id: itemId, type: 'added', before: null, after: clone(item), changedFields: [] });
           } else {
@@ -1544,13 +1759,13 @@
               itemChanges.push({ engine, collection, id: itemId, type: 'modified', before: clone(prev), after: clone(item), changedFields });
             }
           }
-        }
-        for (const item of beforeList) {
-          const itemId = item[keyField];
+        });
+        beforeList.forEach((item, idx) => {
+          const itemId = keyOf(item, idx);
           if (!afterMap.has(itemId)) {
             itemChanges.push({ engine, collection, id: itemId, type: 'removed', before: clone(item), after: null, changedFields: [] });
           }
-        }
+        });
       }
     }
     for (const collection of ['nodes', 'edges']) {
@@ -1624,8 +1839,13 @@
       layers: ['mode', original.mode === 'governance' ? 'governance' : 'house', 'stack',
         original.mode === 'governance' ? '다층 거버넌스' : '하우스 모델', '아키텍처 스택']
     };
-    if (board.kind === 'kpi') {
-      boardA.palette = 'navy';
+    if (board.kind === 'kpi' || EDITORIAL_ENGINE_KINDS.includes(board.kind)) {
+      if (board.kind === 'sankey' && original.standalone && original.sources.length) {
+        boardA.sankey.mode = 'full';
+        boardB.sankey.mode = 'standalone';
+        return { labelA: '통합 생키+스펙트럼', labelB: '단독 스펙트럼+인사연계', boardA, boardB };
+      }
+      boardA.palette = EDITORIAL_ENGINE_KINDS.includes(board.kind) ? 'pattern-c' : 'navy';
       boardB.palette = 'mono';
       return { labelA: '컬러 시안', labelB: '흑백 대비 시안', boardA, boardB };
     }
@@ -1832,7 +2052,48 @@
       'timeline.periodLabel': '기간 머리말',
       'layers.roof.label': '상단 지붕 · 제목',
       'layers.roof.sub': '상단 지붕 · 부제',
-      'layers.sideLabel': '측면 공통 축'
+      'layers.sideLabel': '측면 공통 축',
+      'waterfall.baselineLabel': '폭포 차트 · 기준 제목',
+      'waterfall.stackedTitle': '누적 분할바 · 제목',
+      'waterfall.stackedSub': '누적 분할바 · 부제',
+      'waterfall.refPinLabel': '참조 핀 · 라벨',
+      'waterfall.bridgeTitle': '개념 연계 · 제목',
+      'waterfall.bridgeTop': '개념 연계 · 상위 요인',
+      'waterfall.bridgeLeft': '개념 연계 · 좌측 요인',
+      'waterfall.bridgeRight': '개념 연계 · 우측 요인',
+      'slope.threshold.label': '임계 기준선 · 라벨',
+      'slope.waffle.title': '유닛 매트릭스 · 제목',
+      'slope.waffle.bigValue': '유닛 매트릭스 · 대표 수치',
+      'slope.waffle.badge': '유닛 매트릭스 · 상태 배지',
+      'slope.waffle.summary': '유닛 매트릭스 · 핵심 요약',
+      'slope.waffle.note': '유닛 매트릭스 · 기준 주석',
+      'slope.footnote': '하단 주석',
+      'skyline.anchorValue': '우측 배수 앵커 · 수치',
+      'skyline.anchorSub': '우측 배수 앵커 · 부제',
+      'skyline.unitLabel': '스카이라인 · 단위 표기',
+      'skyline.baselineLabel': '평시 기준선 · 라벨',
+      'skyline.peakBracketLabel': '집중 피크 브래킷 · 라벨',
+      'skyline.strataTitle': '지층 코호트 단면 · 제목',
+      'skyline.footerLabel': '하단 대응 바 · 라벨',
+      'skyline.footerText': '하단 대응 바 · 내용',
+      'sankey.totalLabel': '생키 원천 기둥 · 합계 제목',
+      'sankey.extraSource.label': '별도 가감 항목 · 라벨',
+      'sankey.extraSource.sub': '별도 가감 항목 · 범위',
+      'sankey.extraSource.detail': '별도 가감 항목 · 설명',
+      'sankey.targetLabel': '우측 수렴 기둥 · 제목',
+      'sankey.targetSub': '우측 수렴 기둥 · 부제',
+      'sankey.spectrumTitle': '발산형 스펙트럼 · 제목',
+      'sankey.spectrumSub': '발산형 스펙트럼 · 부제',
+      'sankey.footnote': '하단 주석',
+      'sankey.standalone.promoTitle': '승진 반영 게이지 · 제목',
+      'sankey.standalone.promoValue': '승진 반영 게이지 · 비중',
+      'sankey.standalone.promoSub': '승진 반영 게이지 · 설명',
+      'sankey.standalone.selectTitle': '선발 유닛 매트릭스 · 제목',
+      'sankey.standalone.selectSub': '선발 유닛 매트릭스 · 설명',
+      'sankey.standalone.timelineTitle': '연간 포상 타임라인 · 제목',
+      'lollipop.note': '차트 하단 주석',
+      'lollipop.footerLeft': '푸터 띠 · 좌측 문구',
+      'lollipop.footerRight': '푸터 띠 · 우측 문구'
     };
     if (own(exactMap, raw)) return exactMap[raw];
 
@@ -1863,7 +2124,7 @@
     }
 
     const parts = raw.split('.');
-    const engineRoots = new Set(['process', 'matrix', 'compare', 'cycle', 'hierarchy', 'hybrid', 'kpi', 'bento', 'timeline', 'swimlane', 'layers']);
+    const engineRoots = new Set(Object.keys(BOARD_KINDS));
     let engine = '';
     let start = 0;
     if (parts.length >= 2 && engineRoots.has(parts[0]) && !/^\d+$/.test(parts[1])) {
@@ -1875,22 +2136,22 @@
       steps: engine === 'swimlane' ? '레인 단계' : '단계',
       pillars: engine === 'process' ? '원칙' : engine === 'layers' ? '전략 기둥' : '추진 영역',
       quadrants: '구획',
-      points: '좌표점',
+      points: engine === 'skyline' ? '구간' : '좌표점',
       pairs: '비교 항목',
       multiCols: '대안',
       nodes: engine === 'hierarchy' ? '위계 노드' : '노드',
       diagramNodes: '도식 노드',
       edges: '연결선',
-      columns: '표 열머리',
+      columns: engine === 'waterfall' ? '하단 칼럼' : '표 열머리',
       columnGroups: '표 상위 열머리',
       rows: '표 행',
       cells: '열',
       leftSteps: '왼쪽 단계',
       leftNotes: '확인 메모',
       rightBlocks: '오른쪽 블록',
-      kpis: '성과 지표',
+      kpis: engine === 'waterfall' || engine === 'lollipop' ? '핵심 빅넘버' : '성과 지표',
       groups: '카드 묶음',
-      items: '항목',
+      items: engine === 'lollipop' ? '롤리팝 항목' : '항목',
       tracks: '트랙',
       events: '일정',
       axisLabels: '시간축 구간',
@@ -1900,7 +2161,24 @@
       handoffs: '인계선',
       tiers: '계층',
       layers: '계층',
-      lines: '줄'
+      lines: '줄',
+      bars: '폭포 막대',
+      segments: '누적 분할 항목',
+      years: '시점',
+      series: '슬로프 계열',
+      fractions: '시점 분수',
+      values: '수치',
+      strataItems: '지층 코호트',
+      leadLagLinks: '시차 연계',
+      principles: '운영 원칙',
+      sources: '생키 원천',
+      detailLines: '세부 내용',
+      spectrumItems: '스펙트럼 등급',
+      linkages: '연계 활용',
+      timelineItems: '타임라인 단계',
+      peakIndices: '집중 구간',
+      benchmarks: '기준선',
+      takeaways: '시사점 칼럼'
     };
 
     const fieldLabels = {
@@ -1952,7 +2230,53 @@
       eyebrow: '상단 머리말',
       kicker: '상단 머리말',
       subtitle: '부제',
-      subject: '제목'
+      subject: '제목',
+      total: '전체 수', filled: '채움 수', numbered: '칸 번호 표시', cols: '열 수',
+      peakIndices: '집중 구간', fromIdx: '시작 구간', toIdx: '연결 지층',
+      refPinValue: '참조 핀 수치', baselineValue: '기준선 수치', tone: '색상',
+      promoGaugePct: '게이지 비율', selectTotal: '선발 대상 수', selectFilled: '선발 인원', selectCols: '선발 열 수',
+      baselineLabel: '기준선 라벨',
+      stackedTitle: '누적바 제목',
+      stackedSub: '누적바 부제',
+      refPinLabel: '참조 핀 라벨',
+      bridgeTitle: '개념 연계 제목',
+      bridgeTop: '상위 요인',
+      bridgeLeft: '좌측 요인',
+      bridgeRight: '우측 요인',
+      threshold: '임계 기준선',
+      waffle: '유닛 매트릭스',
+      bigValue: '대표 수치',
+      note: '주석',
+      footnote: '하단 주석',
+      anchorValue: '배수 앵커 수치',
+      anchorSub: '배수 앵커 부제',
+      unitLabel: '단위 표기',
+      peakBracketLabel: '집중 피크 브래킷',
+      strataTitle: '지층 단면 제목',
+      cohort: '코호트',
+      footerLabel: '하단 바 라벨',
+      footerText: '하단 바 문구',
+      totalLabel: '원천 합계 제목',
+      detailTitle: '세부 카드 제목',
+      detailMeta: '세부 메타',
+      detailLines: '세부 내용',
+      extraSource: '별도 가감 항목',
+      targetLabel: '수렴 기둥 제목',
+      targetSub: '수렴 기둥 부제',
+      spectrumTitle: '스펙트럼 제목',
+      spectrumSub: '스펙트럼 부제',
+      grade: '등급',
+      highlight: '강조 지표',
+      standalone: '단독판 설정',
+      promoTitle: '승진 반영 제목',
+      promoValue: '승진 반영 비중',
+      promoSub: '승진 반영 설명',
+      selectTitle: '선발 유닛 제목',
+      selectSub: '선발 유닛 설명',
+      timelineTitle: '포상 타임라인 제목',
+      fractionLabel: '표본 분수',
+      footerLeft: '푸터 좌측 문구',
+      footerRight: '푸터 우측 문구'
     };
 
     const segments = [];
@@ -1997,7 +2321,7 @@
   }
 
   Object.assign(Core, {
-    FACES, PALETTES, BOARD_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES: [],
+    FACES, PALETTES, BOARD_KINDS, EDITORIAL_ENGINE_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES: [],
     PRE_BAKE_LABEL, LAYER_SVG_SPEC_PROMPT, getLayerSvgPromptTemplate,
     hasPrivate, classifyPrivate, screenProject, screenPII, maskFinding, maskProjectFindings,
     buildExportFilename, clone, createEmptyBoard, withoutMail, validBoard, normalizeBoard,

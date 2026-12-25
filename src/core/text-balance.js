@@ -111,6 +111,25 @@
       addGroup('layers.pillars.items', pillars.map((p, i) => ({ path: 'layers.pillars.' + i + '.items', value: p.items })), 36);
       addGroup('layers.tiers.title', tiers.map((t, i) => ({ path: 'layers.tiers.' + i + '.title', value: t.title })), 22);
       addGroup('layers.tiers.items', tiers.map((t, i) => ({ path: 'layers.tiers.' + i + '.items', value: t.items })), 52);
+    } else if (kind === 'waterfall' && board.waterfall) {
+      const wf = board.waterfall;
+      addGroup('waterfall.kpis.label', (wf.kpis || []).map((k, i) => ({ path: 'waterfall.kpis.' + i + '.label', value: k.label })), 20);
+      addGroup('waterfall.bars.label', (wf.bars || []).map((b, i) => ({ path: 'waterfall.bars.' + i + '.label', value: b.label })), 18);
+      addGroup('waterfall.columns.body', (wf.columns || []).map((c, i) => ({ path: 'waterfall.columns.' + i + '.body', value: c.body })), 48);
+    } else if (kind === 'slope' && board.slope) {
+      const sl = board.slope;
+      addGroup('slope.series.name', (sl.series || []).map((s, i) => ({ path: 'slope.series.' + i + '.name', value: s.name })), 24);
+    } else if (kind === 'skyline' && board.skyline) {
+      const sk = board.skyline;
+      addGroup('skyline.strataItems.label', (sk.strataItems || []).map((s, i) => ({ path: 'skyline.strataItems.' + i + '.label', value: s.label })), 20);
+    } else if (kind === 'sankey' && board.sankey) {
+      const sn = board.sankey;
+      addGroup('sankey.sources.detailTitle', (sn.sources || []).map((s, i) => ({ path: 'sankey.sources.' + i + '.detailTitle', value: s.detailTitle })), 24);
+      addGroup('sankey.linkages.title', (sn.linkages || []).map((l, i) => ({ path: 'sankey.linkages.' + i + '.title', value: l.title })), 22);
+    } else if (kind === 'lollipop' && board.lollipop) {
+      const lo = board.lollipop;
+      addGroup('lollipop.items.label', (lo.items || []).map((it, i) => ({ path: 'lollipop.items.' + i + '.label', value: it.label })), 20);
+      addGroup('lollipop.takeaways.body', (lo.takeaways || []).map((t, i) => ({ path: 'lollipop.takeaways.' + i + '.body', value: t.body })), 52);
     }
     return groups;
   }

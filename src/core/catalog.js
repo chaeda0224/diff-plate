@@ -8,7 +8,8 @@
     { id: 'analysis', label: '비교·분석·진단', desc: '전후 비교, 다중 대안, SWOT, 우선순위, 포지셔닝, 교집합' },
     { id: 'roadmap', label: '일정·로드맵·변화추이', desc: '마일스톤, 간트, 병행 트랙, 성숙도 계단, 연혁, 깔때기' },
     { id: 'governance', label: '조직·거버넌스·협력체계', desc: '위계 조직도, 협력 허브, 과제 배정, RACI, 다층 거버넌스' },
-    { id: 'dashboard', label: '성과·지표·요약카드', desc: '성과판, 전후 증감 KPI, 벤토 요약, 실적표, 권고·배분' }
+    { id: 'dashboard', label: '성과·지표·요약카드', desc: '성과판, 전후 증감 KPI, 벤토 요약, 실적표, 권고·배분' },
+    { id: 'editorial', label: '에디토리얼·차트', desc: '조건별 낙폭, 추세, 교체 수요, 평가 흐름, 설문 분석' }
   ];
 
   const DIAGRAM_ARCHETYPES = [
@@ -21,7 +22,8 @@
     { id: 'swimlane', label: '교차기능·역할분담' },
     { id: 'layers', label: '레이어·아키텍처' },
     { id: 'hybrid', label: '도식+표·점검 결합' },
-    { id: 'dashboard', label: '대시보드·요약 그리드' }
+    { id: 'dashboard', label: '대시보드·요약 그리드' },
+    { id: 'editorial', label: '에디토리얼·차트' }
   ];
 
   const seq = index => String(index + 1).padStart(2, '0');
@@ -565,6 +567,115 @@
     }
   ];
 
+  // Synthetic editorial examples. Keep catalog names separate from print headlines.
+  function poster(id, kind, title, kicker, data) {
+    const board = makeBoard(id, kind, title, 'pattern-c', kicker);
+    Object.assign(board, { face: 'paperlogy-freesentation', cornerStyle: 'sharp', ragMode: 'natural' });
+    Object.assign(board[kind], data);
+    return board;
+  }
+  const hero = entries => entries.map(([value, label, sub]) => ({ value, label, sub }));
+  const insights = entries => entries.map(([title, body], i) => ({ code: seq(i), title, body }));
+  const acceptance = poster('ed-waterfall', 'waterfall', '비용과 거리, 서비스 동의를 가르는 두 조건', '공공서비스  /  수용성 모의 조사', {
+    kpis: hero([
+      ['68.5%', '기본 동의율', '추가 조건이 없을 때'],
+      ['49.2%', '비용 부담 시', '이용료를 일부 부담할 때'],
+      ['44.8%', '접근성 저하 시', '이동 시간까지 늘어날 때']
+    ]),
+    baselineLabel: '조건을 더할 때마다 동의율은 얼마나 낮아질까',
+    bars: [
+      { label: '기본 동의', sub: '현행 유지', value: 68.5, delta: '' },
+      { label: '비용 부담', sub: '이용료 추가', value: 49.2, delta: '-19.3%p' },
+      { label: '접근성 저하', sub: '거리 증가', value: 44.8, delta: '-4.4%p' }
+    ],
+    stackedTitle: '기본안에 대한 응답 분포', stackedSub: '전체 응답자 기준 · 단위 %',
+    refPinValue: 50, refPinLabel: '과반 기준 50%',
+    segments: [
+      { label: '동의', value: 68.5, tone: 'navy' },
+      { label: '유보', value: 17.5, tone: 'blue' },
+      { label: '반대', value: 14, tone: 'white' }
+    ],
+    bridgeTitle: '부담을 낮추는 두 가지 방법', bridgeTop: '이용 여건 개선', bridgeLeft: '요금 감면', bridgeRight: '거점 확대',
+    columns: insights([
+      ['기본 수요', '추가 부담이 없다면 세 명 중 두 명이 동의한다.'],
+      ['요금 민감도', '이용료를 내면 동의율이 과반 아래로 내려간다.'],
+      ['이동 부담', '거리가 멀어지면 동의율이 4.4%p 더 낮아진다.'],
+      ['후속 조사', '요금 감면과 거점 확대의 효과를 각각 묻는다.']
+    ])
+  });
+  const digital = poster('ed-slope', 'slope', '온라인 처리율, 3년 만에 절반을 넘다', '디지털 행정  /  전환 실적 예시', {
+    series: [
+      { name: '온라인 처리율', delta: '+33.8%p ↑', tone: 'navy', values: [22.4, 44.8, 56.2], fractions: ['112/500건', '224/500건', '281/500건'] },
+      { name: '업무 자동화율', delta: '+21.6%p ↑', tone: 'blue', values: [19.6, 37.5, 41.2], fractions: ['49/250건', '150/400건', '103/250건'] }
+    ],
+    waffle: { title: '전담팀 실적', bigValue: '12/12', badge: '전원 달성', total: 12, filled: 12, cols: 4, numbered: true,
+      summary: '모든 전담팀이 온라인 접수 창구를 개설했다.', note: '한 칸은 전담팀 한 곳을 뜻한다.' },
+    footnote: '처리율은 전체 신청 중 온라인 처리 건수, 자동화율은 전체 업무 중 자동 처리 건수로 계산했다.'
+  });
+  const infrastructure = poster('ed-skyline', 'skyline', '설비 교체 수요가 몰리는 3년', '인프라  /  10개년 모의 전망', {
+    anchorValue: '3.5×', anchorSub: '평시 대비 최대 수요', unitLabel: '연도별 교체 수요 · 단위 대',
+    baselineValue: 2, baselineLabel: '평시 2대', peakBracketLabel: '집중 교체기 · 18대', peakIndices: [4, 5, 6],
+    points: [2, 2, 2, 3, 5, 6, 7, 2, 2, 2].map((value, i) => ({ label: String(2025 + i), value })),
+    strataTitle: '도입 시기별 사전 점검', strataItems: [5, 6, 7].map((value, i) => ({
+      cohort: (2019 + i) + '년 도입', label: (2028 + i) + '년 점검', value: value + '대', highlight: i === 2
+    })),
+    leadLagLinks: [4, 5, 6].map((fromIdx, toIdx) => ({ fromIdx, toIdx })),
+    footerLabel: '조달 계획', footerText: '교체 1년 전에 설비를 점검하고, 수요가 몰리는 3년간 발주를 나눈다.'
+  });
+  const spectrum = {
+    spectrumTitle: '등급별 성과급 조정률', spectrumSub: '기준 성과급 대비 증감률',
+    spectrumItems: [15, 7, 0, -7, -15].map((value, i) => ({ grade: 'SABCD'[i], value, label: (value > 0 ? '+' : '') + value + '%' }))
+  };
+  const performanceFlow = poster('ed-sankey', 'sankey', '평가 점수가 보상으로 이어지는 과정', '성과관리  /  평가 체계 예시', {
+    ...spectrum,
+    principles: [['목표 합의', '연초에 기준 설정'], ['근거 기록', '분기별 실적 확인'], ['상호 검토', '부서 간 편차 조정'], ['결과 공유', '개인별 면담 진행']].map(([title, sub]) => ({ title, sub })),
+    totalLabel: '세 가지 평가 항목 · 기본 배점 100점',
+    sources: [
+      { label: '직무성과', value: 50, tone: 'navy', detailTitle: '목표 달성도', detailMeta: '50점', detailLines: ['정량 실적 30점 · 산출물 품질 20점'] },
+      { label: '공통역량', value: 10, tone: 'blue', detailTitle: '업무 기본기', detailMeta: '10점', detailLines: ['일정 관리 5점 · 절차 준수 5점'] },
+      { label: '협업평가', value: 40, tone: 'mint', detailTitle: '공동 과제 기여도', detailMeta: '40점', detailLines: ['동료 평가 20점 · 공동 실적 20점'] }
+    ],
+    extraSource: { label: '별도 가감', sub: '±5점 이내', detail: '특별 기여와 지연 사유를 심의해 반영' },
+    targetLabel: '종합 평가', targetSub: '기본 100점', linkages: [
+      { code: '01', title: '승진 심사', highlight: '60% 반영', lines: ['최근 3년간의 평가 평균을 적용한다.'] },
+      { code: '02', title: '직무 교육', highlight: '4명 선발', lines: ['희망자 중 역량 개발 대상을 선정한다.'] },
+      { code: '03', title: '우수 포상', highlight: '연 2회', lines: ['반기마다 공동 성과를 심사한다.'] }
+    ], footnote: '가감 점수는 기본 배점과 별도로 합산한다. 등급 확정 후 성과급 조정률을 적용한다.'
+  });
+  const rewards = poster('ed-rewards', 'sankey', '연간 성과보상과 인사 연계', '인사 운영  /  연간 보상 예시', {
+    ...spectrum, mode: 'standalone', standalone: {
+      promoTitle: '승진 심사 반영 비중', promoValue: '60%', promoGaugePct: 60, promoSub: '평가 실적 60%와 직무 경험 40%를 합산한다.',
+      selectTitle: '직무 교육 대상 선발', selectFilled: 4, selectTotal: 9, selectCols: 3, selectSub: '희망자 9명 중 4명을 선발한다.',
+      timelineTitle: '연간 포상 일정', timelineItems: [
+        { period: '3월', title: '계획 공지', desc: '선정 기준 공유' },
+        { period: '6월', title: '상반기 포상', desc: '우수 사례 선정' },
+        { period: '9월', title: '후보 추천', desc: '공동 실적 검토' },
+        { period: '12월', title: '하반기 포상', desc: '연간 결과 공유' }
+      ]
+    }, footnote: '성과급은 연간 등급으로 조정하며, 우수 사례는 반기별로 선정한다.'
+  });
+  const satisfaction = poster('ed-lollipop', 'lollipop', '이용자가 먼저 바꾸고 싶은 것', '이용자 만족도  /  모의 설문', {
+    kpis: hero([['62.4%', '설문 응답률', '조사 대상자 기준'], ['31.2%', '전환 의향', '전체 응답자 기준'], ['83.3%', '최우선 개선 요인', '대기 시간 단축']]),
+    items: [['대기 시간 단축', 40, 48, 'navy'], ['안내 문구 개선', 10, 14, 'blue'], ['신청 단계 축소', 30, 48, 'navy'], ['상담 채널 확대', 8, 14, 'mint'], ['알림 주기 조정', 15, 48, 'blue']]
+      .map(([label, filled, total, tone]) => ({ label, value: Number((filled / total * 100).toFixed(1)), filled, total, fractionLabel: filled + '/' + total + '명', tone })),
+    note: '복수 응답 · 이용 경험에 따라 문항별 응답자 수가 다르다. 한 칸은 한 명을 뜻한다.',
+    takeaways: insights([
+      ['대기 시간', '48명 중 40명이 대기 시간을 줄여 달라고 답했다.'],
+      ['이용 안내', '안내 문구를 쉽게 바꾼 뒤 이해도를 다시 측정한다.'],
+      ['신청 절차', '반복 입력을 줄인 화면으로 신청 시간을 비교한다.']
+    ]),
+    footerLeft: '기준선  50% · 75%', footerRight: '다음 분기에 같은 문항으로 재조사'
+  });
+
+  const editorialTemplates = [
+    ['waterfall', '공공서비스 수용성 · 조건별 낙폭 포스터', '조건별 동의율과 응답 분포 비교', ['폭포', '수용성'], acceptance],
+    ['slope', '디지털 행정 전환율 3개년 슬로프 · 전원 달성', '기준선 돌파와 팀별 실적 확인', ['슬로프', '와플'], digital],
+    ['skyline', '10개년 인프라 수요 스카이라인 · 교체 주기 단면', '연도별 수요와 설비 도입 시기 연계', ['스카이라인', '코호트'], infrastructure],
+    ['sankey', '성과평가 100점 비례 생키 · 차등보상 스펙트럼', '배점 비중과 등급별 보상률 비교', ['생키', '평가'], performanceFlow],
+    ['sankey-standalone', '연간 성과보상 차등 스펙트럼 · 인사 연계 (단독판)', '등급별 보상률과 승진·교육·포상 일정', ['보상', '스펙트럼'], rewards],
+    ['lollipop', '이용자 만족도 · 개선요인 롤리팝 설문 포스터', '개선 요구 비율과 실제 응답 인원 비교', ['롤리팝', '설문'], satisfaction]
+  ].map(([id, name, desc, tags, board]) => ['tpl-' + id, name, '에디토리얼·차트', 'editorial', desc, tags, board]);
+
   const rawTemplates = [
     // Category 1: 추진전략·비전·체계 (6)
     ['tpl-hierarchy-pyramid', '비전과 실행 체계', '추진전략·비전·체계', 'hierarchy', '비전부터 점검까지 다섯 층으로 구성', ['비전', '피라미드', '전략'], pyramid],
@@ -612,7 +723,8 @@
     ['tpl-hybrid-side', '흐름도와 실적표', '성과·지표·요약카드', 'hybrid', '업무 흐름과 실적표 좌우 배치', ['실적표', '좌우배치', '결합'], sideResults],
     ['tpl-kpi-delta', '전후 성과 변화·진척 대시보드', '성과·지표·요약카드', 'dashboard', '전후 증감 배지와 달성 진척 막대를 함께 시각화', ['증감지표', '진척바', '대시보드'], kpiDelta],
     ['tpl-bento-checklist', '핵심 권고·점검 콜아웃 보드', '성과·지표·요약카드', 'dashboard', '완료·예정 점검 항목과 핵심 권고를 에디토리얼 카드로 정리', ['권고', '체크리스트', '콜아웃'], bentoCheck],
-    ['tpl-bento-allocation', '자원·예산 배분 비율 카드', '성과·지표·요약카드', 'dashboard', '영역별 배분 비율 막대와 증감 현황을 카드로 요약', ['예산배분', '비율', '자원'], bentoAllocation]
+    ['tpl-bento-allocation', '자원·예산 배분 비율 카드', '성과·지표·요약카드', 'dashboard', '영역별 배분 비율 막대와 증감 현황을 카드로 요약', ['예산배분', '비율', '자원'], bentoAllocation],
+    ...editorialTemplates
   ];
 
   const DIAGRAM_TEMPLATES = rawTemplates.map(([id, name, category, archetype, desc, tags, board]) => ({

@@ -179,6 +179,43 @@
           items: entry.items.slice(), tone: entry.tone, status: entry.status, meta: {}
         });
       });
+    } else if (b.kind === 'waterfall') {
+      const wf = b.waterfall;
+      ir.summary = { title: wf.baselineLabel, text: wf.stackedTitle };
+      (wf.kpis || []).forEach((k, idx) => ir.metrics.push({ id: 'm' + (idx + 1), label: k.label, value: k.value, delta: '', status: 'normal' }));
+      (wf.columns || []).forEach((c, idx) => {
+        ir.groups.push({ id: 'g' + (idx + 1), code: c.code || seq(idx), title: c.title, sub: '', items: cleanLines(c.body), tone: TONE_CYCLE[idx % 4], status: 'normal', meta: {} });
+      });
+    } else if (b.kind === 'slope') {
+      const sl = b.slope;
+      ir.summary = { title: sl.waffle?.title || '', text: sl.waffle?.summary || '' };
+      (sl.series || []).forEach((s, idx) => {
+        ir.groups.push({ id: 'g' + (idx + 1), code: seq(idx), title: s.name, sub: s.delta, items: (s.fractions || []).slice(), tone: s.tone, status: 'normal', meta: {} });
+      });
+    } else if (b.kind === 'skyline') {
+      const sk = b.skyline;
+      ir.summary = { title: sk.anchorValue, text: sk.anchorSub };
+      (sk.strataItems || []).forEach((s, idx) => {
+        ir.groups.push({ id: 'g' + (idx + 1), code: s.cohort || seq(idx), title: s.label, sub: s.value, items: [], tone: s.highlight ? 'navy' : 'blue', status: s.highlight ? 'highlight' : 'normal', meta: {} });
+      });
+    } else if (b.kind === 'sankey') {
+      const sn = b.sankey;
+      ir.summary = { title: sn.targetLabel, text: sn.targetSub };
+      if (sn.mode === 'standalone') {
+        sn.spectrumItems.forEach((s, idx) => ir.groups.push({
+          id: 'g' + (idx + 1), code: seq(idx), title: s.grade, sub: s.label, items: [s.label],
+          tone: TONE_CYCLE[idx % 4], status: 'normal', meta: {}
+        }));
+      }
+      (sn.sources || []).forEach((s, idx) => {
+        ir.groups.push({ id: 'g' + (idx + 1), code: String(s.value), title: s.label, sub: s.detailTitle, items: (s.detailLines || []).slice(), tone: s.tone, status: 'normal', meta: {} });
+      });
+    } else if (b.kind === 'lollipop') {
+      const lo = b.lollipop;
+      (lo.kpis || []).forEach((k, idx) => ir.metrics.push({ id: 'm' + (idx + 1), label: k.label, value: k.value, delta: '', status: 'normal' }));
+      (lo.items || []).forEach((it, idx) => {
+        ir.groups.push({ id: 'g' + (idx + 1), code: it.value + '%', title: it.label, sub: it.fractionLabel, items: [], tone: it.tone, status: 'normal', meta: {} });
+      });
     }
 
     return ir;
@@ -189,6 +226,9 @@
       throw new Error('지원하지 않는 대상 도식 유형입니다: ' + targetKind);
     }
     const ir = extractSemanticIR(board);
+    if (targetKind === board.kind && Core.EDITORIAL_ENGINE_KINDS.includes(targetKind)) {
+      return { board: Core.normalizeBoard(board), mappedFields: [targetKind], droppedFields: [], ir };
+    }
     const next = Core.createEmptyBoard(targetKind, ir.title);
     for (const key of ['id', 'kicker', 'revision', 'brief', 'mm', 'dpi', 'face', 'palette', 'scaleMode', 'showChecks', 'cardPadding', 'cardLeading']) {
       if (board[key] !== undefined) next[key] = Core.clone(board[key]);
@@ -196,6 +236,9 @@
     if (board.sourceMeta) next.sourceMeta = Core.clone(board.sourceMeta);
     if (Array.isArray(board.revisions)) next.revisions = Core.clone(board.revisions);
     next.kind = targetKind;
+    if (Core.EDITORIAL_ENGINE_KINDS.includes(targetKind)) {
+      next.kicker = '수치 예시 · 구조 편집에서 실제 값 입력';
+    }
 
     const mappedFields = ['title', 'kicker', 'printSettings'];
     const droppedFields = [];
@@ -364,6 +407,53 @@
         tone: g.tone === 'auto' ? TONE_CYCLE[idx % 4] : g.tone, status: g.status
       }));
       mappedFields.push('layers.roof', 'layers.tiers');
+    } else if (targetKind === 'waterfall') {
+      next.waterfall.baselineLabel = ir.summary.title || '조건별 변화 추이 (%)';
+      next.waterfall.kpis = (ir.metrics.length ? ir.metrics : groups.slice(0, 3).map(g => ({ label: g.title, value: g.code || '01' }))).slice(0, 3).map(m => ({
+        value: String(m.value || '-'), label: m.label || '', sub: m.delta || ''
+      }));
+      next.waterfall.bars = groups.slice(0, 4).map((g, idx) => ({
+        label: g.title, sub: g.sub || '', value: Math.max(15, 75 - idx * 14), delta: idx ? '-14%p' : ''
+      }));
+      next.waterfall.columns = groups.slice(0, 4).map((g, idx) => ({
+        code: g.code || seq(idx), title: g.title, body: g.items.join(' · ') || g.sub || ''
+      }));
+      mappedFields.push('waterfall.kpis', 'waterfall.bars', 'waterfall.columns');
+    } else if (targetKind === 'slope') {
+      next.slope.series = groups.slice(0, 3).map((g, idx) => ({
+        name: g.title, delta: '+' + (30 - idx * 2) + '%p ↑', tone: TONE_CYCLE[idx % 3],
+        values: [22 + idx * 4, 38 + idx * 4, 52 + idx * 2], fractions: [22 + idx * 4, 38 + idx * 4, 52 + idx * 2].map(v => v + '/100')
+      }));
+      next.slope.waffle.title = ir.summary.title || '목표 달성 현황';
+      next.slope.waffle.bigValue = '12/12';
+      next.slope.waffle.filled = 12;
+      next.slope.waffle.summary = ir.summary.text || ir.title;
+      mappedFields.push('slope.series', 'slope.waffle');
+    } else if (targetKind === 'skyline') {
+      next.skyline.anchorValue = '3.0×';
+      next.skyline.anchorSub = ir.summary.text || '평시 대비 피크';
+      next.skyline.unitLabel = ir.summary.title || '기간별 추이';
+      next.skyline.points = groups.slice(0, 10).map((g, idx) => ({ label: g.code || (idx + 1) + '기', value: idx === 1 ? 6 : 2 + (idx % 3) }));
+      next.skyline.strataItems = groups.slice(0, 3).map((g, idx) => ({ label: g.title, cohort: g.code || seq(idx), value: g.sub || '1건', highlight: idx === 0 }));
+      mappedFields.push('skyline.points', 'skyline.strataItems');
+    } else if (targetKind === 'sankey') {
+      next.sankey.totalLabel = ir.summary.title || '항목 구성 (100)';
+      next.sankey.targetLabel = ir.title;
+      const count = Math.min(4, groups.length);
+      next.sankey.sources = groups.slice(0, count).map((g, idx) => ({
+        label: g.title, value: Math.floor(100 / count) + (idx < 100 % count ? 1 : 0),
+        tone: TONE_CYCLE[idx % 4], detailTitle: g.title, detailMeta: g.sub || '', detailLines: g.items.slice(0, 2)
+      }));
+      mappedFields.push('sankey.sources');
+    } else if (targetKind === 'lollipop') {
+      next.lollipop.kpis = (ir.metrics.length ? ir.metrics : groups.slice(0, 3).map(g => ({ label: g.title, value: g.code || '01' }))).slice(0, 3).map(m => ({
+        value: String(m.value || '-'), label: m.label || '', sub: m.delta || ''
+      }));
+      next.lollipop.items = groups.slice(0, 6).map((g, idx) => ({
+        label: g.title, value: Math.max(8, 32 - idx * 6) * 2.5, filled: Math.max(8, 32 - idx * 6), total: 40,
+        fractionLabel: Math.max(8, 32 - idx * 6) + '/40명', tone: TONE_CYCLE[idx % 4]
+      }));
+      mappedFields.push('lollipop.kpis', 'lollipop.items');
     }
 
     return { board: Core.normalizeBoard(next), mappedFields, droppedFields, ir };

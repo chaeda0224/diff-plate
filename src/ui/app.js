@@ -754,7 +754,52 @@
       ${recentRows}`;
   }
 
+  // Use the catalog as a field allowlist and as the shape for new rows.
+  // Only the active variant is shown. Empty lists retain an add button.
+  function editorialModel(b) {
+    return C.DIAGRAM_TEMPLATES.find(t => t.kind === b.kind &&
+      (b.kind !== 'sankey' || t.board.sankey.mode === (b.sankey.mode || 'full'))).board;
+  }
+
+  function renderEditorialForm(b) {
+    const model = editorialModel(b);
+    const standalone = b.kind === 'sankey' && b.sankey.mode === 'standalone';
+    const fieldName = path => C.formatFieldPathKorean(path, b);
+    function controls(path, sample) {
+      const value = get(b, path);
+      const label = fieldName(path);
+      if (Array.isArray(sample)) {
+        if (path.endsWith('.lines') || path.endsWith('.detailLines')) return inputField(path, label, 'lines');
+        if (!sample.length || !Array.isArray(value)) return '';
+        if (typeof sample[0] !== 'object') {
+          return value.map((_, i) => controls(path + '.' + i, sample[0])).join('');
+        }
+        const rows = value.map((_, i) => {
+          const row = path + '.' + i;
+          return listRow(row, fieldName(row), controls(row, sample[0]), false);
+        }).join('');
+        return '<h3>' + esc(label) + '</h3>' + rows +
+          '<button type="button" data-action="add" data-array="' + esc(path) + '" data-template="editorial">＋ ' + esc(label) + ' 추가</button>';
+      }
+      if (sample && typeof sample === 'object') {
+        if (!value) return '';
+        return Object.entries(sample).map(([key, child]) => {
+          if (key === 'mode' || (standalone && path === 'sankey' && !['spectrumTitle', 'spectrumSub', 'spectrumItems', 'standalone', 'footnote'].includes(key))) return '';
+          return controls(path + '.' + key, child);
+        }).join('');
+      }
+      if (path.endsWith('.tone')) return selectField(path, label, toneLabels);
+      if (typeof sample === 'boolean') {
+        return '<label class="check-line"><input type="checkbox" data-path="' + esc(path) + '" ' +
+          (value ?? sample ? 'checked' : '') + '> ' + esc(label) + '</label>';
+      }
+      return inputField(path, label, typeof sample === 'number' ? 'number' : 'text');
+    }
+    return controls(b.kind, model[b.kind]);
+  }
+
   function renderEngineForm(b) {
+    if (C.EDITORIAL_ENGINE_KINDS.includes(b.kind)) return renderEditorialForm(b);
     let s = '';
     if (b.kind === 'process') {
       s += selectField('process.cols', '열 수', { 2: '2열', 3: '3열', 4: '4열', 6: '6열' });
@@ -1080,7 +1125,7 @@
       <div class="section">
         ${inputField('title', '그림 제목')}
         ${inputField('kicker', '머리말')}
-        <label>도식 유형 전환 (전체 11종)
+        <label>도식 유형 전환 (전체 ${Object.keys(kinds).length}종)
           <div class="row-nowrap">
             <select id="convert-kind-select">${optionsHtml(kinds, b.kind)}</select>
             <button type="button" data-action="convert-kind">전환</button>
@@ -3020,6 +3065,14 @@
       if (scMatch) {
         const picked = sceneItem(path);
         if (picked) picked.item[picked.key] = ta.value;
+      } else if (typeof val === 'number') {
+        const value = Number(ta.value);
+        const candidate = copy(board());
+        editor.invalid = !ta.value.trim() || !Number.isFinite(value) ||
+          !set(candidate, path, value) || !C.validBoard(candidate);
+        ta.setAttribute('aria-invalid', String(Boolean(editor.invalid)));
+        if (editor.invalid) return;
+        set(board(), path, value);
       } else {
         set(board(), path, isLines ? ta.value.split('\n') : ta.value);
       }
@@ -3044,7 +3097,7 @@
     const ed = editor;
     editor = null;
     ed.wrap.remove();
-    if (commit) remember(ed.before);
+    if (commit && !ed.invalid) remember(ed.before);
     else project = ed.before;
     render();
   }
@@ -4490,7 +4543,10 @@
       change(() => {
         const arr = get(b, el.dataset.array);
         if (!Array.isArray(arr)) return;
-        arr.push(newTemplateItem(el.dataset.template));
+        if (el.dataset.template === 'editorial') {
+          const sample = get(editorialModel(b), el.dataset.array)[0];
+          arr.push(copy(arr.at(-1) || sample));
+        } else arr.push(newTemplateItem(el.dataset.template));
         if (el.dataset.template === 'column') b.hybrid.rows.forEach(r => r.cells.push(''));
       });
       return;
@@ -4837,6 +4893,18 @@
     if (typeof cur === 'number' || el.type === 'number') {
       if (el.value === '') value = undefined;
       else value = Number(el.value);
+    }
+    if (C.EDITORIAL_ENGINE_KINDS.includes(b.kind) && path.startsWith(b.kind + '.')) {
+      const candidate = copy(b);
+      if (path === 'slope.waffle.numbered') candidate.slope.waffle.numbered = value;
+      else set(candidate, path, value);
+      if (!C.validBoard(candidate)) {
+        el.value = cur ?? '';
+        status('값의 형식과 범위를 확인해 주세요.', true);
+        return;
+      }
+      change(() => { b[b.kind] = candidate[b.kind]; });
+      return;
     }
     if (path === 'mm') value = clamp(Number(value) || 160, 60, 350);
     if (path === 'dpi' || path === 'process.cols' || path === 'bento.cols' || path === 'matrix.gridCols' || path.endsWith('.span') || path.endsWith('.stage')) {

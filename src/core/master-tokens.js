@@ -52,6 +52,7 @@
       checkBg: '#FFF8EA', checkBorder: '#B76A25', checkInk: '#7F4412'
     };
     const merged = { ...base };
+    if (Core.EDITORIAL_ENGINE_KINDS?.includes(board?.kind)) merged.border = base.muted;
     const custom = sanitizeCustomPalette(board?.customPalette);
     if (custom) {
       for (const [k, v] of Object.entries(custom)) {

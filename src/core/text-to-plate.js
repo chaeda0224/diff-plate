@@ -1148,6 +1148,15 @@
       }));
     }
 
+    if (Core.EDITORIAL_ENGINE_KINDS.includes(b.kind)) {
+      const ir = Core.extractSemanticIR(b);
+      outline.signals.hasNumbers = true;
+      outline.items = [...ir.groups, ...ir.metrics].map((item, idx) => ({
+        code: item.code || seq(idx), title: item.title || item.label || '', sub: item.sub || item.value || '',
+        details: item.items?.length ? item.items.slice() : cleanLines(item.sub || item.value),
+        depth: 0, badge: '', period: '', owner: ''
+      }));
+    }
     outline.patternLabel = PATTERN_LABELS[outline.pattern] || PATTERN_LABELS.grid;
     return outline;
   }

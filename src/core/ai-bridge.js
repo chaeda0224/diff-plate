@@ -2,10 +2,7 @@
   'use strict';
   const Core = (root.DiffPlateCore = root.DiffPlateCore || {});
 
-  const ENGINE_KEYS = [
-    'process', 'matrix', 'compare', 'cycle', 'hierarchy',
-    'hybrid', 'kpi', 'bento', 'timeline', 'swimlane', 'layers'
-  ];
+  const ENGINE_KEYS = Object.keys(Core.BOARD_KINDS);
 
   const TOP_PATCH_KEYS = [
     'title', 'kicker', 'kind', 'mm', 'dpi', 'face', 'palette', 'customPalette',
@@ -175,15 +172,17 @@
     };
     for (const mc of (diff.metaChanges || [])) {
       changes.push({
-        kind: 'meta',
+        kind: 'meta', path: mc.field,
         type: 'modified',
-        label: metaNames[mc.field] || mc.field,
+        label: metaNames[mc.field] || labelOf(mc.field),
         before: typeof mc.before === 'object' ? JSON.stringify(mc.before) : String(mc.before ?? ''),
         after: typeof mc.after === 'object' ? JSON.stringify(mc.after) : String(mc.after ?? '')
       });
     }
     for (const ic of (diff.itemChanges || [])) {
-      const idx = (candidateBoard[ic.engine]?.[ic.collection] || []).findIndex(x => (x.id ?? x.key) === ic.id);
+      const idx = Core.EDITORIAL_ENGINE_KINDS.includes(ic.engine) && /^idx-\d+$/.test(ic.id)
+        ? Number(ic.id.slice(4))
+        : (candidateBoard[ic.engine]?.[ic.collection] || []).findIndex(x => (x.id ?? x.key) === ic.id);
       const basePath = ic.engine + '.' + ic.collection + '.' + Math.max(0, idx);
       if (ic.type === 'modified' && ic.changedFields?.length) {
         for (const f of ic.changedFields) {
