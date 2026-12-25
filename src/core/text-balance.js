@@ -130,6 +130,21 @@
       const lo = board.lollipop;
       addGroup('lollipop.items.label', (lo.items || []).map((it, i) => ({ path: 'lollipop.items.' + i + '.label', value: it.label })), 20);
       addGroup('lollipop.takeaways.body', (lo.takeaways || []).map((t, i) => ({ path: 'lollipop.takeaways.' + i + '.body', value: t.body })), 52);
+    } else if (Core.STRUCTURE_KINDS.includes(kind)) {
+      for (const [list, rows] of Object.entries(board[kind])) {
+        if (!Array.isArray(rows) || typeof rows[0] !== 'object') continue;
+        for (const key of Object.keys(rows[0])) {
+          if (typeof rows[0][key] !== 'string' || ['badge', 'code'].includes(key)) continue;
+          const limit = key === 'example' ? 36 : key.endsWith('Text') ? 28 : 18;
+          addGroup([kind, list, key].join('.'), rows.map((row, i) => ({
+            path: [kind, list, i, key].join('.'), value: row[key]
+          })), limit);
+        }
+      }
+      if (kind === 'strata') board.strata.rows.forEach((row, i) => {
+        const path = 'strata.rows.' + i + '.cells';
+        addGroup(path, row.cells.map((value, j) => ({ path: path + '.' + j, value })), 26);
+      });
     }
     return groups;
   }

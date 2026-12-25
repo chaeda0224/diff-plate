@@ -107,6 +107,11 @@
       layoutNote = '생키·스펙트럼 세로 적층 재배치';
     } else if (next.kind === 'lollipop' && next.lollipop) {
       layoutNote = '롤리팝·표본유닛 컴팩트 재배치';
+    } else if (Core.STRUCTURE_KINDS.includes(next.kind)) {
+      layoutNote = {
+        strata: '전략군별 두 기둥 재배치', stairway: '거버넌스 상단 재배치', mirror: '판단 기준 중심 재배치',
+        blueprint: '도관 두 열과 이용자 전후 재배치', crossmatrix: '검증 사례 하단 재배치', radial: '의결 기구 상단 재배치'
+      }[next.kind];
     }
 
     return {

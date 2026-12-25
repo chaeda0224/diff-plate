@@ -123,6 +123,10 @@
     if (Array.isArray(morphSource.pairs) && morphSource.pairs.length) out.pairs = Core.clone(morphSource.pairs);
     if (Array.isArray(morphSource.columns) && morphSource.columns.length) out.columns = Core.clone(morphSource.columns);
     if (Array.isArray(morphSource.rows) && morphSource.rows.length) out.rows = Core.clone(morphSource.rows);
+    if (Core.STRUCTURE_KINDS.includes(morphSource.structureSource?.kind)) {
+      out.structureSource = Core.clone(morphSource.structureSource);
+      out.projectionSignature = morphSource.projectionSignature;
+    }
     if (morphSource.leftHeader) out.leftHeader = morphSource.leftHeader;
     if (morphSource.rightHeader) out.rightHeader = morphSource.rightHeader;
     return out;

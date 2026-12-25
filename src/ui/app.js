@@ -563,7 +563,7 @@
     return `<label>${esc(label)}<input data-path="${esc(path)}" value="${esc(v ?? '')}"${type === 'number' ? ' type="number" step="any"' : ''}></label>`;
   }
 
-  function listRow(path, title, body, showStatus) {
+  function listRow(path, title, body, showStatus, removable = true) {
     const item = get(board(), path);
     const isSel = selected && (selected === path || selected.startsWith(path + '.'));
     return `<div class="list-row${isSel ? ' selected' : ''}" data-card="${esc(path)}">
@@ -572,7 +572,7 @@
         <span class="row-nowrap">
           <button type="button" data-action="up" data-path="${esc(path)}" title="위로">↑</button>
           <button type="button" data-action="down" data-path="${esc(path)}" title="아래로">↓</button>
-          <button type="button" data-action="remove" data-path="${esc(path)}" title="삭제">×</button>
+          ${removable ? `<button type="button" data-action="remove" data-path="${esc(path)}" title="삭제">×</button>` : ''}
         </span>
       </div>
       ${body}
@@ -774,12 +774,13 @@
         if (typeof sample[0] !== 'object') {
           return value.map((_, i) => controls(path + '.' + i, sample[0])).join('');
         }
+        const bounds = C.STRUCTURE_LIMITS[path] || (C.STRUCTURE_KINDS.includes(b.kind) ? [sample.length, sample.length] : [0, Infinity]);
         const rows = value.map((_, i) => {
           const row = path + '.' + i;
-          return listRow(row, fieldName(row), controls(row, sample[0]), false);
+          return listRow(row, fieldName(row), controls(row, sample[0]), false, value.length > bounds[0]);
         }).join('');
         return '<h3>' + esc(label) + '</h3>' + rows +
-          '<button type="button" data-action="add" data-array="' + esc(path) + '" data-template="editorial">＋ ' + esc(label) + ' 추가</button>';
+          (value.length < bounds[1] ? '<button type="button" data-action="add" data-array="' + esc(path) + '" data-template="editorial">＋ ' + esc(label) + ' 추가</button>' : '');
       }
       if (sample && typeof sample === 'object') {
         if (!value) return '';
@@ -788,7 +789,10 @@
           return controls(path + '.' + key, child);
         }).join('');
       }
-      if (path.endsWith('.tone')) return selectField(path, label, toneLabels);
+      if (path.endsWith('.tone')) return selectField(path, label, b.kind === 'mirror' ? { blue: '파랑', navy: '남색', mint: '청록' } : toneLabels);
+      if (path.startsWith('crossmatrix.rows.') && path.includes('.cells.')) {
+        return selectField(path, label, b.crossmatrix.legend.map((caption, level) => level + ' · ' + caption));
+      }
       if (typeof sample === 'boolean') {
         return '<label class="check-line"><input type="checkbox" data-path="' + esc(path) + '" ' +
           (value ?? sample ? 'checked' : '') + '> ' + esc(label) + '</label>';
@@ -3020,7 +3024,7 @@
     const escaped = typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(path) : path.replace(/["\\]/g, '\\$&');
     mount.querySelectorAll(`[data-copy-live-path="${escaped}"], [data-path="${escaped}"]`).forEach(field => {
       if (field === document.activeElement) return;
-      if (field.tagName === 'INPUT' || field.tagName === 'TEXTAREA') {
+      if (field.tagName === 'INPUT' || field.tagName === 'TEXTAREA' || field.tagName === 'SELECT') {
         if (field.value !== rawValue) field.value = rawValue;
       }
     });
@@ -4546,6 +4550,7 @@
         if (el.dataset.template === 'editorial') {
           const sample = get(editorialModel(b), el.dataset.array)[0];
           arr.push(copy(arr.at(-1) || sample));
+          if (el.dataset.array === 'crossmatrix.columns') b.crossmatrix.rows.forEach(r => r.cells.push(0));
         } else arr.push(newTemplateItem(el.dataset.template));
         if (el.dataset.template === 'column') b.hybrid.rows.forEach(r => r.cells.push(''));
       });
@@ -4567,9 +4572,18 @@
           }
           arr.splice(i, 1);
           if (parts.join('.') === 'hybrid.columns') b.hybrid.rows.forEach(r => r.cells.splice(i, 1));
+          if (parts.join('.') === 'crossmatrix.columns') b.crossmatrix.rows.forEach(r => r.cells.splice(i, 1));
         } else {
           [arr[i], arr[j]] = [arr[j], arr[i]];
           if (parts.join('.') === 'hybrid.columns') b.hybrid.rows.forEach(r => { [r.cells[i], r.cells[j]] = [r.cells[j], r.cells[i]]; });
+          if (parts.join('.') === 'crossmatrix.columns' || parts.join('.') === 'strata.pillars') {
+            b[b.kind].rows.forEach(r => { [r.cells[i], r.cells[j]] = [r.cells[j], r.cells[i]]; });
+          }
+          if (parts.join('.') === 'strata.groups') {
+            const swap = a => a.slice(2).concat(a.slice(0, 2));
+            b.strata.pillars = swap(b.strata.pillars);
+            b.strata.rows.forEach(r => { r.cells = swap(r.cells); });
+          }
         }
         selected = null;
       });

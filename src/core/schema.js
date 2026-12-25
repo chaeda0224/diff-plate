@@ -53,9 +53,17 @@
     slope: '슬로프그래프·와플 유닛',
     skyline: '스카이라인·지층 단면',
     sankey: '비례 생키·발산 스펙트럼',
-    lollipop: '빅넘버·롤리팝 표본유닛'
+    lollipop: '빅넘버·롤리팝 표본유닛',
+    strata: '지층 아키텍처', stairway: '계단 단면 로드맵', mirror: '미러 스플릿 대조',
+    blueprint: '시스템 블루프린트', crossmatrix: '교차검증 매트릭스', radial: '방사형 거버넌스'
   };
-  const EDITORIAL_ENGINE_KINDS = ['waterfall', 'slope', 'skyline', 'sankey', 'lollipop'];
+  const STRUCTURE_KINDS = ['strata', 'stairway', 'mirror', 'blueprint', 'crossmatrix', 'radial'];
+  const EDITORIAL_ENGINE_KINDS = ['waterfall', 'slope', 'skyline', 'sankey', 'lollipop', ...STRUCTURE_KINDS];
+  const STRUCTURE_LIMITS = {
+    'stairway.strategies': [4, 5], 'stairway.levels': [3, 4],
+    'crossmatrix.columns': [4, 5], 'crossmatrix.rows': [4, 5],
+    'radial.leftNodes': [1, Infinity], 'radial.rightNodes': [1, Infinity]
+  };
 
   const statuses = ['normal', 'highlight', 'check'];
   const tones = ['auto', 'navy', 'blue', 'mint', 'white', 'check'];
@@ -316,8 +324,38 @@
     return seq + safeTitle + '_' + rev + '_' + mm + bw + suffix + '.' + cleanExt;
   }
 
+  const slots = (count, fn) => Array.from({ length: count }, (_, i) => fn(i));
+  const labels = (count, prefix) => slots(count, i => ({ label: prefix + (i + 1) }));
+  const committee = () => labels(3, '협의체 ').map(({ label }) => ({ title: label, sub: '', badge: '' }));
   function newEngineDefaults() {
     return {
+      strata: {
+        summary: '', railTitle: '경영목표', groups: labels(2, '전략군 '), pillars: labels(4, '목표 '),
+        rows: ['배경·수요', '핵심 목적', '기대 효과'].map(label => ({ label, cells: ['', '', '', ''] })), note: ''
+      },
+      stairway: {
+        strategies: labels(4, '전략 '), levels: labels(3, '층위 '),
+        steps: slots(4, i => ({ code: String(i), title: '단계 ' + i, detail: '', condition: '' })),
+        feedback: { enabled: false, fromIndex: 3, toIndex: 1, label: '' }
+      },
+      mirror: {
+        left: { title: '전략 가', sub: '', tone: 'blue' }, right: { title: '전략 나', sub: '', tone: 'navy' },
+        axes: slots(5, i => ({ code: '0' + (i + 1), label: '기준 ' + (i + 1), leftKey: '', leftText: '', rightKey: '', rightText: '' })),
+        riskTitle: '결합 위험', riskBody: ''
+      },
+      blueprint: {
+        periods: labels(3, '시기 '),
+        pipeline: slots(4, i => ({ title: '단계 ' + (i + 1), role: '', metric: '' })),
+        users: labels(3, '이용자 ').map(({ label }) => ({ label, before: '', beforeValue: '', after: '', afterValue: '', delta: '', highlight: false }))
+      },
+      crossmatrix: {
+        railTitle: '분야', columns: labels(4, '근거 '), rows: labels(5, '영역 ').map(({ label }) => ({ label, cells: [0, 0, 0, 0], example: '' })),
+        legend: ['미적용', '보조', '핵심'], caseTitle: '검증 사례'
+      },
+      radial: {
+        core: { title: '공동 의결', sub: '' }, leftTitle: '상시 협의', rightTitle: '사안별 심의',
+        leftNodes: committee(), rightNodes: committee(), legend: '', note: ''
+      },
       matrix: { showAxes: true, xAxis: '실행 용이성', yAxis: '전략적 중요도', quadrants: [], summaryTitle: '', summary: '' },
       compare: { layout: 'rows', leftHeader: '기존 방식', rightHeader: '개선 방향', arrowLabel: '개선 전환', pairs: [] },
       cycle: { mode: 'cycle', centerTitle: '', centerSub: '', arrowDir: 'both', nodes: [] },
@@ -407,7 +445,47 @@
   const processOptFields = {
     branch: value => fields(value, { enabled: boolean, afterIndex: nonnegative, condition: string, label: string, detail: string })
   };
+  const fixedList = (count, check) => value => listOf(value, check) && value.length === count;
+  const variableList = (path, check) => value => listOf(value, check) && integer(value.length, ...STRUCTURE_LIMITS[path]);
+  const labeled = item => fields(item, { label: string });
+  const side = item => fields(item, { title: string, sub: string, tone: oneOf(['blue', 'navy', 'mint']) });
+  const groupNode = item => fields(item, { title: string, sub: string, badge: string });
   const newEngineFields = {
+    strata: { required: {
+      summary: string, railTitle: string, groups: fixedList(2, labeled), pillars: fixedList(4, labeled),
+      rows: fixedList(3, row => fields(row, { label: string, cells: fixedList(4, string) })), note: string
+    }, optional: {} },
+    stairway: { required: {
+      strategies: variableList('stairway.strategies', labeled), levels: variableList('stairway.levels', labeled),
+      steps: fixedList(4, step => fields(step, { code: string, title: string, detail: string, condition: string })),
+      feedback: item => fields(item, {
+        enabled: boolean, label: string, fromIndex: v => integer(v, 1, 3), toIndex: v => integer(v, 0, 2)
+      }) && item.fromIndex > item.toIndex
+    }, optional: {} },
+    mirror: { required: {
+      left: side, right: side, riskTitle: string, riskBody: string,
+      axes: fixedList(5, axis => fields(axis, {
+        code: string, label: string, leftKey: string, leftText: string, rightKey: string, rightText: string
+      }))
+    }, optional: {} },
+    blueprint: { required: {
+      periods: fixedList(3, labeled),
+      pipeline: fixedList(4, step => fields(step, { title: string, role: string, metric: string })),
+      users: fixedList(3, row => fields(row, {
+        label: string, before: string, beforeValue: string, after: string, afterValue: string, delta: string, highlight: boolean
+      }))
+    }, optional: {} },
+    crossmatrix: { required: {
+      railTitle: string, columns: variableList('crossmatrix.columns', labeled), caseTitle: string, legend: fixedList(3, string),
+      rows: variableList('crossmatrix.rows', row => fields(row, {
+        label: string, cells: cells => listOf(cells, n => integer(n, 0, 2)), example: string
+      }))
+    }, optional: {} },
+    radial: { required: {
+      core: item => fields(item, { title: string, sub: string }), leftTitle: string, rightTitle: string,
+      leftNodes: variableList('radial.leftNodes', groupNode), rightNodes: variableList('radial.rightNodes', groupNode),
+      legend: string, note: string
+    }, optional: {} },
     matrix: {
       required: {
         showAxes: boolean, xAxis: string, yAxis: string, summaryTitle: string, summary: string,
@@ -819,6 +897,7 @@
       if ((board.kind === kind || own(board, kind)) &&
           (!fields(board[kind], spec.required) || !optionalFields(board[kind], spec.optional))) return false;
     }
+    if (board.crossmatrix && board.crossmatrix.rows.some(row => row.cells.length !== board.crossmatrix.columns.length)) return false;
     if (!optionalFields(board, {
       ...cardFields, scaleMode: oneOf(['normal', 'compact']), ragMode: oneOf(['off', 'natural', 'near-perfect']), responsiveReflow: boolean,
       customPalette: validateCustomPalette, cornerStyle: oneOf(['sharp', 'balanced', 'soft']), strokeScale: oneOf(['thin', 'normal', 'bold']),
@@ -1164,6 +1243,48 @@
     return { nodes, edges };
   }
 
+  function structureGroups(board) {
+    const d = board[board.kind];
+    const group = (title, sub, items, code = '') => ({ title, sub, items: items.filter(Boolean), code });
+    switch (board.kind) {
+      case 'strata':
+        return d.pillars.map((col, i) => group(col.label, d.groups[Math.floor(i / 2)].label,
+          d.rows.map(r => [r.label, r.cells[i]].filter(Boolean).join(' · '))));
+      case 'stairway':
+        return d.steps.map(s => group(s.title, s.detail, [s.detail, s.condition], s.code));
+      case 'mirror':
+        return d.axes.map(a => group(a.label, a.leftKey + ' / ' + a.rightKey,
+          [a.leftKey, a.leftText, a.rightKey, a.rightText], a.code));
+      case 'blueprint':
+        return [...d.pipeline.map(s => group(s.title, s.role, [s.role, s.metric])),
+          ...d.users.map(u => group(u.label, u.delta, [u.before, u.beforeValue, u.after, u.afterValue, u.delta]))];
+      case 'crossmatrix':
+        return d.rows.map(r => group(r.label, r.example, [r.example, ...d.columns.map((c, i) => c.label + ' · ' + d.legend[r.cells[i]])]));
+      case 'radial':
+        return [...d.leftNodes, ...d.rightNodes].map((n, i) => group(n.title, i < d.leftNodes.length ? d.leftTitle : d.rightTitle, [n.sub, n.badge]));
+    }
+  }
+
+  function fillStructure(board, groups) {
+    const d = board[board.kind];
+    const targets = {
+      strata: d.pillars, stairway: d.steps, mirror: d.axes, blueprint: d.pipeline,
+      crossmatrix: d.rows, radial: board.kind === 'radial' ? [...d.leftNodes, ...d.rightNodes] : []
+    }[board.kind];
+    groups.slice(0, targets.length).forEach(({ title, sub, items }, i) => {
+      const row = targets[i];
+      row[own(row, 'title') ? 'title' : 'label'] = title;
+      const description = sub || items[0] || '';
+      if (board.kind === 'strata') d.rows.forEach((r, j) => { r.cells[i] = items[j] || (j === 0 ? description : ''); });
+      if (board.kind === 'stairway') Object.assign(row, { detail: description, condition: items[1] || '' });
+      if (board.kind === 'mirror') Object.assign(row, { leftKey: description, rightKey: items[1] || '' });
+      if (board.kind === 'blueprint') Object.assign(row, { role: description, metric: items[1] || '' });
+      if (board.kind === 'crossmatrix') row.example = description;
+      if (board.kind === 'radial') row.sub = description;
+    });
+    return Math.min(groups.length, targets.length);
+  }
+
   function categoryLegacy(board, rootId) {
     const nodes = [legacyNode(rootId, null, board.title)];
     const edges = [];
@@ -1284,6 +1405,8 @@
       section(sn.totalLabel || '원천 항목', sn.sources.map(s => lines(s.label, String(s.value), s.detailTitle)));
       section(sn.spectrumTitle || '차등 스펙트럼', sn.spectrumItems.map(s => lines(s.grade, s.label)));
       section('연계 활용', sn.linkages.map(l => lines(l.title, l.highlight, l.lines)));
+    } else if (STRUCTURE_KINDS.includes(board.kind)) {
+      for (const group of structureGroups(board)) section(group.title, group.items);
     } else if (board.kind === 'lollipop') {
       const lo = board.lollipop;
       section('핵심 지표', lo.kpis.map(k => lines(k.value, k.label, k.sub)));
@@ -1372,7 +1495,7 @@
     board.kind = kind;
     if (EDITORIAL_ENGINE_KINDS.includes(kind)) {
       board[kind] = newEngineDefaults()[kind];
-      board.kicker = '수치 예시 · 구조 편집에서 실제 값 입력';
+      board.kicker = STRUCTURE_KINDS.includes(kind) ? '구조 초안 · 세부 항목 확인' : '수치 예시 · 구조 편집에서 실제 값 입력';
     }
     if (named(options.title)) board.title = options.title.trim();
     if (own(PALETTES, options.palette)) board.palette = options.palette;
@@ -1557,6 +1680,8 @@
         tone: ['navy', 'blue', 'mint', 'white'][index % 4],
         detailTitle: entry.text, detailMeta: '', detailLines: summary(entry)
       }));
+    } else if (STRUCTURE_KINDS.includes(kind)) {
+      fillStructure(board, top.map(entry => ({ title: entry.text, items: summary(entry) })));
     } else if (kind === 'lollipop') {
       board.lollipop.items = top.map((entry, index) => ({
         label: entry.text, value: Math.max(5, 20 - index * 4) * 4, filled: Math.max(5, 20 - index * 4), total: 25,
@@ -1586,6 +1711,8 @@
   }
 
   const engineListings = {
+    // Indexed records use the recursive field diff so cell patches remain individually selectable.
+    ...Object.fromEntries(STRUCTURE_KINDS.map(kind => [kind, {}])),
     process: { steps: '절차 단계', pillars: '업무 원칙' },
     matrix: { quadrants: '매트릭스 구획' },
     compare: { pairs: '비교 항목' },
@@ -2020,6 +2147,24 @@
 
   function formatFieldPathKorean(path, board) {
     const raw = String(path || '').trim();
+    const [structure, ...keys] = raw.split('.');
+    if (STRUCTURE_KINDS.includes(structure)) {
+      const labels = {
+        summary: '상단 요약', railTitle: '왼쪽 열 제목', groups: '전략군', pillars: '목표', rows: '영역', cells: structure === 'strata' ? '기둥' : '검증 강도',
+        note: '하단 주석', strategies: '추진 전략', levels: '거버넌스 층위', steps: '단계', detail: '세부 내용',
+        condition: '핵심 조건', feedback: '조건부 환류', enabled: '표시', fromIndex: '출발 단계', toIndex: '복귀 단계',
+        left: '왼쪽 전략', right: '오른쪽 전략', tone: '색상', axes: '판단 기준', leftKey: '왼쪽 핵심구',
+        leftText: '왼쪽 상세', rightKey: '오른쪽 핵심구', rightText: '오른쪽 상세', riskTitle: '위험 제목', riskBody: '위험 본문',
+        periods: '시기', pipeline: '처리 단계', role: '역할', metric: '연계 지표', users: '수요자군', before: '기존 문구',
+        beforeValue: '기존 상태', after: '전환 문구', afterValue: '목표 상태', delta: '변화량', highlight: '강조',
+        columns: '자료원', example: '핵심 사례', caseTitle: '사례 제목', legend: '범례', core: '의사결정 기구',
+        leftTitle: '왼쪽 그룹명', rightTitle: '오른쪽 그룹명', leftNodes: '왼쪽 기구', rightNodes: '오른쪽 기구',
+        badge: '상태 배지', code: '코드', label: '명칭', title: '제목', sub: '부제'
+      };
+      return keys.reduce((name, key) => /^\d+$/.test(key)
+        ? name + ' ' + (Number(key) + (name === '범례' ? 0 : 1))
+        : (name ? name + ' · ' : '') + (own(labels, key) ? labels[key] : '내용'), '') || BOARD_KINDS[structure];
+    }
     if (!raw) return '도식 항목';
     const exactMap = {
       title: '그림 제목',
@@ -2321,13 +2466,13 @@
   }
 
   Object.assign(Core, {
-    FACES, PALETTES, BOARD_KINDS, EDITORIAL_ENGINE_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES: [],
+    FACES, PALETTES, BOARD_KINDS, STRUCTURE_KINDS, STRUCTURE_LIMITS, EDITORIAL_ENGINE_KINDS, INITIAL_PROJECT, DIAGRAM_TEMPLATES: [],
     PRE_BAKE_LABEL, LAYER_SVG_SPEC_PROMPT, getLayerSvgPromptTemplate,
     hasPrivate, classifyPrivate, screenProject, screenPII, maskFinding, maskProjectFindings,
     buildExportFilename, clone, createEmptyBoard, withoutMail, validBoard, normalizeBoard,
     createScene, createSceneNode, createGraphic, isSceneFrame, validateScene,
     validateProject, isV4Drawing: raw => readV4(raw) !== null, importV4Drawing, exportBoardToV4,
-    parseOutlineToBoard, diffBoards, buildRevisionMail, getVariantComparison, getValueAtPath, setValueAtPath,
+    structureGroups, fillStructure, parseOutlineToBoard, diffBoards, buildRevisionMail, getVariantComparison, getValueAtPath, setValueAtPath,
     createRevisionSnapshot, restoreRevision, computeBoardDiff,
     findPreBakeRevision, restorePreBakeStructure, formatCatalogSummary, formatFieldPathKorean
   });

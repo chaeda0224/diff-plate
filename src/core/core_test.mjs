@@ -23,6 +23,7 @@ await import('./icons.js');
 await import('./editorial-fonts.js');
 await import('./good-rag.js');
 await import('./editorial-engines.js');
+await import('./structure-engines.js');
 await import('./renderer.js');
 const C = globalThis.DiffPlateCore;
 
@@ -155,16 +156,17 @@ assert.equal(initScreen.ok, true);
 assert.deepEqual(initScreen.hits, []);
 assert.deepEqual(initScreen.findings, []);
 assert.equal(C.hasPrivate(JSON.stringify(project)), false);
-assert.equal(Object.keys(C.BOARD_KINDS).length, 16);
+assert.equal(Object.keys(C.BOARD_KINDS).length, 22);
 assert.deepEqual(Object.keys(C.BOARD_KINDS), [
   'process', 'matrix', 'compare', 'cycle', 'hierarchy', 'hybrid', 'kpi', 'bento',
-  'timeline', 'swimlane', 'layers', 'waterfall', 'slope', 'skyline', 'sankey', 'lollipop'
+  'timeline', 'swimlane', 'layers', 'waterfall', 'slope', 'skyline', 'sankey', 'lollipop',
+  'strata', 'stairway', 'mirror', 'blueprint', 'crossmatrix', 'radial'
 ]);
-assert.equal(C.CATALOG_CATEGORIES.length, 7);
+assert.equal(C.CATALOG_CATEGORIES.length, 8);
 assert.equal(C.DIAGRAM_ARCHETYPES.length, 11);
-assert.equal(C.DIAGRAM_TEMPLATES.length, 42);
+assert.equal(C.DIAGRAM_TEMPLATES.length, 48);
 
-// 7 categories x 6 templates = 42, all 11 archetypes & 16 engines covered, 13 legacy IDs preserved
+// 8 categories x 6 templates = 48, all 11 archetypes & 22 engines covered, 13 legacy IDs preserved
 const catCounts = new Map();
 const archetypeSet = new Set();
 const kindSet = new Set();
@@ -174,10 +176,10 @@ for (const tpl of C.DIAGRAM_TEMPLATES) {
   archetypeSet.add(tpl.archetype);
   kindSet.add(tpl.kind);
 }
-assert.equal(catCounts.size, 7);
+assert.equal(catCounts.size, 8);
 for (const [cat, count] of catCounts) assert.equal(count, 6, cat + ' count');
 assert.equal(archetypeSet.size, 11);
-assert.equal(kindSet.size, 16);
+assert.equal(kindSet.size, 22);
 const legacyIds = [
   'tpl-process-6', 'tpl-process-4', 'tpl-matrix-swot', 'tpl-matrix-priority',
   'tpl-compare-as-is', 'tpl-compare-mapping', 'tpl-cycle-pdca', 'tpl-cycle-hub',
@@ -228,7 +230,7 @@ assert.deepEqual({ ...normalizedLegacy, mailBase: null }, processBoard);
 assert.deepEqual(normalizedLegacy.mailBase, C.withoutMail(processBoard));
 assert.deepEqual(C.diffBoards(legacyProjectBoard, processBoard), []);
 assert.deepEqual(C.diffBoards(legacyProjectBoard, normalizedLegacy), []);
-console.log('프로젝트 : 엔진 16종, 7분류 42종 카탈로그, 11대 아키타입, 기존 v5 호환 통과');
+console.log('프로젝트 : 엔진 22종, 8분류 48종 카탈로그, 11대 아키타입, 기존 v5 호환 통과');
 
 const cardBoard = C.createEmptyBoard('process', '카드 인쇄 예시');
 cardBoard.scene = C.createScene();
@@ -294,7 +296,7 @@ for (const { id, board } of fixtures) {
   assert.doesNotMatch(exported, /data-hit=|data-draggable=|check-overlay|\[확인필요\]/);
   const exportedWithoutFontDefs = exported.replace(/<defs\b[^>]*><style>[^<]*<\/style><\/defs>/g, '');
   assert.equal(C.hasPrivate(exportedWithoutFontDefs), false, id);
-  // Embedded Freesentation font-face in reportPair & freesentation exports across ALL 16 engines
+  // Embedded Freesentation font-face in reportPair & freesentation exports across ALL 22 engines
   if (board.face === 'reportPair' || board.face === 'freesentation') {
     assert.match(exported, /font-face\{font-family:&quot;diff\.plate Freesentation&quot;/, id + ' font embed');
   }
@@ -304,9 +306,9 @@ for (const { id, board } of fixtures) {
   assert.match(exportedGray, /data-grayscale="true"/, id + ' grayscale attr');
   assert.match(exportedGray, /filter="url\(#dp-grayscale\)"/, id + ' grayscale wrap');
 }
-console.log('렌더러 : 엔진 16종과 42종 카탈로그, 75, 90, 120, 160 mm, 흑백 출력·폰트 임베딩 통과');
+console.log('렌더러 : 엔진 22종과 48종 카탈로그, 75, 90, 120, 160 mm, 흑백 출력·폰트 임베딩 통과');
 
-// Bake template -> scene across all 16 engines
+// Bake template -> scene across all 22 engines
 const onePerEngine = Object.keys(C.BOARD_KINDS).map(kind => C.DIAGRAM_TEMPLATES.find(t => t.kind === kind));
 for (const { id, board } of onePerEngine) {
   const baked = C.bakeBoardToScene(board);
@@ -322,7 +324,7 @@ for (const { id, board } of onePerEngine) {
   const bakedExport = C.serializeSVGForExport(baked);
   assert.match(bakedExport, /^<\?xml version="1\.0" encoding="UTF-8"\?>\n<svg /);
 }
-console.log('템플릿→자유배치 변환 : 16종 전 엔진 bakeBoardToScene 및 노드 보존 통과');
+console.log('템플릿→자유배치 변환 : 22종 전 엔진 bakeBoardToScene 및 노드 보존 통과');
 
 // Local SVG importer + sanitization + edit + re-render roundtrip
 const syntheticSvg = `<?xml version="1.0" encoding="UTF-8"?>
@@ -427,9 +429,9 @@ for (const { id, board } of fixtures) {
   assert.ok(C.isV4Drawing(v4), id);
   assert.equal(C.hasPrivate(JSON.stringify(v4)), false, id);
 }
-console.log('통합 인입·이전 형식 : 4종 포맷 자동 감지, v4 스타일 보존·원본 보호, 16종 v4 재내보내기 통과');
+console.log('통합 인입·이전 형식 : 4종 포맷 자동 감지, v4 스타일 보존·원본 보호, 22종 v4 재내보내기 통과');
 
-// Semantic IR cross-engine conversion across all 16 engines
+// Semantic IR cross-engine conversion across all 22 engines
 const allKinds = Object.keys(C.BOARD_KINDS);
 for (const srcKind of ['process', 'compare', 'timeline', 'swimlane', 'layers']) {
   const srcBoard = C.DIAGRAM_TEMPLATES.find(t => t.kind === srcKind).board;
@@ -442,7 +444,7 @@ for (const srcKind of ['process', 'compare', 'timeline', 'swimlane', 'layers']) 
     assert.match(svg, /^<svg\b/, srcKind + '->' + dstKind + ' render');
   }
 }
-console.log('Semantic IR 전환기 : 16종 엔진 교차 변환 및 렌더링 통과');
+console.log('Semantic IR 전환기 : 22종 엔진 교차 변환 및 렌더링 통과');
 
 // Revisions timeline (locked v0 + cap 20) & computeBoardDiff
 const revBoard = C.clone(processBoard);
@@ -503,7 +505,7 @@ const maskedStrict = C.maskProjectFindings(piiProj, { mode: 'strict' });
 assert.equal(C.screenProject(maskedStrict.project, { mode: 'strict' }).ok, true);
 console.log('버전·Diff·파일명·PII 구조화 검수 및 마스킹 통과');
 
-// Outline parser for all 16 engines including timeline, swimlane, layers
+// Outline parser for all 22 engines including timeline, swimlane, layers
 const tlOutline = C.parseOutlineToBoard('1. 계획 수립\n  범위 확정\n2. 시범 운영\n3. 전면 확산', { kind: 'timeline' });
 assert.equal(tlOutline.timeline.events.length, 3);
 assert.ok(normalizeBoard(tlOutline));
@@ -514,7 +516,7 @@ assert.ok(normalizeBoard(slOutline));
 const lyOutline = C.parseOutlineToBoard('응용 계층\n  서비스\n인프라 계층\n  클라우드', { kind: 'layers' });
 assert.equal(lyOutline.layers.tiers.length, 2);
 assert.ok(normalizeBoard(lyOutline));
-console.log('개요 파서 : 16종 엔진(timeline·swimlane·layers 포함) 통과');
+console.log('개요 파서 : 22종 엔진(timeline·swimlane·layers 포함) 통과');
 
 // Layer SVG Spec v1 prompt helper, synthetic pilot import, group move edge follow, roundtrip & AI preflight
 assert.ok(typeof C.LAYER_SVG_SPEC_PROMPT === 'string' && C.LAYER_SVG_SPEC_PROMPT.includes('layer-connectors'));
@@ -806,7 +808,7 @@ assert.match(sceneRagExport, /<tspan\b[^>]*letter-spacing="[^"]+em"/);
 console.log('Good Rag 엔진: 원문 100% 보존·외톨이 해소·한영 결합·소형 글자 클램프·자동 스킵·SVG 렌더/검수 통과');
 
 // UX Feedback 8-Fixes Unit Verification
-// 1) Korean field path label mapper: zero raw English dot-notation / ASCII keys across all 16 engines + scene + fallback
+// 1) Korean field path label mapper: zero raw English dot-notation / ASCII keys across all 22 engines + scene + fallback
 const pathExpectations = [
   ['title', '그림 제목'],
   ['eyebrow', '상단 머리말'],
@@ -835,7 +837,7 @@ for (const [path, expected] of pathExpectations) {
   assert.equal(actual, expected, `formatFieldPathKorean(${path}) expected ${expected}, got ${actual}`);
   assert.doesNotMatch(actual, /[A-Za-z]/, `no ASCII in label for ${path}: ${actual}`);
 }
-// Every emitted data-path across all 16 engines and all 42 templates + 5 initial boards must format cleanly without English keys
+// Every emitted data-path across all 22 engines and all 48 templates + 5 initial boards must format cleanly without English keys
 for (const { id, board } of fixtures) {
   const svg = C.renderBoardSVG(board, { editing: true, asString: true });
   for (const m of svg.matchAll(/data-path="([^"]+)"/g)) {
@@ -869,18 +871,18 @@ assert.equal(restoredPreBake.board.title, 'Bake 복원 검증 도식');
 assert.equal(restoredPreBake.board.kind, 'process');
 assert.ok(C.validBoard(restoredPreBake.board), 'restored structural board must be valid');
 
-// 3) Catalog dynamic count consistency (42+3 and 42+3+1)
+// 3) Catalog dynamic count consistency (48+3 and 48+3+1)
 const reportExamplesJson = JSON.parse(readFileSync(join(root, 'src/core/report-examples.json'), 'utf8'));
-assert.equal(C.DIAGRAM_TEMPLATES.length, 42);
+assert.equal(C.DIAGRAM_TEMPLATES.length, 48);
 assert.equal(reportExamplesJson.length, 3);
-const sum45 = C.formatCatalogSummary({ generalCount: C.DIAGRAM_TEMPLATES.length, reportCount: reportExamplesJson.length, pilotCount: 0 });
-assert.equal(sum45.total, 45);
-assert.equal(sum45.short, '42+3');
-assert.equal(sum45.detail, '총 45종 (범용 42 + 보고서 예시 3)');
-const sum46 = C.formatCatalogSummary({ generalCount: C.DIAGRAM_TEMPLATES.length, reportCount: reportExamplesJson.length, pilotCount: 1 });
-assert.equal(sum46.total, 46);
-assert.equal(sum46.short, '42+3+1');
-assert.equal(sum46.detail, '총 46종 (범용 42 + 보고서 예시 3 + 레이어 예시 1)');
+const sum51 = C.formatCatalogSummary({ generalCount: C.DIAGRAM_TEMPLATES.length, reportCount: reportExamplesJson.length, pilotCount: 0 });
+assert.equal(sum51.total, 51);
+assert.equal(sum51.short, '48+3');
+assert.equal(sum51.detail, '총 51종 (범용 48 + 보고서 예시 3)');
+const sum52 = C.formatCatalogSummary({ generalCount: C.DIAGRAM_TEMPLATES.length, reportCount: reportExamplesJson.length, pilotCount: 1 });
+assert.equal(sum52.total, 52);
+assert.equal(sum52.short, '48+3+1');
+assert.equal(sum52.detail, '총 52종 (범용 48 + 보고서 예시 3 + 레이어 예시 1)');
 
 // 4) Final export SVG has zero review dashed borders / selection handles / edit attributes
 for (const sampleBoard of [processBoard, bakeResult.board, pilotBoard]) {
@@ -1459,9 +1461,9 @@ assert.equal(patCSoftSync.tokens.cornerStyle, 'soft');
 const patCSoftSvg = C.serializeSVGForExport(patCSoftSync.project.boards[0], null, { svgProfile: 'hwpx-lite', embedIR: true });
 assert.match(patCSoftSvg, /\brx="14"/, 'pattern-c with explicit soft cornerStyle must emit rx="14"');
 
-// 3) Exhaustive 0 non-zero rx/ry verification across ALL 16 structural engines + sub-modes + 42 catalog templates
+// 3) Exhaustive 0 non-zero rx/ry verification across ALL 22 structural engines + sub-modes + 48 catalog templates
 const allEngineKinds = Object.keys(C.BOARD_KINDS);
-assert.equal(allEngineKinds.length, 16);
+assert.equal(allEngineKinds.length, 22);
 let auditedRectCount = 0;
 
 for (const kind of allEngineKinds) {
@@ -1507,7 +1509,7 @@ for (const kind of allEngineKinds) {
   assert.deepEqual(bad, [], kind + ' sharp SVG must have 0 non-zero rx/ry on rect, got: ' + JSON.stringify(bad));
 }
 
-// Verify all 42 catalog templates with cornerStyle='sharp'
+// Verify all 48 catalog templates with cornerStyle='sharp'
 for (const tpl of C.DIAGRAM_TEMPLATES) {
   const b = C.clone(tpl.board);
   b.cornerStyle = 'sharp';
@@ -1559,18 +1561,18 @@ bakedSharp.cornerStyle = 'sharp';
 const bakedSharpSvg = C.serializeSVGForExport(bakedSharp, null, { svgProfile: 'hwpx-lite', embedIR: false });
 assert.deepEqual(findNonZeroRectRadii(bakedSharpSvg), [], 'baked scene board with sharp cornerStyle must have 0 non-zero rx/ry on rect');
 
-console.log(`완전 직각(r=0) 전수 검증 : 16종 엔진·42종 카탈로그·scene(카드/레일/그래픽/rawSvg/임포트/Bake)·Pattern C 기본정렬 통과 (비-0 rx/ry 0건, 검사 rect ${auditedRectCount}+개)`);
+console.log(`완전 직각(r=0) 전수 검증 : 22종 엔진·48종 카탈로그·scene(카드/레일/그래픽/rawSvg/임포트/Bake)·Pattern C 기본정렬 통과 (비-0 rx/ry 0건, 검사 rect ${auditedRectCount}+개)`);
 
 // =========================================================================
-// Sample B Editorial DiD Model: Catalog (47 = 42+3+2), True Sharp (r=0), Print/BW/PII/Roundtrip
+// Sample B Editorial DiD Model: Catalog (53 = 48+3+2), True Sharp (r=0), Print/BW/PII/Roundtrip
 // =========================================================================
 
-// 1) Catalog dynamic count consistency for 47 templates (42+3+2)
-const sum47 = C.formatCatalogSummary({ generalCount: C.DIAGRAM_TEMPLATES.length, reportCount: reportExamplesJson.length, pilotCount: 2 });
-assert.equal(sum47.total, 47);
-assert.equal(sum47.short, '42+3+2');
-assert.equal(sum47.detail, '총 47종 (범용 42 + 보고서 예시 3 + 레이어 예시 2)');
-assert.equal(sum47.heading, '카탈로그 · 총 47종 (42+3+2)');
+// 1) Catalog dynamic count consistency for 53 templates (48+3+2)
+const sum53 = C.formatCatalogSummary({ generalCount: C.DIAGRAM_TEMPLATES.length, reportCount: reportExamplesJson.length, pilotCount: 2 });
+assert.equal(sum53.total, 53);
+assert.equal(sum53.short, '48+3+2');
+assert.equal(sum53.detail, '총 53종 (범용 48 + 보고서 예시 3 + 레이어 예시 2)');
+assert.equal(sum53.heading, '카탈로그 · 총 53종 (48+3+2)');
 
 // 2) Source SVG public hygiene & r=0 verification
 const didRawSvg = readFileSync(join(root, 'examples/sample-did-editorial.svg'), 'utf8');
@@ -1641,16 +1643,19 @@ const appSrc = readFileSync(join(root, 'src/ui/app.js'), 'utf8');
 assert.ok(appSrc.includes("id: 'sample-did-editorial'"), 'app.js must register sample-did-editorial in catalog');
 assert.ok(appSrc.includes('데이터 저널리즘 · 정책효과 분석 모형 (DiD)'), 'app.js must display DiD editorial sample title');
 
-console.log(`시안 B 에디토리얼 DiD 샘플 검증 : 카탈로그 47종(42+3+2)·직각(r=0)·최소 ${didMetrics.minFontPt.toFixed(2)}pt·흑백최소대비 ${didMetrics.bwContrast.minRatio}:1·PII 0건·hwpx-lite 라운드트립 100% 통과`);
+console.log(`시안 B 에디토리얼 DiD 샘플 검증 : 카탈로그 53종(48+3+2)·직각(r=0)·최소 ${didMetrics.minFontPt.toFixed(2)}pt·흑백최소대비 ${didMetrics.bwContrast.minRatio}:1·PII 0건·hwpx-lite 라운드트립 100% 통과`);
 
 // Editorial charts share the structural board, typography and rework contracts.
 const chartTemplates = C.DIAGRAM_TEMPLATES.filter(t => t.category === '에디토리얼·차트');
 assert.deepEqual(chartTemplates.map(t => t.kind), ['waterfall', 'slope', 'skyline', 'sankey', 'sankey', 'lollipop']);
 assert.deepEqual(Object.keys(C.EDITORIAL_ENGINES), C.EDITORIAL_ENGINE_KINDS);
-const publicCopy = JSON.stringify(chartTemplates);
+const structureTemplates = C.DIAGRAM_TEMPLATES.filter(t => t.category === '에디토리얼·구조');
+assert.deepEqual(structureTemplates.map(t => t.kind), C.STRUCTURE_KINDS);
+const allEditorialTemplates = [...chartTemplates, ...structureTemplates];
+const publicCopy = JSON.stringify(allEditorialTemplates);
 assert.ok(!C.hasPrivate(publicCopy));
 assert.doesNotMatch(publicCopy, /[\x40\u2014]|\d{7,}|\/Users\/|https?:\/\//);
-for (const { id, kind, board } of chartTemplates) {
+for (const { id, kind, board } of allEditorialTemplates) {
   assert.equal(board.palette, 'pattern-c');
   assert.equal(board.face, 'paperlogy-freesentation');
   assert.equal(board.cornerStyle, 'sharp');
@@ -1682,6 +1687,8 @@ for (const { id, kind, board } of chartTemplates) {
   assert.ok(injected.embedded, id);
   for (const restored of [C.extractIRFromSVG(lite), C.extractIRFromPngBytes(injected.bytes)]) {
     assert.ok(restored.found && restored.ok, id);
+    assert.equal(restored.payload.board.engine, kind, id);
+    assert.equal(restored.payload.board.kind, kind, id);
     const { meta, revisions, ...restoredData } = restored.board;
     assert.ok(meta.roundtrip && revisions[0].locked, id);
     assert.deepEqual(restoredData, board, id);
@@ -1699,7 +1706,7 @@ for (const { id, kind, board } of chartTemplates) {
 for (const kind of C.EDITORIAL_ENGINE_KINDS) {
   const draft = C.parseOutlineToBoard('1. 계획 수립\n2. 시범 운영\n3. 전면 확산', { kind });
   assert.ok(C.validBoard(draft), kind);
-  assert.match(draft.kicker, /수치 예시/);
+  assert.match(draft.kicker, C.STRUCTURE_KINDS.includes(kind) ? /구조 초안/ : /수치 예시/);
   assert.match(C.renderBoardSVG(draft, { asString: true }), /^<svg/);
 }
 const asChart = b => C.renderBoardSVG(b, { asString: true });
@@ -1725,3 +1732,84 @@ const chartPatch = C.parseAiPatchInput(JSON.stringify({ patch: { slope: {
 assert.ok(chartPatch.ok);
 assert.deepEqual(chartPatch.fieldChanges.map(c => c.path).sort(), ['slope.series.1.name', 'slope.threshold.label']);
 console.log('에디토리얼 차트 5종·공식 예시 6종의 인쇄, 구조 편집, 복원, 배점 비례와 기준선 교차 검증 통과');
+
+const structurePatches = {
+  strata: [{ rows: [null, { cells: [null, '통합 접수'] }] }, 'rows.1.cells.1'],
+  stairway: [{ feedback: { label: '검토 후 복귀' } }, 'feedback.label'],
+  mirror: [{ axes: [null, { rightKey: '예약 증설' }] }, 'axes.1.rightKey'],
+  blueprint: [{ users: [null, { afterValue: '30분' }] }, 'users.1.afterValue'],
+  crossmatrix: [{ rows: [null, { cells: [null, null, 1] }] }, 'rows.1.cells.2'],
+  radial: [{ rightNodes: [null, { badge: '[예정]' }] }, 'rightNodes.1.badge']
+};
+for (const { board, kind } of structureTemplates) {
+  const [data, key] = structurePatches[kind];
+  const path = kind + '.' + key;
+  const patch = C.parseAiPatchInput(JSON.stringify({ patch: { data } }), board);
+  assert.ok(patch.ok && patch.hasChanges, kind);
+  assert.deepEqual(patch.fieldChanges.map(f => f.path), [path]);
+  const expected = C.clone(board);
+  C.setValueAtPath(expected, path, C.getValueAtPath(data, key));
+  assert.deepEqual(patch.candidateBoard, expected, path);
+  const copyPaths = new Set([...C.renderBoardSVG(board, { editing: true, asString: true })
+    .matchAll(/data-field-path="([^"]+)"/g)].map(m => m[1]));
+  function verifyLabels(value, path) {
+    const label = C.formatFieldPathKorean(path, board);
+    assert.ok(label && !/[A-Za-z.]/.test(label), path);
+    if (typeof value === 'object') {
+      for (const [key, nested] of Object.entries(value)) verifyLabels(nested, path + '.' + key);
+    } else if (typeof value === 'string' && value && !path.endsWith('.tone')) {
+      assert.ok(copyPaths.has(path), 'missing inline field ' + path);
+    }
+  }
+  verifyLabels(board[kind], kind);
+  assert.ok(C.auditTextBalance(board).ok, kind);
+  const overlong = C.clone(board);
+  const repeated = { strata: 'rows.0.cells.0', stairway: 'steps.1.detail', mirror: 'axes.2.rightText',
+    blueprint: 'users.0.before', crossmatrix: 'rows.2.example', radial: 'leftNodes.1.title' }[kind];
+  C.setValueAtPath(overlong, kind + '.' + repeated, '추가 검토 항목 '.repeat(9));
+  assert.ok(C.auditTextBalance(overlong).issues.some(it => it.path === kind + '.' + repeated), kind);
+  const grid = C.morphBoardEngine(board, 'grid').board;
+  const reopened = C.extractIRFromPngBytes(C.injectIRIntoPngBytes(minimalPng, grid).bytes);
+  assert.ok(reopened.ok, kind);
+  for (const source of [grid, reopened.board]) {
+    const restored = C.morphBoardEngine(source, kind).board;
+    assert.deepEqual(restored[kind], board[kind], kind + ' projection');
+  }
+  const first = C.extractSemanticIR(processBoard).groups[0].title;
+  for (const converted of [C.convertBoardKind(processBoard, kind), C.morphBoardEngine(processBoard, kind)]) {
+    assert.ok(C.validBoard(converted.board), kind);
+    assert.equal(C.extractSemanticIR(converted.board).groups[0].title, first);
+  }
+  const draft = C.parseOutlineToBoard('계획 수립\n시범 운영', { kind });
+  assert.equal(C.extractSemanticIR(draft).groups[0].title, '계획 수립');
+  for (const mm of [160, 75]) {
+    const b = { ...board, mm };
+    const output = C.serializeSVGForExport(b, null, { svgProfile: 'hwpx-lite', grayscale: true });
+    const metrics = C.analyzePrintMetrics(b, output);
+    assert.ok(metrics.minFontPt >= 9 && metrics.bwContrast.minRatio >= 3, kind);
+    assert.deepEqual(findNonZeroRectRadii(output), []);
+    assert.deepEqual(C.measureSceneLayout(C.bakeBoardToScene(b)).overflow, [], kind);
+  }
+}
+const matrixHits = C.renderBoardSVG(template('crossmatrix'), { editing: true, asString: true });
+assert.equal([...matrixHits.matchAll(/data-field-path="crossmatrix\.rows\.\d+\.cells\.\d+"/g)].length, 20);
+const widerMatrix = C.clone(template('crossmatrix'));
+widerMatrix.crossmatrix.columns.push({ label: '검토 기록' });
+assert.equal(C.validBoard(widerMatrix), false);
+widerMatrix.crossmatrix.rows.forEach(row => row.cells.push(1));
+widerMatrix.crossmatrix.rows.pop();
+assert.ok(C.validBoard(widerMatrix));
+assert.match(asChart(widerMatrix), /검토 기록/);
+widerMatrix.crossmatrix.rows[0].cells[0] = 3;
+assert.equal(C.validBoard(widerMatrix), false);
+const extendedSteps = C.clone(template('stairway'));
+extendedSteps.stairway.strategies.push({ label: '적용 범위 확대' });
+extendedSteps.stairway.levels.push({ label: '운영 점검' });
+assert.ok(C.validBoard(extendedSteps));
+assert.match(asChart(extendedSteps), /stroke-dasharray="5 4"/);
+extendedSteps.stairway.feedback.enabled = false;
+assert.doesNotMatch(asChart(extendedSteps), /stroke-dasharray="5 4"/);
+extendedSteps.stairway.feedback.toIndex = extendedSteps.stairway.feedback.fromIndex;
+assert.equal(C.validBoard(extendedSteps), false);
+assert.match(asChart(template('radial')), /stroke-dasharray="4 3"/);
+console.log('에디토리얼 구조 6종의 중첩 패치, 한글 라벨, 형태 전환과 원본 복원, 소형 인쇄와 자유배치 검증 통과');

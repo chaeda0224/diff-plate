@@ -921,6 +921,15 @@
         label: '',
         dash: 'solid'
       }));
+    } else if (Core.STRUCTURE_KINDS.includes(kind)) {
+      const source = outline.structureSource;
+      if (source?.kind === kind && Core.validBoard({ ...board, [kind]: source.data })) {
+        board[kind] = Core.clone(source.data);
+      } else {
+        Core.fillStructure(board, items.map(item => ({
+          title: item.title, sub: item.sub, items: item.details || []
+        })));
+      }
     } else if (kind === 'kpi') {
       board.kpi.pillarsTitle = '핵심 영역';
       board.kpi.pillars = items.slice(0, 3).map((it, idx) => ({
@@ -1150,7 +1159,10 @@
 
     if (Core.EDITORIAL_ENGINE_KINDS.includes(b.kind)) {
       const ir = Core.extractSemanticIR(b);
-      outline.signals.hasNumbers = true;
+      if (Core.STRUCTURE_KINDS.includes(b.kind)) {
+        // Fixed grids and connectors have no equivalent in a flat outline.
+        outline.structureSource = { kind: b.kind, data: Core.clone(b[b.kind]) };
+      } else outline.signals.hasNumbers = true;
       outline.items = [...ir.groups, ...ir.metrics].map((item, idx) => ({
         code: item.code || seq(idx), title: item.title || item.label || '', sub: item.sub || item.value || '',
         details: item.items?.length ? item.items.slice() : cleanLines(item.sub || item.value),
@@ -1166,7 +1178,8 @@
     return JSON.stringify({
       k: board.kind,
       t: live.title,
-      i: live.items.map(it => [it.title, it.details.join('|')])
+      i: live.items.map(it => [it.title, it.details.join('|')]),
+      structure: live.structureSource
     });
   }
 
@@ -1182,6 +1195,9 @@
     }
     // User edited text after morphing: preserve untouched morphSource items while reflecting live edits
     const merged = Core.clone(saved);
+    // An edited projection supersedes the previous structure on return.
+    if (live.structureSource) merged.structureSource = live.structureSource;
+    else delete merged.structureSource;
     merged.title = live.title || merged.title;
     if (live.items.length) {
       live.items.forEach((liveItem, idx) => {

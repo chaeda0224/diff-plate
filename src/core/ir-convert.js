@@ -210,6 +210,10 @@
       (sn.sources || []).forEach((s, idx) => {
         ir.groups.push({ id: 'g' + (idx + 1), code: String(s.value), title: s.label, sub: s.detailTitle, items: (s.detailLines || []).slice(), tone: s.tone, status: 'normal', meta: {} });
       });
+    } else if (Core.STRUCTURE_KINDS.includes(b.kind)) {
+      ir.groups = Core.structureGroups(b).map((group, i) => ({
+        ...group, id: 'g' + (i + 1), code: group.code || seq(i), tone: TONE_CYCLE[i % 4], status: 'normal', meta: {}
+      }));
     } else if (b.kind === 'lollipop') {
       const lo = b.lollipop;
       (lo.kpis || []).forEach((k, idx) => ir.metrics.push({ id: 'm' + (idx + 1), label: k.label, value: k.value, delta: '', status: 'normal' }));
@@ -237,7 +241,7 @@
     if (Array.isArray(board.revisions)) next.revisions = Core.clone(board.revisions);
     next.kind = targetKind;
     if (Core.EDITORIAL_ENGINE_KINDS.includes(targetKind)) {
-      next.kicker = '수치 예시 · 구조 편집에서 실제 값 입력';
+      next.kicker = Core.STRUCTURE_KINDS.includes(targetKind) ? '구조 초안 · 세부 항목 확인' : '수치 예시 · 구조 편집에서 실제 값 입력';
     }
 
     const mappedFields = ['title', 'kicker', 'printSettings'];
@@ -445,6 +449,10 @@
         tone: TONE_CYCLE[idx % 4], detailTitle: g.title, detailMeta: g.sub || '', detailLines: g.items.slice(0, 2)
       }));
       mappedFields.push('sankey.sources');
+    } else if (Core.STRUCTURE_KINDS.includes(targetKind)) {
+      const count = Core.fillStructure(next, groups);
+      mappedFields.push(targetKind);
+      groups.slice(count).forEach(group => droppedFields.push(group.title));
     } else if (targetKind === 'lollipop') {
       next.lollipop.kpis = (ir.metrics.length ? ir.metrics : groups.slice(0, 3).map(g => ({ label: g.title, value: g.code || '01' }))).slice(0, 3).map(m => ({
         value: String(m.value || '-'), label: m.label || '', sub: m.delta || ''

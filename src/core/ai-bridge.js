@@ -130,7 +130,22 @@
     });
   }
 
-  function mergeEnginePatch(currentEngine, patchEngine) {
+  // Fixed slots and matrix cells are positional. A partial patch must preserve
+  // untouched siblings, including the tail of a row.
+  function mergeStructure(current, patch) {
+    if (!patch || typeof patch !== 'object') return patch;
+    if (!current || typeof current !== 'object' || Array.isArray(current) !== Array.isArray(patch)) return Core.clone(patch);
+    const next = Core.clone(current);
+    for (const [key, value] of Object.entries(patch)) {
+      if (['__proto__', 'constructor', 'prototype'].includes(key)) continue;
+      if (Array.isArray(current) && value === null) continue;
+      next[key] = mergeStructure(current[key], value);
+    }
+    return next;
+  }
+
+  function mergeEnginePatch(currentEngine, patchEngine, kind) {
+    if (Core.STRUCTURE_KINDS.includes(kind)) return mergeStructure(currentEngine, patchEngine);
     if (!patchEngine || typeof patchEngine !== 'object' || Array.isArray(patchEngine)) return currentEngine;
     const next = Core.clone(currentEngine || {});
     for (const [k, v] of Object.entries(patchEngine)) {
@@ -301,12 +316,12 @@
       // Apply engine-specific patches
       for (const eng of ENGINE_KEYS) {
         if (Object.hasOwn(patchObj, eng) && patchObj[eng] && typeof patchObj[eng] === 'object') {
-          candidate[eng] = mergeEnginePatch(candidate[eng], patchObj[eng]);
+          candidate[eng] = mergeEnginePatch(candidate[eng], patchObj[eng], eng);
         }
       }
       if (Object.hasOwn(patchObj, 'data') && patchObj.data && typeof patchObj.data === 'object') {
         const targetEng = ENGINE_KEYS.includes(candidate.kind) ? candidate.kind : currentBoard.kind;
-        candidate[targetEng] = mergeEnginePatch(candidate[targetEng], patchObj.data);
+        candidate[targetEng] = mergeEnginePatch(candidate[targetEng], patchObj.data, targetEng);
       }
 
       // Apply scene patch if provided

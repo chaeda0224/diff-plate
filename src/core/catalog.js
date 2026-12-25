@@ -9,7 +9,8 @@
     { id: 'roadmap', label: '일정·로드맵·변화추이', desc: '마일스톤, 간트, 병행 트랙, 성숙도 계단, 연혁, 깔때기' },
     { id: 'governance', label: '조직·거버넌스·협력체계', desc: '위계 조직도, 협력 허브, 과제 배정, RACI, 다층 거버넌스' },
     { id: 'dashboard', label: '성과·지표·요약카드', desc: '성과판, 전후 증감 KPI, 벤토 요약, 실적표, 권고·배분' },
-    { id: 'editorial', label: '에디토리얼·차트', desc: '조건별 낙폭, 추세, 교체 수요, 평가 흐름, 설문 분석' }
+    { id: 'editorial', label: '에디토리얼·차트', desc: '조건별 낙폭, 추세, 교체 수요, 평가 흐름, 설문 분석' },
+    { id: 'structure', label: '에디토리얼·구조', desc: '경영목표, 단계별 전략, 대조, 시스템 전환, 검증, 협의체' }
   ];
 
   const DIAGRAM_ARCHETYPES = [
@@ -676,6 +677,86 @@
     ['lollipop', '이용자 만족도 · 개선요인 롤리팝 설문 포스터', '개선 요구 비율과 실제 응답 인원 비교', ['롤리팝', '설문'], satisfaction]
   ].map(([id, name, desc, tags, board]) => ['tpl-' + id, name, '에디토리얼·차트', 'editorial', desc, tags, board]);
 
+  const labeled = values => values.map(label => ({ label }));
+  const structureTemplates = [
+    ['strata', '중장기 기관 4대 경영목표 · 3단 지층 아키텍처', '네 가지 목표의 배경과 효과', ['목표', '지층'],
+      '중장기 경영목표와 기대 효과', '경영 계획  /  전략 체계', {
+        summary: '서비스 이용의 문턱을 낮추고, 현장에서 수집한 자료로 운영 방식을 개선한다.',
+        groups: labeled(['전략군 가   /   이용 편의', '전략군 나   /   운영 혁신']),
+        pillars: labeled(['접근성 확대', '절차 간소화', '자료 표준화', '시설 안정화']),
+        rows: [
+          { label: '배경·수요', cells: ['방문이 어려운 이용자 증가', '신청 때마다 같은 서류 제출', '부서마다 다른 분류 기준', '노후 설비의 잦은 가동 중단'] },
+          { label: '핵심 목적', cells: ['원격 상담 창구 확대', '공통 서류 한 번만 접수', '공통 항목과 코드 통일', '설비별 교체 주기 설정'] },
+          { label: '기대 효과', cells: ['상담 대기 시간 단축', '반복 입력 부담 완화', '자료 대조 시간 단축', '긴급 복구 비용 절감'] }
+        ],
+        note: '점검 기준   /   분기별 이용 기록과 시설 점검표를 직전 분기와 비교한다.'
+      }],
+    ['stairway', '단계별 디지털 전환 · 거버넌스 계단 단면 로드맵', '전환 조건과 환류 경로', ['계단', '환류'],
+      '디지털 전환 단계와 승인 조건', '디지털 전환  /  실행 계획', {
+        strategies: labeled(['업무 단순화', '자료 표준화', '서비스 연계', '운영 자동화']),
+        levels: labeled(['전략 심의', '사업 조정', '현장 실행']),
+        steps: [
+          ['진단', '업무 조사', '목록 확정'], ['설계', '표준 수립', '기준 승인'],
+          ['실증', '시범 운영', '오류 해소'], ['확산', '전면 적용', '운영 승인']
+        ].map(([title, detail, condition], i) => ({ code: String(i), title, detail, condition })),
+        feedback: { enabled: true, fromIndex: 2, toIndex: 1, label: '오류가 반복되면 설계 단계로 복귀' }
+      }],
+    ['mirror', '클라우드 도입 2대 전략 · 5축 미러 스플릿 대조', '두 운영안과 결합 위험', ['클라우드', '비교'],
+      '클라우드 도입, 어떤 운영 방식이 맞을까', '운영 전략  /  대안 비교', {
+        left: { title: '공용 자원 활용', sub: '수요 변화가 큰 서비스', tone: 'blue' },
+        right: { title: '전용 환경 구축', sub: '부하가 일정한 서비스', tone: 'navy' },
+        axes: [
+          ['초기 비용', '사용량 기준', '필요한 만큼 월별 정산', '설비 선투자', '구축 예산을 먼저 확보'],
+          ['확장 속도', '즉시 증설', '접속량에 따라 용량 조절', '계획 증설', '장비 조달 기간을 반영'],
+          ['관리 범위', '공동 운영', '공급자가 기반 설비 관리', '직접 운영', '내부 전담팀이 설비 관리'],
+          ['자료 통제', '권한 분리', '서비스별 접근 권한 설정', '영역 분리', '업무별 전용 구역 구성'],
+          ['복구 방식', '대체 자원', '예비 환경으로 자동 전환', '예비 장비', '정기 훈련으로 복구 검증']
+        ].map(([label, leftKey, leftText, rightKey, rightText], i) => ({ code: seq(i), label, leftKey, leftText, rightKey, rightText })),
+        riskTitle: '결합 위험', riskBody: '두 환경을 함께 쓰면 장애 대응이 늦어질 수 있다. 복구 책임자를 먼저 정한다.'
+      }],
+    ['blueprint', '공공데이터 통합 플랫폼 · 3단 블루프린트 & 이용자 전환', '처리 공정과 이용자별 개선 폭', ['플랫폼', '전환'],
+      '데이터 통합으로 달라지는 이용 절차', '공공데이터  /  플랫폼 설계', {
+        periods: labeled(['도입기', '표준화', '고도화']),
+        pipeline: [
+          ['수집', '자료원 등록', '연결 24곳'], ['정제', '오류 검출', '정합률 98%'],
+          ['통합', '공통 코드 적용', '연계 16종'], ['개방', '검색 창구 운영', '월 800건']
+        ].map(([title, role, metric]) => ({ title, role, metric })),
+        users: [
+          ['일반 이용자', '개별 검색', '15분', '통합 검색', '5분', '10분 단축'],
+          ['업무 담당자', '수기 취합', '6시간', '자동 집계', '1시간', '5시간 단축'],
+          ['개발 담당자', '개별 신청', '4회', '일괄 신청', '1회', '3회 감소']
+        ].map(([label, before, beforeValue, after, afterValue, delta], i) => ({ label, before, beforeValue, after, afterValue, delta, highlight: i === 1 }))
+      }],
+    ['crossmatrix', '공공사업 5대 분야 × 4대 다원자료 교차검증 매트릭스', '분야별 자료 강도와 검증 사례', ['교차검증', '근거'],
+      '사업 분야별 검증 근거와 활용 사례', '사업 점검  /  자료 대조', {
+        columns: labeled(['운영 기록', '현장 점검', '설문 조사', '비용 자료']),
+        rows: [
+          ['접근성', [2, 1, 2, 0], '이용 기록과 설문에서 방문 불편을 대조'],
+          ['안전성', [1, 2, 0, 1], '현장 결함을 보수 기록과 비교'],
+          ['만족도', [1, 0, 2, 0], '만족도 하락 시점의 대기 시간 확인'],
+          ['효율성', [2, 1, 0, 2], '처리 건수와 운영비로 단가 산출'],
+          ['지속성', [0, 2, 1, 2], '시설 상태와 예상 교체 비용 검토']
+        ].map(([label, cells, example]) => ({ label, cells, example })),
+        legend: ['미적용', '보조', '핵심'], caseTitle: '핵심 검증 사례'
+      }],
+    ['radial', '노사·외부 공동참여 2군 방사형 위원회 거버넌스', '상시 협의와 사안별 심의', ['위원회', '공동참여'],
+      '노사와 외부 위원이 함께하는 의사결정', '공동 거버넌스  /  자문과 의결', {
+        core: { title: '공동위원회', sub: '조정과 의결' }, leftTitle: '상시 협의체', rightTitle: '사안별 심의체',
+        leftNodes: [
+          { title: '노사 협의회', sub: '근무 여건 점검', badge: '' },
+          { title: '현장 소통단', sub: '현장 의견 수렴', badge: '[검토중]' },
+          { title: '운영 협의회', sub: '운영 실적 검토', badge: '' }
+        ],
+        rightNodes: [
+          { title: '외부 자문단', sub: '사업 타당성 검토', badge: '[예정]' },
+          { title: '안전 심의회', sub: '설비 개선안 심의', badge: '' },
+          { title: '예산 검토단', sub: '재원 배분 검토', badge: '[자료대기]' }
+        ],
+        legend: '점선 표시는 구성이 확정되지 않은 기구', note: '공동위원회는 의결 결과와 후속 조치를 양쪽 참여 기구에 공유한다.'
+      }]
+  ].map(([kind, name, desc, tags, title, kicker, data]) =>
+    ['tpl-' + kind, name, '에디토리얼·구조', 'editorial', desc, tags, poster('ed-' + kind, kind, title, kicker, data)]);
+
   const rawTemplates = [
     // Category 1: 추진전략·비전·체계 (6)
     ['tpl-hierarchy-pyramid', '비전과 실행 체계', '추진전략·비전·체계', 'hierarchy', '비전부터 점검까지 다섯 층으로 구성', ['비전', '피라미드', '전략'], pyramid],
@@ -724,7 +805,8 @@
     ['tpl-kpi-delta', '전후 성과 변화·진척 대시보드', '성과·지표·요약카드', 'dashboard', '전후 증감 배지와 달성 진척 막대를 함께 시각화', ['증감지표', '진척바', '대시보드'], kpiDelta],
     ['tpl-bento-checklist', '핵심 권고·점검 콜아웃 보드', '성과·지표·요약카드', 'dashboard', '완료·예정 점검 항목과 핵심 권고를 에디토리얼 카드로 정리', ['권고', '체크리스트', '콜아웃'], bentoCheck],
     ['tpl-bento-allocation', '자원·예산 배분 비율 카드', '성과·지표·요약카드', 'dashboard', '영역별 배분 비율 막대와 증감 현황을 카드로 요약', ['예산배분', '비율', '자원'], bentoAllocation],
-    ...editorialTemplates
+    ...editorialTemplates,
+    ...structureTemplates
   ];
 
   const DIAGRAM_TEMPLATES = rawTemplates.map(([id, name, category, archetype, desc, tags, board]) => ({
